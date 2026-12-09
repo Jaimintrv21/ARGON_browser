@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Argon</title>
+  <link rel="stylesheet" href="chrome.css">
+</head>
+<body data-theme="dark" data-glass="liquid" data-layout="sidebar" data-accent-shade="pure" data-font-family="system" data-ui-density="default">
+<div class="app-root" id="appRoot">
+  <!-- Top Tabs Bar (layout === "top", Ctrl+Shift+S) -->
+  <header class="top-bar" id="topBar">
+    <div class="top-left">
+      <button class="icon-btn" id="tBack" title="Back (Right-click for history)"></button>
+      <button class="icon-btn" id="tFwd" title="Forward"></button>
+      <button class="icon-btn" id="tReload" title="Reload"></button>
+      <div class="top-spaces" id="topSpaces"></div>
+    </div>
+    <div class="top-tabs" id="topTabs"></div>
+    <div class="top-right">
+      <button class="icon-btn" id="tNew" title="New Tab (Ctrl+T)">+</button>
+      <button class="icon-btn" id="tSplit" title="Split View (Alt+S)"></button>
+      <button class="icon-btn" id="tCmd" title="Command Bar (Ctrl+K)"></button>
+      <button class="icon-btn" id="tCog" title="Settings (Ctrl+,)"></button>
+      <div class="win-btns">
+        <button class="win-btn" id="twMin" title="Minimize">&#x2212;</button>
+        <button class="win-btn" id="twMax" title="Maximize">&#x25A1;</button>
+        <button class="win-btn close" id="twClose" title="Close">&#x2715;</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Optional Bookmarks Bar -->
+  <div class="bm-bar" id="bmBar" hidden></div>
+
+  <div class="shell" id="shell">
+    <!-- Vertical Sidebar -->
+    <aside class="chrome" id="sidebar">
+      <div class="win-bar">
+        <div class="nav-mini">
+          <button class="icon-btn" id="back" title="Back (Right-click for history)"></button>
+          <button class="icon-btn" id="fwd" title="Forward"></button>
+          <button class="icon-btn" id="reload" title="Reload"></button>
+          <button class="icon-btn" id="foldBtn" title="Fold sidebar (Ctrl+B)"></button>
+        </div>
+        <div class="win-btns">
+          <button class="win-btn" id="wMin" title="Minimize">&#x2212;</button>
+          <button class="win-btn" id="wMax" title="Maximize">&#x25A1;</button>
+          <button class="win-btn close" id="wClose" title="Close">&#x2715;</button>
+        </div>
+      </div>
+
+      <!-- Chrome Web Store auto-detect banner -->
+      <div class="cws-banner" id="cwsBanner" hidden>
+        <span id="cwsText">Chrome Extension detected</span>
+        <button class="chip-btn active" id="cwsInstallBtn">Add to Argon</button>
+      </div>
+
+      <div class="spaces" id="spaces" title="Swipe left/right to switch Spaces"></div>
+
+      <div class="pins-wrap" id="pinsWrap">
+        <div class="pins" id="pins"></div>
+        <div class="pin-folders" id="pinFolders"></div>
+      </div>
+
+      <div class="tabs" id="tabs">
+        <div class="liquid" id="liquid"></div>
+      </div>
+
+      <button class="new-tab-row" id="newTabRow">
+        <span class="plus-ic">+</span>
+        <span class="nt-label">New tab</span>
+      </button>
+
+      <!-- Player Footer: Swipe Left = Upper Sound Tab, Swipe Right = Lower Sound Tab -->
+      <div class="media" id="media" hidden title="Swipe left for upper tab sound, swipe right for lower tab sound">
+        <div class="media-info" id="mediaInfo">
+          <span class="media-title" id="mediaTitle">Player</span>
+          <span class="media-idx" id="mediaIdx" hidden></span>
+        </div>
+        <div class="media-ctrls">
+          <button class="icon-btn sm" id="mediaPrev" title="Previous / Upper sound tab (Swipe Left)" hidden></button>
+          <button class="icon-btn sm" id="mediaBtn" title="Play / Pause"></button>
+          <button class="icon-btn sm" id="mediaNext" title="Next / Lower sound tab (Swipe Right)" hidden></button>
+        </div>
+      </div>
+
+      <!-- Sidebar Footer Actions -->
+      <div class="foot-bar">
+        <div class="foot-group">
+          <button class="icon-btn shield-btn" id="shieldBtn" title="Ad & Tracker Blocker">
+            <span id="shieldIcon"></span>
+            <span class="shield-badge" id="shieldCount" hidden>0</span>
+          </button>
+          <button class="icon-btn" id="ramBtn" title="Free RAM Now (Sleep background tabs)"></button>
+          <button class="icon-btn" id="bmBtn" title="Bookmarks"></button>
+          <button class="icon-btn" id="histBtn" title="History (Ctrl+H)"></button>
+          <button class="icon-btn" id="dlBtn" title="Downloads (Ctrl+J)"></button>
+        </div>
+        <div class="foot-group">
+          <button class="icon-btn" id="readerBtn" title="Reading Mode (Ctrl+Shift+R)"></button>
+          <button class="icon-btn" id="splitBtn" title="Split View (Alt+S)"></button>
+          <button class="icon-btn" id="pill" title="Command Bar (Ctrl+K)"></button>
+          <button class="icon-btn" id="cog" title="Settings (Ctrl+,)"></button>
+        </div>
+      </div>
+    </aside>
+
+    <div class="resizer" id="resizer" title="Drag to resize sidebar">
+      <div class="resizer-pill"></div>
+    </div>
+
+    <main class="stage" id="stage">
+      <!-- Minimal New Tab -->
+      <div class="page-card newtab-view" id="newtabView" hidden>
+        <div class="nt-center">
+          <div class="nt-badge" id="ntPrivateBadge" hidden>Private Tab — cookies and history are never saved</div>
+          <div class="nt-box">
+            <input class="nt-input" id="ntInput" type="text" placeholder="Enter a web address" autocomplete="off" spellcheck="false">
+            <div class="nt-suggest" id="ntSuggest" hidden></div>
+          </div>
+          <div class="nt-hints">Type <b>yt</b>, <b>gh</b>, <b>w</b> + query for site search, or <b>&gt;</b> for commands</div>
+        </div>
+      </div>
+
+      <!-- Full Settings Page -->
+      <div class="page-card settings-view" id="settingsView" hidden>
+        <nav class="snav" id="snav">
+          <h2 class="sbrand">Argon Settings</h2>
+          <input class="field" id="sfilter" placeholder="Filter all settings..." style="margin-bottom:10px">
+          <div id="snavBtns"></div>
+        </nav>
+        <div class="smain" id="smain"></div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<!-- Fixed In-Window Glance (Peek) Frame -->
+<div class="glance-backdrop" id="glanceBack" hidden>
+  <div class="glance-frame" id="glanceFrame">
+    <div class="glance-head">
+      <div class="glance-left">
+        <button class="icon-btn sm" id="gBack" title="Back"></button>
+        <button class="icon-btn sm" id="gFwd" title="Forward"></button>
+        <button class="icon-btn sm" id="gReload" title="Reload"></button>
+        <span class="glance-url" id="glanceTitle">Peek</span>
+      </div>
+      <div class="glance-right">
+        <button class="chip-btn active" id="gPromote">Open as Tab</button>
+        <button class="icon-btn sm" id="gClose" title="Close (Esc)">&#x2715;</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Ad & Tracker Shield Modal -->
+<div class="backdrop" id="shieldBack">
+  <div class="card" style="max-width:400px;padding:18px">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+      <h3 style="font-size:15px">Ad &amp; Tracker Blocker</h3>
+      <button class="icon-btn sm" id="shieldClose">&#x2715;</button>
+    </div>
+    <div class="shield-stats">
+      <div class="stat-box"><div class="stat-val" id="shTabCount">0</div><div class="stat-lbl">Blocked on this page</div></div>
+      <div class="stat-box"><div class="stat-val" id="shTotalCount">0</div><div class="stat-lbl">Total blocked</div></div>
+    </div>
+    <div class="sgroup" style="margin-top:12px" id="shieldControls"></div>
+  </div>
+</div>
+
+<!-- Floating Find on Page Bar -->
+<div class="find-bar" id="findBar" hidden>
+  <input class="find-input" id="findInput" placeholder="Find on page...">
+  <span class="find-count" id="findCount"></span>
+  <button class="icon-btn sm" id="findPrev" title="Previous">&#x25B2;</button>
+  <button class="icon-btn sm" id="findNext" title="Next">&#x25BC;</button>
+  <button class="icon-btn sm" id="findClose" title="Close">&#x2715;</button>
+</div>
+
+<!-- Drawer Panel (Bookmarks / History / Downloads) -->
+<div class="backdrop" id="panelBack">
+  <div class="card panel-card">
+    <div class="panel-head">
+      <h3 id="panelTitle">Panel</h3>
+      <div style="display:flex;gap:6px;align-items:center">
+        <button class="chip-btn" id="panelAction" hidden></button>
+        <button class="icon-btn sm" id="panelClose" title="Close">&#x2715;</button>
+      </div>
+    </div>
+    <div class="panel-body" id="panelBody"></div>
+  </div>
+</div>
+
+<!-- Reader Mode Overlay -->
+<div class="backdrop" id="readerBack">
+  <div class="card reader-card">
+    <div class="panel-head">
+      <h3 id="readerTitle">Reading Mode</h3>
+      <button class="icon-btn sm" id="readerClose" title="Close">&#x2715;</button>
+    </div>
+    <article class="reader-body" id="readerBody"></article>
+  </div>
+</div>
+
+<!-- Command Bar (Ctrl+K) -->
+<div class="backdrop" id="paletteBack">
+  <div class="card">
+    <input class="palette-input" id="pin" placeholder="Search tabs, URLs, suggestions, site shortcuts (yt, gh), or > commands">
+    <div class="palette-list" id="plist"></div>
+  </div>
+</div>
+
+<!-- New Space Dialog -->
+<div class="backdrop" id="spaceBack">
+  <div class="card" style="max-width:390px;padding:18px">
+    <h3 style="margin-bottom:10px;font-size:14px">New Space</h3>
+    <input class="field" id="spaceName" placeholder="Space name" style="margin-bottom:10px">
+    <div class="color-row" id="spaceColors" style="margin-bottom:10px"></div>
+    <div class="seg" id="spaceSeg" style="width:100%;margin-bottom:12px">
+      <button class="active" data-v="0" style="flex:1">Shared cookies</button>
+      <button data-v="1" style="flex:1">Own cookies (Isolated)</button>
+    </div>
+    <button class="chip-btn active" id="spaceOk" style="width:100%">Create Space</button>
+  </div>
+</div>
+
+<!-- New Folder / Tab Group Dialog -->
+<div class="backdrop" id="folderBack">
+  <div class="card" style="max-width:390px;padding:18px">
+    <h3 id="folderDialogTitle" style="margin-bottom:10px;font-size:14px">New Pin Folder</h3>
+    <input class="field" id="folderName" placeholder="Folder name" style="margin-bottom:10px">
+    <input class="field" id="folderFeed" placeholder="Optional RSS / Atom feed URL (for Live Folder)" style="margin-bottom:12px">
+    <button class="chip-btn active" id="folderOk" style="width:100%">Create</button>
+  </div>
+</div>
+
+<div class="ctx-menu" id="ctxMenu" hidden></div>
+
+<!-- First-Run Onboarding Wizard (Includes Shortcuts Step) -->
+<div class="backdrop" id="onboardBack">
+  <div class="card onboard-card">
+    <div class="ob-step" id="obContent"></div>
+    <div class="ob-foot">
+      <button class="chip-btn" id="obSkip">Skip</button>
+      <div style="display:flex;gap:8px;align-items:center">
+        <span class="ob-dots" id="obDots"></span>
+        <button class="chip-btn" id="obPrev" hidden>Back</button>
+        <button class="chip-btn active" id="obNext">Continue</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+
+<script src="icons.js"></script>
+<script src="chrome.js"></script>
+</body>
+</html>

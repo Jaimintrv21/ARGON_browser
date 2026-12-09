@@ -1,0 +1,81 @@
+const { contextBridge, ipcRenderer } = require("electron");
+
+contextBridge.exposeInMainWorld("argon", {
+  getState: () => ipcRenderer.invoke("argon:getState"),
+  getRamUsage: () => ipcRenderer.invoke("argon:getRamUsage"),
+  freeRamNow: () => ipcRenderer.invoke("argon:freeRamNow"),
+  createTab: (url, opts) => ipcRenderer.invoke("argon:createTab", url, opts),
+  navigateTab: (id, url) => ipcRenderer.invoke("argon:navigateTab", id, url),
+  activateTab: (id) => ipcRenderer.invoke("argon:activateTab", id),
+  closeTab: (id) => ipcRenderer.invoke("argon:closeTab", id),
+  reopenClosed: () => ipcRenderer.invoke("argon:reopenClosed"),
+  pinTab: (id, pinned, scope, folderId) => ipcRenderer.invoke("argon:pinTab", id, pinned, scope, folderId),
+  muteTab: (id) => ipcRenderer.invoke("argon:muteTab", id),
+  nav: (action, index) => ipcRenderer.invoke("argon:nav", action, index),
+  getNavHistory: () => ipcRenderer.invoke("argon:getNavHistory"),
+  toggleMedia: (id) => ipcRenderer.invoke("argon:toggleMedia", id),
+  switchSpace: (id) => ipcRenderer.invoke("argon:switchSpace", id),
+  addSpace: (name, color, isolated) => ipcRenderer.invoke("argon:addSpace", name, color, isolated),
+  deleteSpace: (id) => ipcRenderer.invoke("argon:deleteSpace", id),
+  toggleSplit: (tabId) => ipcRenderer.invoke("argon:toggleSplit", tabId),
+  setSplitRatio: (ratio) => ipcRenderer.invoke("argon:setSplitRatio", ratio),
+  // Fixed in-window Glance (Peek)
+  openGlance: (url) => ipcRenderer.invoke("argon:openGlance", url),
+  closeGlance: () => ipcRenderer.invoke("argon:closeGlance"),
+  promoteGlance: () => ipcRenderer.invoke("argon:promoteGlance"),
+  glanceNav: (action) => ipcRenderer.invoke("argon:glanceNav", action),
+  // Ad & Tracker Blocker
+  toggleSiteAdBlock: (host) => ipcRenderer.invoke("argon:toggleSiteAdBlock", host),
+  // Pin folders, Live folders, Tab groups
+  addPinFolder: (name, feedUrl) => ipcRenderer.invoke("argon:addPinFolder", name, feedUrl),
+  togglePinFolder: (id) => ipcRenderer.invoke("argon:togglePinFolder", id),
+  deletePinFolder: (id) => ipcRenderer.invoke("argon:deletePinFolder", id),
+  refreshLiveFolder: (id) => ipcRenderer.invoke("argon:refreshLiveFolder", id),
+  addTabGroup: (name, color, tabIds) => ipcRenderer.invoke("argon:addTabGroup", name, color, tabIds),
+  toggleTabGroup: (id) => ipcRenderer.invoke("argon:toggleTabGroup", id),
+  assignTabGroup: (tabId, groupId) => ipcRenderer.invoke("argon:assignTabGroup", tabId, groupId),
+  // Search suggestions
+  suggest: (query) => ipcRenderer.invoke("argon:suggest", query),
+  // Page tools
+  toggleReader: () => ipcRenderer.invoke("argon:toggleReader"),
+  capturePage: () => ipcRenderer.invoke("argon:capturePage"),
+  zoom: (delta) => ipcRenderer.invoke("argon:zoom", delta),
+  translatePage: (alwaysForSite) => ipcRenderer.invoke("argon:translatePage", alwaysForSite),
+  toggleDarkenPage: () => ipcRenderer.invoke("argon:toggleDarkenPage"),
+  startHideElement: () => ipcRenderer.invoke("argon:startHideElement"),
+  undoHideElement: () => ipcRenderer.invoke("argon:undoHideElement"),
+  togglePiP: () => ipcRenderer.invoke("argon:togglePiP"),
+  openDevTools: () => ipcRenderer.invoke("argon:openDevTools"),
+  findInPage: (text, opts) => ipcRenderer.invoke("argon:findInPage", text, opts),
+  stopFind: () => ipcRenderer.invoke("argon:stopFind"),
+  // Bookmarks, History, Downloads
+  toggleBookmark: () => ipcRenderer.invoke("argon:toggleBookmark"),
+  removeBookmark: (url) => ipcRenderer.invoke("argon:removeBookmark", url),
+  clearHistory: () => ipcRenderer.invoke("argon:clearHistory"),
+  openDownload: (p) => ipcRenderer.invoke("argon:openDownload", p),
+  showDownload: (p) => ipcRenderer.invoke("argon:showDownload", p),
+  // Chrome Web Store & Unpacked Extensions
+  openChromeWebStore: () => ipcRenderer.invoke("argon:openChromeWebStore"),
+  installStoreExtension: (input) => ipcRenderer.invoke("argon:installStoreExtension", input),
+  loadExtension: () => ipcRenderer.invoke("argon:loadExtension"),
+  removeExtension: (id) => ipcRenderer.invoke("argon:removeExtension", id),
+  // Import, Sync, Wall, Shortcuts, Keep Awake
+  importBrowser: (browserId) => ipcRenderer.invoke("argon:importBrowser", browserId),
+  pickSyncFolder: () => ipcRenderer.invoke("argon:pickSyncFolder"),
+  syncNow: () => ipcRenderer.invoke("argon:syncNow"),
+  pickWallImage: () => ipcRenderer.invoke("argon:pickWallImage"),
+  toggleKeepAwake: (host) => ipcRenderer.invoke("argon:toggleKeepAwake", host),
+  // Settings & Window
+  saveSetting: (k, v) => ipcRenderer.invoke("argon:saveSetting", k, v),
+  applyPreset: (preset) => ipcRenderer.invoke("argon:applyPreset", preset),
+  setSidebarWidth: (w) => ipcRenderer.invoke("argon:setSidebarWidth", w),
+  setOverlayOpen: (open) => ipcRenderer.invoke("argon:setOverlayOpen", open),
+  winControl: (cmd) => ipcRenderer.invoke("argon:winControl", cmd),
+  // Events
+  onState: (fn) => ipcRenderer.on("argon:state", (_, state) => fn(state)),
+  onCommand: (fn) => ipcRenderer.on("argon:command", (_, cmd, payload) => fn(cmd, payload)),
+  onProgress: (fn) => ipcRenderer.on("argon:progress", (_, data) => fn(data)),
+  onToast: (fn) => ipcRenderer.on("argon:toast", (_, msg) => fn(msg)),
+  onFindResult: (fn) => ipcRenderer.on("argon:findResult", (_, res) => fn(res)),
+  onReaderData: (fn) => ipcRenderer.on("argon:readerData", (_, data) => fn(data))
+});

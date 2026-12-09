@@ -1,0 +1,35 @@
+{
+  "name": "argon-browser",
+  "version": "0.4.0-alpha.1",
+  "description": "Argon v0.4 \u2014 Ultra-low-RAM standalone Chromium browser with monochrome Liquid Glass, built-in Ad & Tracker Blocker, Chrome Web Store installer, in-window Glance, and Player swipe controls.",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "build:win": "electron-builder --win nsis --publish never",
+    "test": "node tests/alpha-test.js"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "electron": "^35.0.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.argon.browser",
+    "productName": "Argon",
+    "win": {
+      "target": "nsis",
+      "icon": "assets/icon.png",
+      "artifactName": "Argon-Setup-${version}.exe"
+    },
+    "files": [
+      "src/**/*",
+      "assets/**/*",
+      "ICONS-LICENSE.txt"
+    ]
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Jaimintrv21/ARGON_browser.git"
+  },
+  "license": "MIT"
+}

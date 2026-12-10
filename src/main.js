@@ -199,7 +199,10 @@ let state = {
 
 const views = new Map();
 const attachedSet = new Set();
-const configuredSessions = new Set();
+const configuredSessions = new WeakSet();
+const downloadItems = new Map();
+let privatePartition = null;
+let privateGeneration = 0;
 const insertedScrollbarKeys = new Map(); // tabId -> cssKey
 
 function loadPersisted() {
@@ -213,6 +216,7 @@ function loadPersisted() {
       if (Array.isArray(raw.pinFolders)) state.pinFolders = raw.pinFolders;
       if (Array.isArray(raw.tabGroups)) state.tabGroups = raw.tabGroups;
       if (Array.isArray(raw.bookmarks)) state.bookmarks = raw.bookmarks;
+      if (Array.isArray(raw.downloads)) state.downloads = raw.downloads.filter(d => !d.private && d.state !== "progressing" && d.state !== "paused").slice(0,100);
       if (Array.isArray(raw.history)) state.history = raw.history.slice(0, 600);
       if (raw.zoomFactors) state.zoomFactors = raw.zoomFactors;
       if (raw.hiddenSelectors) state.hiddenSelectors = raw.hiddenSelectors;
@@ -222,7 +226,7 @@ function loadPersisted() {
       if (Array.isArray(raw.adBlockPausedSites)) state.adBlockPausedSites = raw.adBlockPausedSites;
       if (Array.isArray(raw.customBlockedDomains)) state.customBlockedDomains = raw.customBlockedDomains;
       if (typeof raw.totalBlocked === "number") state.totalBlocked = raw.totalBlocked;
-      if (Array.isArray(raw.siteShortcuts) && raw.siteShortcuts.length) state.siteShortcuts = raw.siteShortcuts;
+      if (Array.isArray(raw.siteShortcuts)) state.siteShortcuts = raw.siteShortcuts;
       if (Array.isArray(raw.extensionPaths)) state.extensionPaths = raw.extensionPaths;
     }
   } catch (e) {}
@@ -238,6 +242,7 @@ function buildPersistPayload() {
     tabGroups: state.tabGroups,
     bookmarks: state.bookmarks,
     history: state.history.slice(0, 600),
+    downloads: state.downloads.filter(d => !d.private && !downloadItems.has(d.id)).slice(0,100),
     zoomFactors: state.zoomFactors,
     hiddenSelectors: state.hiddenSelectors,
     darkenSites: state.darkenSites,
@@ -257,7 +262,7 @@ function savePersisted(skipSyncWrite = false) {
     fs.writeFileSync(DATA_FILE, JSON.stringify(payload, null, 2));
     if (!skipSyncWrite && state.settings.syncFolder && fs.existsSync(state.settings.syncFolder)) {
       syncWriteLock = Date.now() + 1500;
-      const syncPayload = { ...payload, history: undefined, updatedAt: Date.now() };
+      const syncPayload = { ...payload, history: undefined, downloads: undefined, updatedAt: Date.now() };
       fs.writeFileSync(path.join(state.settings.syncFolder, "argon-sync.json"), JSON.stringify(syncPayload, null, 2));
       state.settings.lastSyncAt = syncPayload.updatedAt;
     }
@@ -475,9 +480,8 @@ function tabForWebContentsId(wcId) {
 }
 
 function configureSession(ses, isPrivate = false) {
-  const key = isPrivate ? ses : ses.storagePath || "default";
-  if (configuredSessions.has(key)) return;
-  configuredSessions.add(key);
+  if (configuredSessions.has(ses)) return;
+  configuredSessions.add(ses);
 
   ses.setPermissionRequestHandler((wc, perm, cb) => {
     if (perm === "notifications" && state.settings.blockNotifications) return cb(false);
@@ -528,6 +532,9 @@ function configureSession(ses, isPrivate = false) {
     const dl = {
       id: "dl_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
       filename: item.getFilename(),
+      private: isPrivate,
+      startedAt: Date.now(),
+      speed: 0,
       url: item.getURL(),
       savePath: "",
       state: "progressing",
@@ -535,19 +542,23 @@ function configureSession(ses, isPrivate = false) {
       total: item.getTotalBytes()
     };
     state.downloads.unshift(dl);
-    if (state.downloads.length > 30) state.downloads.pop();
+    downloadItems.set(dl.id, item);
     broadcastState(true);
-    item.on("updated", () => { dl.received = item.getReceivedBytes(); dl.total = item.getTotalBytes(); dl.savePath = item.getSavePath(); broadcastState(); });
+    item.on("updated", (_, status) => {
+      dl.received = item.getReceivedBytes(); dl.total = item.getTotalBytes(); dl.savePath = item.getSavePath();
+      dl.state = item.isPaused() ? "paused" : status;
+      dl.speed = Math.round(dl.received / Math.max(1,(Date.now()-dl.startedAt)/1000)); broadcastState();
+    });
     item.once("done", (_, st) => {
-      dl.state = st; dl.savePath = item.getSavePath(); broadcastState(true);
-      if (st === "completed") toast(`Downloaded ${dl.filename}`);
+      downloadItems.delete(dl.id); dl.state = st; dl.savePath = item.getSavePath(); if (!isPrivate) savePersisted(true); broadcastState(true);
+      if (st === "completed" && !isPrivate) toast(`Downloaded ${dl.filename}`);
     });
   });
 }
 
 function getPartition(spaceId, isPrivate = false, tabId = 0) {
   if (isPrivate) {
-    const part = `argon-private-${tabId}`;
+    const part = privatePartition ||= `argon-private-${++privateGeneration}`;
     configureSession(session.fromPartition(part), true);
     return part;
   }
@@ -574,8 +585,10 @@ function publicState() {
     pinFolders: state.pinFolders,
     tabGroups: state.tabGroups,
     bookmarks: state.bookmarks,
-    history: state.history.slice(0, 120),
-    downloads: state.downloads,
+    history: state.history.slice(0, 600),
+    closedStack: state.closedStack.slice().reverse(),
+    zoomFactors: state.zoomFactors,
+    downloads: state.downloads.filter(d => !!d.private === !!state.tabs.find(t => t.id === state.activeTabId)?.isPrivate),
     keepAwakeDomains: state.keepAwakeDomains,
     adBlockPausedSites: state.adBlockPausedSites,
     customBlockedDomains: state.customBlockedDomains,
@@ -695,6 +708,7 @@ function cycleSpaceTab(delta) {
   if (next) activateTab(next.id);
 }
 
+let chromeEditing = false;
 function attachShortcuts(wc) {
   wc.on("before-input-event", (event, input) => {
     if (input.type !== "keyDown") return;
@@ -715,7 +729,7 @@ function attachShortcuts(wc) {
     if (mod && !input.shift && (k === "t" || k === "n")) { event.preventDefault(); createTab("argon://newtab", { active: true }); return; }
     if (mod && !input.shift && k === "o") { event.preventDefault(); openPdfFileDialog(); return; }
     if (mod && input.shift && k === "n") { event.preventDefault(); createTab("argon://newtab", { active: true, isPrivate: true }); return; }
-    if ((mod && input.shift && k === "t") || (mod && !input.shift && k === "z" && wc === mainWin.webContents)) { event.preventDefault(); reopenClosedTab(); return; }
+    if ((mod && input.shift && k === "t") || (mod && !input.shift && k === "z" && wc === mainWin.webContents && !input.isAutoRepeat && !chromeEditing)) { event.preventDefault(); reopenClosedTab(); return; }
     if (mod && (k === "w" || k === "f4")) { event.preventDefault(); if (state.activeTabId) closeTab(state.activeTabId); return; }
     if (mod && k === "r") {
       event.preventDefault();
@@ -765,12 +779,15 @@ function attachShortcuts(wc) {
   });
 }
 
+let historySaveTimer;
+app.on("before-quit", () => { clearTimeout(historySaveTimer); savePersisted(true); });
 function recordHistory(tab) {
-  if (!tab || tab.isPrivate || isInternalUrl(tab.url)) return;
+  if (!tab || tab.isPrivate || !/^https?:\/\//i.test(tab.url)) return;
   const idx = state.history.findIndex(h => h.url === tab.url);
   if (idx !== -1) state.history.splice(idx, 1);
   state.history.unshift({ title: tab.title || tab.url, url: tab.url, visitedAt: Date.now() });
   if (state.history.length > 600) state.history.pop();
+  clearTimeout(historySaveTimer); historySaveTimer = setTimeout(() => savePersisted(true), 400);
 }
 
 async function syncScrollbarCssForView(tabId, wc) {
@@ -806,13 +823,18 @@ function createViewForTab(tab) {
   });
 
   wc.on("dom-ready", () => syncScrollbarCssForView(tab.id, wc));
+  wc.on("did-fail-load", (_, code, description, url, isMainFrame) => {
+    if (!isMainFrame || code === -3) return;
+    tab.connection = "failed"; tab.loadError = /^https:/i.test(url) ? "Secure connection failed: " + description + ". Check the address/certificate; HTTP-only sites require disabling HTTPS-first and explicitly entering http://." : "Navigation failed: " + description;
+    toast(tab.loadError); broadcastState(true);
+  });
   wc.on("enter-html-full-screen", () => { isFullscreen = true; layoutViews(); broadcastState(true); });
   wc.on("leave-html-full-screen", () => { isFullscreen = mainWin ? mainWin.isFullScreen() : false; layoutViews(); broadcastState(true); });
   wc.on("page-title-updated", (_, title) => { tab.title = title; tab.unreadCount = extractUnreadCount(title); recordHistory(tab); broadcastState(); });
   wc.on("page-favicon-updated", (_, favicons) => { if (favicons && favicons.length) { tab.favicon = favicons[0]; broadcastState(); } });
   wc.on("did-navigate", (_, url) => {
-    tab.url = url; tab.progress = 0; tab.blockedCount = 0;
-    try { wc.setZoomFactor(state.zoomFactors[new URL(url).hostname] || 1); } catch (e) {}
+    tab.url = url; tab.loadError = ""; tab.connection = /^https:/i.test(url) ? "HTTPS" : /^http:/i.test(url) ? "HTTP (not encrypted)" : ""; tab.progress = 0; tab.blockedCount = 0;
+    try { wc.setZoomFactor((!tab.isPrivate && state.zoomFactors[new URL(url).hostname]) || 1); } catch (e) {}
     recordHistory(tab);
     try {
       const host = new URL(url).hostname;
@@ -823,7 +845,7 @@ function createViewForTab(tab) {
     } catch (e) {}
     broadcastState();
   });
-  wc.on("did-navigate-in-page", (_, url) => { tab.url = url; broadcastState(); });
+  wc.on("did-navigate-in-page", (_, url, isMainFrame) => { if (isMainFrame) { tab.url = url; recordHistory(tab); broadcastState(); } });
   wc.on("media-started-playing", () => { tab.audible = true; tab.hadMedia = true; broadcastState(true); });
   wc.on("media-paused", () => { tab.audible = false; broadcastState(true); });
   wc.on("found-in-page", (_, result) => { if (mainWin && !mainWin.isDestroyed()) mainWin.webContents.send("argon:findResult", result); });
@@ -875,7 +897,7 @@ function navigateTab(id, url) {
     loadPdfIntoViewer(url);
     return;
   }
-  tab.url = url; tab.blockedCount = 0; tab.lastAccessed = Date.now();
+  tab.url = url; tab.loadError = ""; tab.connection = "loading"; tab.blockedCount = 0; tab.lastAccessed = Date.now();
   if (isInternalUrl(url)) {
     tab.title = url === "argon://settings" ? "Settings" : (url === "argon://pdf" ? "PDF Viewer" : (tab.isPrivate ? "Private Tab" : "New Tab"));
     tab.favicon = ""; layoutViews(); broadcastState(true); return;
@@ -915,7 +937,7 @@ function closeTab(id) {
   const tab = state.tabs[idx];
   if (tab.pinned) { sleepTab(tab); return; }
   if (!isInternalUrl(tab.url) && !tab.isPrivate) {
-    state.closedStack.push({ url: tab.url, title: tab.title, spaceId: tab.spaceId });
+    state.closedStack.push({ url: tab.url, title: tab.title, spaceId: tab.spaceId, groupId: tab.groupId, favicon: tab.favicon });
     if (state.closedStack.length > 30) state.closedStack.shift();
   }
   const v = views.get(id);
@@ -925,6 +947,14 @@ function closeTab(id) {
     views.delete(id); attachedSet.delete(id); insertedScrollbarKeys.delete(id);
   }
   state.tabs.splice(idx, 1);
+  if (tab.isPrivate && !state.tabs.some(t => t.isPrivate) && privatePartition) {
+    closeGlance();
+    const oldPartition = privatePartition; privatePartition = null;
+    for (const d of state.downloads.filter(d => d.private)) { const item = downloadItems.get(d.id); if (item) item.cancel(); downloadItems.delete(d.id); }
+    state.downloads = state.downloads.filter(d => !d.private);
+    const ses = session.fromPartition(oldPartition);
+    Promise.allSettled([ses.clearStorageData(), ses.clearCache(), ses.clearAuthCache()]);
+  }
   if (state.splitTabId === id) state.splitTabId = null;
   if (state.activeTabId === id) {
     const remaining = state.tabs.filter(t => !t.pinned && t.spaceId === state.currentSpace);
@@ -934,9 +964,10 @@ function closeTab(id) {
   layoutViews(); broadcastState(true);
 }
 
-function reopenClosedTab() {
-  const last = state.closedStack.pop();
-  if (last) createTab(last.url, { spaceId: last.spaceId, active: true });
+function reopenClosedTab(index = 0) {
+  const i = state.closedStack.length - 1 - Number(index);
+  const last = Number.isInteger(i) && i >= 0 && i < state.closedStack.length ? state.closedStack.splice(i,1)[0] : null;
+  if (last) createTab(last.url, { spaceId: state.spaces.some(s => s.id === last.spaceId) ? last.spaceId : state.currentSpace, title: last.title, groupId: last.groupId, active: true });
   else toast("No recently closed tabs");
 }
 
@@ -1004,6 +1035,7 @@ function toggleSplit(targetTabId) {
 
 function openGlance(url) {
   if (!/^https?:/i.test(url)) return;
+  if (state.tabs.find(t => t.id === state.activeTabId)?.isPrivate) { toast("Open the link in a private tab instead"); createTab(url, { active: true, isPrivate: true }); return; }
   glanceUrl = url; glanceTitle = url.replace(/^https?:\/\//, "").split("/")[0];
   if (!glanceView) {
     glanceView = new WebContentsView({
@@ -1140,8 +1172,9 @@ function adjustZoom(delta) {
   try {
     const host = new URL(tab.url).hostname;
     const next = delta === 0 ? 1 : Math.max(0.5, Math.min(2.5, Math.round((v.webContents.getZoomFactor() + delta) * 10) / 10));
-    v.webContents.setZoomFactor(next);
-    state.zoomFactors[host] = next; savePersisted();
+    v.webContents.setZoomFactor(next); tab.zoom = next;
+    if (!tab.isPrivate) { if (next === 1) delete state.zoomFactors[host]; else state.zoomFactors[host] = next; savePersisted(); }
+    broadcastState(true);
     toast(`Zoom ${Math.round(next * 100)}%`);
   } catch (e) {}
 }
@@ -1245,6 +1278,7 @@ async function fetchSuggestions(query) {
   const out = [];
   if (!q) return out;
   const ql = q.toLowerCase();
+  const privateMode = !!state.tabs.find(t => t.id === state.activeTabId)?.isPrivate;
 
   if (ql.startsWith(">")) {
     const cmdQ = ql.slice(1).trim();
@@ -1281,7 +1315,7 @@ async function fetchSuggestions(query) {
       if (out.length >= 4) break;
     }
   }
-  for (const h of state.history) {
+  for (const h of privateMode ? [] : state.history) {
     if (out.some(x => x.url === h.url)) continue;
     if ((h.title || "").toLowerCase().includes(ql) || (h.url || "").toLowerCase().includes(ql)) {
       out.push({ kind: "history", label: h.title || h.url, sub: h.url, url: h.url });
@@ -1289,10 +1323,12 @@ async function fetchSuggestions(query) {
     }
   }
 
-  if (state.settings.searchSuggestions) {
+  if (state.settings.searchSuggestions && !privateMode) {
     try {
       const eng = state.settings.searchEngine || "duckduckgo";
       let api = `https://duckduckgo.com/ac/?q=${encodeURIComponent(q)}&type=list`;
+      if (!["duckduckgo","google","bing"].includes(eng)) return out.slice(0,9);
+      if (eng === "bing") api = `https://api.bing.com/osjson.aspx?query=${encodeURIComponent(q)}`;
       if (eng === "google") api = `https://suggestqueries.google.com/complete/search?client=firefox&q=${encodeURIComponent(q)}`;
       const txt = await httpGetText(api, 1600);
       if (txt) {
@@ -1522,10 +1558,12 @@ ipcMain.handle("argon:sleepTabNow", (_, id) => {
   const t = state.tabs.find(x => x.id === id);
   if (t) { sleepTab(t, true); toast(`Slept "${t.title}"`); }
 });
-ipcMain.handle("argon:reopenClosed", () => reopenClosedTab());
+ipcMain.handle("argon:reopenClosed", (_, index) => reopenClosedTab(index));
+ipcMain.handle("argon:clearClosed", () => { state.closedStack = []; broadcastState(true); });
+ipcMain.handle("argon:chromeEditing", (event, value) => { if (event.sender === mainWin.webContents) chromeEditing = !!value; });
 ipcMain.handle("argon:pinTab", (_, id, pinned, scope, folderId) => {
   const t = state.tabs.find(x => x.id === id);
-  if (t) { t.pinned = !!pinned; if (scope) t.pinScope = scope; t.pinFolderId = folderId || null; broadcastState(true); }
+  if (t && !t.isPrivate) { t.pinned = !!pinned; if (scope) t.pinScope = scope; t.pinFolderId = folderId || null; broadcastState(true); }
 });
 ipcMain.handle("argon:muteTab", (_, id) => {
   const t = state.tabs.find(x => x.id === id);
@@ -1642,9 +1680,21 @@ ipcMain.handle("argon:assignTabGroup", (_, tabId, groupId) => { const t = state.
 
 // Page Tools & PDF Viewer
 ipcMain.handle("argon:suggest", (_, q) => fetchSuggestions(q));
+function validSearchTemplate(value) {
+  try { return typeof value === "string" && value.includes("%s") && new URL(value.replace("%s","test")).protocol === "https:"; } catch { return false; }
+}
+ipcMain.handle("argon:saveSearchConfig", (event, config) => {
+  if (event.sender !== mainWin.webContents || !config || !Array.isArray(config.providers) || !Array.isArray(config.shortcuts)) return false;
+  const valid = list => list.length <= 50 && list.every(x => x && typeof x.name === "string" && x.name.trim() && typeof x.kw === "string" && /^[a-z0-9_-]+$/i.test(x.kw) && validSearchTemplate(x.url)) && new Set(list.map(x => x.kw.toLowerCase())).size === list.length;
+  if (!valid(config.providers) || !valid(config.shortcuts)) return false;
+  state.settings.customProviders = config.providers; state.siteShortcuts = config.shortcuts;
+  if (state.settings.searchEngine.startsWith("custom:") && !config.providers.some(x => "custom:"+x.kw === state.settings.searchEngine)) state.settings.searchEngine = "duckduckgo";
+  savePersisted(); broadcastState(true); return true;
+});
 ipcMain.handle("argon:toggleReader", () => runReaderMode());
 ipcMain.handle("argon:capturePage", () => captureActivePage());
 ipcMain.handle("argon:zoom", (_, delta) => adjustZoom(delta));
+ipcMain.handle("argon:resetSiteZoom", (_, host) => { if (typeof host !== "string") return; delete state.zoomFactors[host]; savePersisted(true); for (const t of state.tabs) { try { if (!t.isPrivate && new URL(t.url).hostname === host) views.get(t.id)?.webContents.setZoomFactor(1); } catch {} } broadcastState(true); });
 ipcMain.handle("argon:translatePage", (_, always) => translateActivePage(always));
 ipcMain.handle("argon:toggleDarkenPage", () => toggleDarkenActive());
 ipcMain.handle("argon:startHideElement", () => startHideElement());
@@ -1660,7 +1710,25 @@ ipcMain.handle("argon:exportSanAiPdf", (_, htmlBody, title) => exportSanAiPdf(ht
 // Bookmarks, History, Downloads, Extensions
 ipcMain.handle("argon:toggleBookmark", () => toggleBookmarkForActive());
 ipcMain.handle("argon:removeBookmark", (_, url) => { state.bookmarks = state.bookmarks.filter(b => b.url !== url); savePersisted(); broadcastState(true); });
-ipcMain.handle("argon:clearHistory", () => { state.history = []; savePersisted(); broadcastState(true); toast("History cleared"); });
+ipcMain.handle("argon:clearHistory", (_, since = 0) => { state.history = state.history.filter(h => h.visitedAt < since); savePersisted(true); broadcastState(true); toast("History cleared"); });
+ipcMain.handle("argon:removeHistory", (_, url) => { state.history = state.history.filter(h => h.url !== url); savePersisted(true); broadcastState(true); });
+ipcMain.handle("argon:downloadAction", (event, id, action) => {
+  if (event.sender !== mainWin.webContents) return;
+  const d = state.downloads.find(x => x.id === id); if (!d) return;
+  const item = downloadItems.get(id);
+  const selected = state.tabs.find(t => t.id === state.activeTabId); if (!!selected?.isPrivate !== !!d.private) return;
+  if (action === "pause" && item && !item.isPaused()) item.pause();
+  if (action === "resume" && item && item.canResume()) item.resume();
+  if (action === "cancel" && item) item.cancel();
+  if (action === "retry" && !item && /^https?:\/\//i.test(d.url)) {
+    const active = state.tabs.find(t => t.id === state.activeTabId);
+    if (!!active?.isPrivate === !!d.private) session.fromPartition(getPartition(active?.spaceId || state.currentSpace, !!d.private)).downloadURL(d.url);
+  }
+  if (action === "open" && d.state === "completed" && d.savePath) shell.openPath(d.savePath);
+  if (action === "reveal" && d.state === "completed" && d.savePath) shell.showItemInFolder(d.savePath);
+  broadcastState(true);
+});
+ipcMain.handle("argon:clearDownloads", () => { const priv = !!state.tabs.find(t => t.id === state.activeTabId)?.isPrivate; state.downloads = state.downloads.filter(d => d.private !== priv || downloadItems.has(d.id)); savePersisted(true); broadcastState(true); });
 ipcMain.handle("argon:openDownload", (_, p) => { if (p) shell.openPath(p); });
 ipcMain.handle("argon:showDownload", (_, p) => { if (p) shell.showItemInFolder(p); });
 ipcMain.handle("argon:openChromeWebStore", () => createTab("https://chromewebstore.google.com/", { active: true }));

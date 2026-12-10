@@ -1,7 +1,7 @@
 # Argon Browser v0.6.0 - Build .exe and Push to GitHub Release
 param(
   [string]$RepoUrl = "https://github.com/Jaimintrv21/ARGON_browser.git",
-  [string]$Tag = "v0.6.0",
+  [string]$Tag = "v0.5.1-Alpha",
   [switch]$SkipLocalBuild
 )
 $ErrorActionPreference = "Stop"

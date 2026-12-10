@@ -255,6 +255,9 @@ function savePersisted(skipSyncWrite = false) {
   try {
     const payload = buildPersistPayload();
     fs.writeFileSync(DATA_FILE, JSON.stringify(payload, null, 2));
+  } catch (e) { return false; }
+  try {
+    const payload = buildPersistPayload();
     if (!skipSyncWrite && state.settings.syncFolder && fs.existsSync(state.settings.syncFolder)) {
       syncWriteLock = Date.now() + 1500;
       const syncPayload = { ...payload, history: undefined, updatedAt: Date.now() };
@@ -262,6 +265,7 @@ function savePersisted(skipSyncWrite = false) {
       state.settings.lastSyncAt = syncPayload.updatedAt;
     }
   } catch (e) {}
+  return true;
 }
 
 function mergeFromSyncFolder(silent = false) {
@@ -1720,7 +1724,7 @@ function applySettingEffects(k, v) {
   if (k === "customScrollbar") { for (const [id, view] of views.entries()) syncScrollbarCssForView(id, view.webContents); }
 }
 
-ipcMain.handle("argon:saveSetting", (_, k, v) => { state.settings[k] = v; savePersisted(); applySettingEffects(k, v); layoutViews(); broadcastState(true); });
+ipcMain.handle("argon:saveSetting", (_, k, v) => { const prior=state.settings[k]; state.settings[k]=v; if (!savePersisted()) { state.settings[k]=prior; throw new Error("Could not save local settings"); } applySettingEffects(k,v); layoutViews(); broadcastState(true); });
 ipcMain.handle("argon:saveSettingsBatch", (_, patch) => {
   if (!patch || typeof patch !== "object") return;
   for (const [k, v] of Object.entries(patch)) { state.settings[k] = v; applySettingEffects(k, v); }

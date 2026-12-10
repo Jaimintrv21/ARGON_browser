@@ -55,7 +55,6 @@ function setStyle(id, css) {
 function applyCosmeticAds(on) {
   setStyle("__argon_adblock_css", on ? AD_COSMETIC_CSS : "");
   if (on && /(^|\.)youtube\.com$/i.test(location.hostname)) startYouTubeAdKiller();
-  if (on) startDynamicAdSweeper();
 }
 
 function applyKillAnimations(on) {
@@ -72,19 +71,6 @@ function applyDarken(on) {
     html { filter: invert(0.92) hue-rotate(180deg) !important; background: #111 !important; }
     img, video, picture, canvas, svg, iframe { filter: invert(1) hue-rotate(180deg) !important; }
   ` : "");
-}
-
-// Sweep dynamically injected sponsored/ad nodes
-let sweeperStarted = false;
-function startDynamicAdSweeper() {
-  if (sweeperStarted) return;
-  sweeperStarted = true;
-  const sweep = () => {
-    document.querySelectorAll('ins.adsbygoogle, ytd-ad-slot-renderer, shreddit-ad-post, [id^="google_ads_iframe"]').forEach(el => {
-      el.style.setProperty("display", "none", "important");
-    });
-  };
-  setInterval(sweep, 1500);
 }
 
 // Aggressive YouTube video ad skipper/muter

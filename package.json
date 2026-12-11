@@ -1,0 +1,35 @@
+{
+  "name": "argon-browser",
+  "version": "0.6.4",
+  "description": "Argon v0.6.4 \u2014 Standalone monochrome Chromium browser with Phase 2 Productivity & Customization: Vertical/Top Tabs, Per-Site Custom CSS, Never Sleep, Smart Auto-Close, Independent Browser Profiles, and Unified Command Bar.",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node tests/alpha-test.js && node tests/contribution-test.js && node tests/cosmetic-css-test.js && node tests/onboarding-test.js && node tests/phase2-test.js",
+    "build:win": "electron-builder --win nsis --publish never"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Jaimintrv21/ARGON_browser.git"
+  },
+  "license": "MIT",
+  "dependencies": {},
+  "devDependencies": {
+    "electron": "^35.0.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.argon.browser",
+    "productName": "Argon",
+    "win": {
+      "target": "nsis",
+      "icon": "assets/icon.png",
+      "artifactName": "Argon-Setup-${version}.exe"
+    },
+    "files": [
+      "src/**/*",
+      "assets/**/*",
+      "ICONS-LICENSE.txt"
+    ]
+  }
+}

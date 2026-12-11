@@ -1019,7 +1019,27 @@ function renderSettingsPage() {
 $("sfilter").oninput = () => renderSettingsPage();
 
 /* 5-Step Onboarding Wizard */
-function openOnboarding() { obStep = 0; openModal("onboardBack", renderOnboarding); }
+let obBusy = false;
+function openOnboarding() {
+  if (!ST || $("onboardBack").classList.contains("open")) return;
+  obStep = 0;
+  openModal("onboardBack", renderOnboarding);
+}
+async function saveOnboardingSetting(key, value) {
+  if (obBusy) return;
+  obBusy = true;
+  try {
+    await window.argon.saveSetting(key, value);
+    ST.settings[key] = value;
+    if (key === "onboarded") closeModals();
+    else if ($("onboardBack").classList.contains("open")) renderOnboarding();
+  } catch (err) {
+    showToast("Could not save setup preference. Please try again.");
+  } finally {
+    obBusy = false;
+  }
+}
+
 function renderOnboarding() {
   const S = ST.settings;
   const box = $("obContent");
@@ -1031,12 +1051,12 @@ function renderOnboarding() {
     box.innerHTML = `<h2>Welcome to Argon</h2><p>Apple-style Liquid Glass, multi-layer ad blocking, built-in PDF Viewer, and ultra-low RAM. Pick your surface and theme.</p><div class="ob-grid" id="obGlass"></div><div class="ob-grid cols3" id="obTheme"></div>`;
     [["liquid", "Liquid Glass"], ["translucent", "Translucent"], ["frosted", "Frosted"], ["solid", "Solid"]].forEach(([v, l]) => {
       const b = mk("button", "ob-opt" + (S.glass === v ? " active" : ""), l);
-      b.onclick = async () => { await window.argon.saveSetting("glass", v); renderOnboarding(); };
+      b.onclick = () => saveOnboardingSetting("glass", v);
       $("obGlass").append(b);
     });
     [["dark", "Dark"], ["light", "Light"], ["system", "System"]].forEach(([v, l]) => {
       const b = mk("button", "ob-opt" + (S.theme === v ? " active" : ""), l);
-      b.onclick = async () => { await window.argon.saveSetting("theme", v); renderOnboarding(); };
+      b.onclick = () => saveOnboardingSetting("theme", v);
       $("obTheme").append(b);
     });
   } else if (obStep === 1) {
@@ -1049,7 +1069,7 @@ function renderOnboarding() {
     box.innerHTML = `<h2>Search &amp; Ad Blocker</h2><p>Choose your default search engine. Multi-layer Ad Blocking, webpage animation killer, and lazy-loading are enabled by default.</p><div class="ob-grid cols3" id="obEng"></div>`;
     [["duckduckgo", "DuckDuckGo"], ["google", "Google"], ["brave", "Brave"]].forEach(([v, l]) => {
       const b = mk("button", "ob-opt" + (S.searchEngine === v ? " active" : ""), l);
-      b.onclick = async () => { await window.argon.saveSetting("searchEngine", v); renderOnboarding(); };
+      b.onclick = () => saveOnboardingSetting("searchEngine", v);
       $("obEng").append(b);
     });
   } else if (obStep === 3) {
@@ -1064,9 +1084,9 @@ function renderOnboarding() {
     });
   }
 }
-$("obNext").onclick = async () => { if (obStep < 4) { obStep++; renderOnboarding(); } else { await window.argon.saveSetting("onboarded", true); closeModals(); } };
-$("obPrev").onclick = () => { if (obStep > 0) { obStep--; renderOnboarding(); } };
-$("obSkip").onclick = async () => { await window.argon.saveSetting("onboarded", true); closeModals(); };
+$("obNext").onclick = async () => { if (obBusy) return; if (obStep < 4) { obStep++; renderOnboarding(); } else { await saveOnboardingSetting("onboarded", true); } };
+$("obPrev").onclick = () => { if (!obBusy && obStep > 0) { obStep--; renderOnboarding(); } };
+$("obSkip").onclick = () => saveOnboardingSetting("onboarded", true);
 
 /* Drawer Panel */
 function renderDownloads() {

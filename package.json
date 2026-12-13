@@ -1,0 +1,67 @@
+{
+  "name": "argon-browser",
+  "version": "0.9.0",
+  "description": "Argon v0.9.0 \u2014 Fix Pass v4: Ambient Backdrop + true Liquid Glass & Translucent, DPR-anchored auto-sized extension popups & unified dock grid, pre-installed extensions (uBO Lite, Bitwarden, KeePassXC-Browser, VeePN), native Chromium PDF Viewer tabs, self-hosted Google Material Symbols, and Windows AppUserModelId/hybrid ICO.",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node scripts/check-design-tokens.js && node tests/alpha-test.js && node tests/design-system-test.js && node tests/extensions-test.js && node tests/glass-pixel-test.js && node tests/contribution-test.js && node tests/cosmetic-css-test.js && node tests/onboarding-test.js && node tests/phase2-test.js && node tests/phase3-test.js",
+    "build:win": "electron-builder --win nsis --publish never",
+    "lint:tokens": "node scripts/check-design-tokens.js",
+    "sync:icons": "node scripts/sync-material-symbols.js",
+    "fetch:extensions": "node scripts/fetch-bundled-extensions.js",
+    "postinstall": "node scripts/sync-material-symbols.js",
+    "prebuild:win": "node scripts/sync-material-symbols.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Jaimintrv21/ARGON_browser.git"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "material-symbols": ">=0.23.0 <1.0.0"
+  },
+  "devDependencies": {
+    "electron": "^35.0.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.argon.browser",
+    "productName": "Argon",
+    "win": {
+      "target": "nsis",
+      "icon": "assets/icon.ico",
+      "artifactName": "Argon-Setup-${version}.exe"
+    },
+    "files": [
+      "src/**/*",
+      "assets/**/*",
+      "bundled-extensions/**/*",
+      "!assets/brand/logo/png/approved-master-reference.png",
+      "!assets/brand/guidelines/**",
+      "ICONS-LICENSE.txt"
+    ],
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "installerIcon": "assets/icon.ico",
+      "uninstallerIcon": "assets/icon.ico",
+      "installerHeaderIcon": "assets/icon.ico",
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Argon"
+    },
+    "asarUnpack": [
+      "assets/icon.ico",
+      "assets/icon.png",
+      "assets/favicon.ico",
+      "bundled-extensions/**/*"
+    ],
+    "mac": {
+      "icon": "assets/icon-1024.png"
+    },
+    "linux": {
+      "icon": "assets/icon.png"
+    }
+  }
+}

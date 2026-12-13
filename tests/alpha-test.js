@@ -1,0 +1,102 @@
+const fs = require("fs");
+const path = require("path");
+const { execFileSync } = require("child_process");
+
+const ROOT = path.resolve(__dirname, "..");
+let passed = 0, failed = 0;
+
+function test(name, fn) {
+  try { fn(); console.log(`  [PASS] ${name}`); passed++; }
+  catch (err) { console.error(`  [FAIL] ${name}\n         ${err.message}`); failed++; }
+}
+function assert(cond, msg) { if (!cond) throw new Error(msg || "Assertion failed"); }
+
+console.log("\n=== Argon Browser v0.9.0 Fix Pass v4 Test Suite ===\n");
+
+[
+  "src/main.js",
+  "src/preload-chrome.js",
+  "src/preload-page.js",
+  "src/design-system/components.js",
+  "src/chrome.js",
+  "src/icons.js",
+  "src/services/extensions-manager.js",
+  "src/services/passkeys.js",
+  "src/services/password-managers.js",
+  "src/services/biometrics.js",
+  "src/services/tracking-protection.js",
+  "src/services/e2ee-sync.js",
+  "src/services/mcp-server.js",
+  "src/services/handoff.js",
+  "scripts/check-design-tokens.js",
+  "scripts/sync-material-symbols.js",
+  "scripts/fetch-bundled-extensions.js"
+].forEach(rel => {
+  test(`Syntax valid: ${rel}`, () => execFileSync(process.execPath, ["--check", path.join(ROOT, rel)], { stdio: "pipe" }));
+});
+
+test("IPC parity (preload-chrome.js <-> main.js)", () => {
+  const preload = fs.readFileSync(path.join(ROOT, "src/preload-chrome.js"), "utf8");
+  const main = fs.readFileSync(path.join(ROOT, "src/main.js"), "utf8");
+  const invoked = [...preload.matchAll(/ipcRenderer\.invoke\(["'](argon:[^"']+)["']/g)].map(m => m[1]);
+  const handled = new Set([...main.matchAll(/ipcMain\.handle\(["'](argon:[^"']+)["']/g)].map(m => m[1]));
+  const missing = invoked.filter(ch => !handled.has(ch));
+  assert(missing.length === 0, "Missing IPC handlers: " + missing.join(", "));
+});
+
+test("Security & Isolation invariants", () => {
+  const main = fs.readFileSync(path.join(ROOT, "src/main.js"), "utf8");
+  const mcp = fs.readFileSync(path.join(ROOT, "src/services/mcp-server.js"), "utf8");
+  assert(main.includes("contextIsolation: true") && main.includes("sandbox: true"), "Missing renderer isolation");
+  assert(!/reg\s+add|regedit/i.test(main), "No unsolicited Windows Registry edits allowed");
+  assert(mcp.includes('listen(this.port, "127.0.0.1"'), "MCP server must bind loopback only");
+  assert(!mcp.includes("0.0.0.0"), "MCP server must never bind external wildcard interfaces");
+});
+
+test("v0.9.0 Fix Pass v4 (Loops 1–7 invariants)", () => {
+  const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
+  const main = fs.readFileSync(path.join(ROOT, "src/main.js"), "utf8");
+  const html = fs.readFileSync(path.join(ROOT, "src/chrome.html"), "utf8");
+  const css = fs.readFileSync(path.join(ROOT, "src/chrome.css"), "utf8");
+  const tokens = fs.readFileSync(path.join(ROOT, "src/design-system/tokens.css"), "utf8");
+  const js = fs.readFileSync(path.join(ROOT, "src/chrome.js"), "utf8");
+  const icons = fs.readFileSync(path.join(ROOT, "src/icons.js"), "utf8");
+
+  // Loop 1: Ambient Backdrop default + Glass tokens
+  assert(main.includes('ambientBackdrop: "ambient"') && tokens.includes("--ambient-mesh:") && html.includes('data-ambient="ambient"'), "Ambient Backdrop must be default");
+
+  // Loop 2: Anchored popups + unified dock grid (no cramped #extInstalledRow)
+  assert(main.includes("computeAnchoredPopupBounds") && !html.includes('id="extInstalledRow"'), "Popups must anchor cleanly & extensions must share unified dock grid");
+
+  // Loop 3: Pre-installed extensions (uBO Lite, Bitwarden, KeePassXC, VeePN) + idempotency + KeePassXC guidance
+  assert(main.includes("ensurePreinstalledExtensions") && main.includes("preinstalledRemoved") && js.includes("kpxc-guide-card"), "Missing pre-installed extension manager or KeePassXC guidance");
+
+  // Loop 4: Native Chromium PDF tabs + plugins: true + drag-and-drop + attachment banner
+  assert(main.includes("plugins: true") && html.includes('id="pdfDropOverlay"') && html.includes('id="pdfDlBanner"'), "Missing native PDF Viewer wiring");
+
+  // Loop 5: Self-hosted Material Symbols + searchable icon picker + settings controls
+  assert(pkg.dependencies["material-symbols"] && css.includes("font-display: block;") && !/fonts\.googleapis\.com/i.test(css + html), "Material Symbols must be self-hosted (zero CDN)");
+  assert(icons.includes("searchMaterialIcons") && html.includes('id="iconPickerBack"') && js.includes('"iconStyle"'), "Missing icon picker or appearance controls");
+
+  // Loop 6: AppUserModelId, Tray, asarUnpack, NSIS icons, hybrid ICO
+  assert(main.includes('setAppUserModelId("com.argon.browser")') && main.includes("ensureSystemTray") && main.includes("resolveAppIconPath"), "Missing Windows AppUserModelId/Tray/ASAR icon resolver");
+  assert(pkg.build.asarUnpack.includes("assets/icon.ico") && pkg.build.nsis.installerIcon === "assets/icon.ico", "Missing electron-builder NSIS/asarUnpack icon config");
+
+  // Loop 7: Leftover Design System text removed from Appearance; no Design System page or About palette
+  assert(!js.includes("Design System radius scale") && !js.includes('"Design System": []') && !js.includes("brand-swatches"), "Leftover Design System/palette UI found");
+});
+
+test("Assets & README links verified", () => {
+  const readme = fs.readFileSync(path.join(ROOT, "README.md"), "utf8");
+  ["assets/argon.svg", "assets/icon-1024.png", "assets/icon.png", "assets/icon.ico", "assets/favicon.ico", "assets/banner.svg", "assets/divider.svg", "assets/ram.svg"].forEach(rel => {
+    assert(fs.existsSync(path.join(ROOT, rel)), `Missing asset: ${rel}`);
+  });
+  const imgRefs = [...readme.matchAll(/<img[^>]+src="([^"]+)"/g)].map(m => m[1]);
+  for (const src of imgRefs) {
+    if (/^https?:\/\//i.test(src)) continue;
+    assert(fs.existsSync(path.join(ROOT, src)), `Broken image path in README.md: ${src}`);
+  }
+});
+
+console.log(`\nResults: ${passed} passed, ${failed} failed.\n`);
+if (failed > 0) process.exit(1);

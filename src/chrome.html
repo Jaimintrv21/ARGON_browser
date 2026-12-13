@@ -1,0 +1,669 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Argon Browser</title>
+  <link rel="icon" type="image/svg+xml" href="../assets/argon.svg">
+  <link rel="alternate icon" type="image/png" href="../assets/icon.png">
+  <link rel="stylesheet" href="design-system/tokens.css">
+  <link rel="stylesheet" href="design-system/components.css">
+  <link rel="stylesheet" href="chrome.css">
+  <script>
+    // Synchronous pre-paint theme & material bootstrap (prevents flash of wrong theme)
+    (function () {
+      try {
+        var p = new URLSearchParams(location.search);
+        var t = p.get("theme") || "system";
+        var sysDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+        var resolved = t === "light" ? "light" : (t === "dark" ? "dark" : (sysDark ? "dark" : "light"));
+        var glass = p.get("glass") || "liquid";
+        var accent = p.get("accent") || "blue-gray";
+        var layout = p.get("layout") || "sidebar";
+        var ambient = p.get("ambient") || "ambient";
+        var root = document.documentElement;
+        root.dataset.resolvedTheme = resolved;
+        root.dataset.themePref = t;
+        root.dataset.bootGlass = glass;
+        root.dataset.bootAccent = accent;
+        root.dataset.bootLayout = layout;
+        root.dataset.bootAmbient = ambient;
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body data-theme="system" data-resolved-theme="dark" data-glass="liquid" data-layout="sidebar" data-accent-shade="blue-gray" data-font-family="system" data-ui-density="default" data-icon-style="rounded">
+<script>
+  (function () {
+    var r = document.documentElement.dataset;
+    if (r.resolvedTheme) document.body.dataset.resolvedTheme = r.resolvedTheme;
+    if (r.themePref) document.body.dataset.theme = r.themePref;
+    if (r.bootGlass) document.body.dataset.glass = r.bootGlass;
+    if (r.bootAccent) document.body.dataset.accentShade = r.bootAccent;
+    if (r.bootLayout) document.body.dataset.layout = r.bootLayout;
+  })();
+</script>
+
+<!-- Optical SVG Filters (Liquid Glass bevel refraction + Translucent fine frost grain) -->
+<svg width="0" height="0" style="position:absolute;pointer-events:none" aria-hidden="true">
+  <defs>
+    <filter id="liquid-glass" x="-12%" y="-12%" width="124%" height="124%" color-interpolation-filters="sRGB">
+      <feImage id="lgLensImg" href="data:image/png;base64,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" x="0" y="0" width="100%" height="100%" preserveAspectRatio="none" result="lensMap"/>
+      <feDisplacementMap id="lgDispMap" in="SourceGraphic" in2="lensMap" scale="14" xChannelSelector="R" yChannelSelector="G" result="lensed"/>
+      <feGaussianBlur in="lensed" stdDeviation="0.4" result="softened"/>
+    </filter>
+    <filter id="argon-frost-noise" x="0%" y="0%" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.82" numOctaves="2" stitchTiles="stitch" result="noise"/>
+      <feColorMatrix type="saturate" values="0" in="noise" result="mono"/>
+    </filter>
+  </defs>
+</svg>
+
+<div class="ambient-backdrop" id="ambientBackdrop" data-ambient="ambient" aria-hidden="true"></div>
+<script>(function(){var a=document.documentElement.dataset.bootAmbient;if(a)document.getElementById("ambientBackdrop").dataset.ambient=a;})();</script>
+<div class="app-root" id="appRoot">
+  <!-- Optional Top Tabs Bar (layout === "top", Ctrl+Shift+S) -->
+  <header class="top-bar" id="topBar">
+    <div class="top-left">
+      <span class="top-brand" title="Argon Browser"><svg class="argon-logo-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 986 611" width="22" role="img" aria-label="Argon Browser"><path class="ag-main" d="M 663 414 L 672 434 L 746 570 L 750 572 L 882 572 L 830 500 L 743 366 Z M 548 54 L 520 36 L 500 31 L 482 31 L 450 42 L 429 60 L 171 484 L 220 481 L 281 469 L 390 272 L 402 259 L 419 250 L 566 251 L 580 259 L 593 273 L 626 337 L 699 298 L 561 71 Z" fill-rule="evenodd"/><path class="ag-orbit" d="M 546 278 L 541 280 L 537 284 L 534 291 L 534 297 L 536 302 L 542 308 L 544 308 L 547 310 L 553 310 L 560 307 L 565 301 L 566 298 L 566 289 L 564 285 L 559 280 L 555 278 Z M 482 280 L 478 284 L 475 291 L 475 297 L 477 302 L 482 307 L 488 310 L 498 309 L 504 304 L 507 299 L 507 289 L 504 283 L 496 278 L 487 278 Z M 428 278 L 425 279 L 419 284 L 416 293 L 417 300 L 424 308 L 429 310 L 435 310 L 442 307 L 446 303 L 448 299 L 449 292 L 447 286 L 443 281 L 437 278 Z M 801 298 L 781 277 L 680 337 L 561 395 L 418 452 L 327 481 L 204 506 L 154 506 L 120 496 L 104 481 L 98 462 L 100 443 L 115 410 L 139 378 L 170 347 L 252 285 L 160 341 L 85 410 L 53 453 L 39 480 L 31 509 L 32 533 L 41 552 L 56 566 L 79 576 L 111 581 L 199 574 L 302 549 L 441 499 L 584 432 L 697 368 Z M 833 204 L 817 209 L 811 213 L 802 222 L 795 236 L 795 240 L 794 241 L 794 255 L 796 262 L 801 272 L 809 281 L 823 289 L 826 289 L 831 291 L 846 291 L 856 288 L 862 285 L 869 280 L 876 272 L 879 267 L 883 255 L 883 240 L 881 233 L 877 225 L 871 217 L 866 213 L 853 206 L 844 205 L 843 204 Z M 956 124 L 956 106 L 953 96 L 947 85 L 936 74 L 923 66 L 901 58 L 865 52 L 811 53 L 751 63 L 695 79 L 663 91 L 623 109 L 689 90 L 756 79 L 814 79 L 836 83 L 852 88 L 873 100 L 885 113 L 891 125 L 893 141 L 890 159 L 879 184 L 872 194 L 888 208 L 893 216 L 913 197 L 934 172 L 949 147 Z" fill-rule="evenodd"/></svg></span>
+      <div class="top-nav-pill">
+        <button class="icon-btn sm" id="tBack" aria-label="Back" title="Back (Alt+Left)"></button>
+        <button class="icon-btn sm" id="tFwd" aria-label="Forward" title="Forward (Alt+Right)"></button>
+        <button class="icon-btn sm" id="tReload" aria-label="Reload" title="Reload (Ctrl+R)"></button>
+      </div>
+      <button class="profile-pill" id="topProfileBtn" aria-label="Switch Browser Profile" title="Switch or Manage Browser Profile"></button>
+      <div class="top-spaces" id="topSpaces"></div>
+    </div>
+    <div class="top-tabs-card">
+      <div class="top-pins" id="topPins"></div>
+      <div class="top-tabs ds-scroll" id="topTabs"></div>
+      <span class="tabs-count" id="topTabCount">0</span>
+      <button class="icon-btn sm" id="tNew" aria-label="New Tab" title="New Tab (Ctrl+N / Ctrl+T)">+</button>
+    </div>
+    <div class="top-right">
+      <div class="top-dock-pill">
+        <button class="icon-btn sm shield-btn" id="tShield" aria-label="Adblock and Tracking Protection" title="Adblock & Tracking Protection">
+          <span id="tShieldIcon"></span>
+          <span class="shield-badge" id="tShieldCount" hidden>0</span>
+        </button>
+        <button class="icon-btn sm" id="tSplit" aria-label="Split View" title="Split View (Alt+S)"></button>
+        <button class="icon-btn sm" id="tPasswords" aria-label="Password Manager" title="Password Managers"></button>
+        <button class="icon-btn sm" id="tCmd" aria-label="Command Bar" title="Command Bar (Ctrl+K)"></button>
+        <button class="icon-btn sm" id="tCog" aria-label="Settings" title="Settings (Ctrl+,)"></button>
+        <button class="icon-btn sm" id="tCustomize" aria-label="Customize Sidebar and Dock" title="Customize Dock & Sidebar Style"></button>
+      </div>
+      <div class="win-btns">
+        <button class="win-btn" id="twMin" aria-label="Minimize" title="Minimize">&#x2212;</button>
+        <button class="win-btn" id="twMax" aria-label="Maximize" title="Maximize">&#x25A1;</button>
+        <button class="win-btn close" id="twClose" aria-label="Close" title="Close">&#x2715;</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Optional Top Bookmarks Bar -->
+  <div class="bm-bar" id="bmBar" hidden></div>
+
+  <div class="shell" id="shell">
+    <!-- 5-SECTION VERTICAL SIDEBAR & COMPACT RAIL -->
+    <aside class="chrome" id="sidebar" aria-label="Browser sidebar">
+      <!-- SECTION 1 — Navigation & Controls (Single Fold/Unfold toggle button) -->
+      <div class="win-bar">
+        <div class="nav-mini">
+          <button class="icon-btn nav-page-btn" id="back" aria-label="Back" title="Back (Alt+Left / Right-click for history)"></button>
+          <button class="icon-btn nav-page-btn" id="fwd" aria-label="Forward" title="Forward (Alt+Right)"></button>
+          <button class="icon-btn nav-page-btn" id="reload" aria-label="Reload" title="Reload (Ctrl+R)"></button>
+          <button class="icon-btn ds-tooltip" id="foldBtn" data-tooltip="Toggle Sidebar (Ctrl+B)" aria-label="Fold or unfold sidebar" title="Fold / Unfold Sidebar (Ctrl+B)"></button>
+        </div>
+        <div class="win-btns">
+          <button class="win-btn" id="wMin" aria-label="Minimize" title="Minimize">&#x2212;</button>
+          <button class="win-btn" id="wMax" aria-label="Maximize or Restore" title="Maximize">&#x25A1;</button>
+          <button class="win-btn close" id="wClose" aria-label="Close" title="Close">&#x2715;</button>
+        </div>
+      </div>
+
+      <!-- Status / Integration Banners -->
+      <div class="cws-banner" id="cwsBanner" hidden>
+        <span id="cwsText">Extension detected</span>
+        <button class="ds-btn ds-btn-primary" id="cwsInstallBtn">Add</button>
+      </div>
+
+      <div class="cws-banner mcp-banner" id="mcpBanner" hidden>
+        <span id="mcpBannerText">Agent connected</span>
+        <button class="ds-btn ds-btn-secondary" id="mcpBannerStopBtn" title="Revoke active agent session">Revoke</button>
+      </div>
+
+      <div class="cws-banner handoff-banner" id="handoffBanner" hidden>
+        <span id="handoffBannerText">Incoming tab</span>
+        <div style="display:flex;gap:var(--space-1)">
+          <button class="ds-btn ds-btn-primary" id="handoffOpenBtn">Open</button>
+          <button class="icon-btn sm" id="handoffDismissBtn" aria-label="Dismiss incoming tab" title="Dismiss">&#x2715;</button>
+        </div>
+      </div>
+
+      <div class="ext-init-banner" id="extInitBanner" hidden>
+        <span id="extInitText">Setting up extensions…</span>
+      </div>
+
+      <div class="pdf-dl-banner" id="pdfDlBanner" hidden>
+        <span id="pdfDlText" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">PDF downloaded</span>
+        <button class="ds-btn ds-btn-primary" id="pdfDlOpenBtn">Open</button>
+      </div>
+
+      <!-- SECTION 2 — User Profile & Status -->
+      <section class="sb-card profile-card" id="profileRow" aria-label="User profile and status">
+        <div class="profile-top">
+          <button class="profile-avatar ds-tooltip" id="profileAvatar" data-tooltip="Profile" aria-label="Switch or manage profile" title="Switch or Manage Browser Profile"></button>
+          <div class="profile-meta">
+            <button class="profile-name-btn" id="profileBtn" aria-label="Profile name" title="Switch or Manage Browser Profile">Personal</button>
+            <button class="profile-status-btn" id="profileStatusBtn" aria-label="Change availability status" title="Change status">
+              <span class="status-dot active" id="profileStatusDot"></span>
+              <span id="profileStatusLbl">Active / Available</span>
+              <span class="status-caret">&#x25BE;</span>
+            </button>
+          </div>
+          <button class="icon-btn sm" id="newWinBtn" aria-label="New window" title="New Window (Ctrl+Shift+M)">+</button>
+        </div>
+        <div class="profile-note-row" id="profileNoteRow">
+          <span class="profile-note-text" id="profileNoteText">Ready to browse</span>
+          <input class="ds-input profile-note-input" id="profileNoteInput" type="text" maxlength="80" placeholder="Set a status note..." aria-label="Editable status text" hidden>
+          <button class="mini profile-note-edit" id="profileNoteEditBtn" aria-label="Edit status note" title="Edit status note"></button>
+        </div>
+      </section>
+
+      <!-- Compact Rail Workspace Indicator -->
+      <button class="folded-space-pill ds-tooltip" id="foldedSpacePill" data-tooltip="Workspace Tags" aria-label="Active workspace tag"></button>
+
+      <!-- SECTION 3 — Workspace Tags (New users start with "+" only; stored per profile) -->
+      <section class="sb-card spaces-card" id="spacesCard" aria-label="Workspace tags">
+        <div class="spaces" id="spaces" title="Click tag to filter tabs · Drag to reorder · Right-click to rename or delete"></div>
+      </section>
+
+      <!-- SECTION 4 — Tabs List -->
+      <section class="sb-card tabs-card" id="tabsCard" aria-label="Tabs list">
+        <div class="tabs-head">
+          <span class="sb-section-label">TABS</span>
+          <div class="tabs-head-right">
+            <span class="tabs-count" id="tabCountBadge">0</span>
+            <button class="tabs-add-btn" id="tabsAddBtn" aria-label="New tab" title="New Tab (Ctrl+N / Ctrl+T)">+</button>
+          </div>
+        </div>
+
+        <div class="pins-wrap" id="pinsWrap">
+          <div class="pins" id="pins"></div>
+          <div class="pin-folders" id="pinFolders"></div>
+        </div>
+
+        <div class="sb-bookmarks ds-scroll" id="sbBookmarks" hidden>
+          <div class="sb-bm-head">
+            <span>Bookmarks</span>
+            <button class="mini" id="sbBmAdd" aria-label="Bookmark current page" title="Bookmark current page (Ctrl+D)">+</button>
+          </div>
+          <div class="sb-bm-list" id="sbBmList"></div>
+        </div>
+
+        <div class="tabs ds-scroll" id="tabs">
+          <div class="liquid" id="liquid"></div>
+        </div>
+
+        <button class="new-tab-row ds-tooltip" id="newTabRow" data-tooltip="New Tab" aria-label="New Tab" title="New Tab (Ctrl+N / Ctrl+T)">
+          <span class="plus-ic">+</span>
+          <span class="nt-label">New tab</span>
+        </button>
+      </section>
+
+      <!-- Minimal Media Player Card -->
+      <div class="player-card" id="media" hidden title="Swipe left for upper sound tab · Swipe right for lower sound tab">
+        <div class="player-main" id="mediaInfo">
+          <div class="player-art" id="mediaArt"></div>
+          <div class="player-meta">
+            <div class="player-title" id="mediaTitle">Player</div>
+            <div class="player-sub" id="mediaSub">Audio</div>
+          </div>
+        </div>
+        <div class="player-ctrls">
+          <button class="p-btn" id="mediaPrev" aria-label="Previous audio tab" title="Upper sound tab (Swipe Left)" hidden></button>
+          <button class="p-btn primary" id="mediaBtn" aria-label="Play or pause media" title="Play / Pause"></button>
+          <button class="p-btn" id="mediaNext" aria-label="Next audio tab" title="Lower sound tab (Swipe Right)" hidden></button>
+        </div>
+        <div class="player-dots" id="mediaDots" hidden></div>
+      </div>
+
+      <!-- SECTION 5 — Extensions Dock (VPN, Adblock, Dock, Split View, Password Manager, Customize Dock) -->
+      <section class="sb-card ext-dock-card" id="extDockCard" aria-label="Extensions dock">
+        <div class="ext-dock-label">EXTENSIONS</div>
+        <div class="foot-dock" id="extDockGrid">
+          <button class="dock-btn ds-tooltip" id="vpnBtn" data-dock="vpn" data-tooltip="VPN & Proxy" aria-label="VPN and network privacy" title="VPN & Network Privacy">
+            <span class="dock-ic" id="vpnIcon"></span>
+            <span class="dock-txt">VPN</span>
+          </button>
+          <button class="dock-btn shield-btn ds-tooltip" id="shieldBtn" data-dock="adblock" data-tooltip="Adblock" aria-label="Adblock and tracking protection" title="Adblock & Tracking Protection">
+            <span class="dock-ic" id="shieldIcon"></span>
+            <span class="dock-txt">Adblock</span>
+            <span class="shield-badge" id="shieldCount" hidden>0</span>
+          </button>
+          <button class="dock-btn ds-tooltip" id="dockMenuBtn" data-dock="dock" data-tooltip="Dock" aria-label="Quick dock tools" title="Dock — Quick Tools & Bookmarks">
+            <span class="dock-ic" id="dockMenuIcon"></span>
+            <span class="dock-txt">Dock</span>
+          </button>
+          <button class="dock-btn ds-tooltip" id="splitBtn" data-dock="split" data-tooltip="Split View" aria-label="Split View" title="Split View (Alt+S)">
+            <span class="dock-ic" id="splitIcon"></span>
+            <span class="dock-txt">Split View</span>
+          </button>
+          <button class="dock-btn ds-tooltip" id="passwordsBtn" data-dock="passwords" data-tooltip="Password Manager" aria-label="Password Manager" title="Password Managers">
+            <span class="dock-ic" id="passwordsIcon"></span>
+            <span class="dock-txt">Passwords</span>
+          </button>
+          <button class="dock-btn ds-tooltip" id="customizeDockBtn" data-dock="customize" data-tooltip="Customize Dock" aria-label="Customize Dock and Sidebar Style" title="Customize Dock & Sidebar Style">
+            <span class="dock-ic" id="customizeDockIcon"></span>
+            <span class="dock-txt">Customize Dock</span>
+          </button>
+          <button class="dock-btn ds-tooltip" id="ramBtn" data-dock="ram" data-tooltip="Free RAM" aria-label="Free RAM now" title="Free RAM Now" hidden>
+            <span class="dock-ic" id="ramIcon"></span>
+            <span class="dock-txt">Free RAM</span>
+          </button>
+          <button class="dock-btn ds-tooltip" id="pdfBtn" data-dock="pdf" data-tooltip="PDF Viewer" aria-label="Open PDF Viewer" title="PDF Viewer (Ctrl+O)" hidden>
+            <span class="dock-ic" id="pdfIcon"></span>
+            <span class="dock-txt">PDF</span>
+          </button>
+          <button class="dock-btn ds-tooltip" id="toolsBtn" data-dock="tools" data-tooltip="Page Tools" aria-label="Page Tools" title="Page Tools Menu" hidden>
+            <span class="dock-ic" id="toolsIcon"></span>
+            <span class="dock-txt">Tools</span>
+          </button>
+          <button class="dock-btn ds-tooltip" id="pill" data-dock="search" data-tooltip="Command Bar" aria-label="Open Command Bar" title="Command Bar (Ctrl+K)" hidden>
+            <span class="dock-ic" id="searchIcon"></span>
+            <span class="dock-txt">Search</span>
+          </button>
+          <button class="dock-btn ds-tooltip" id="extDockBtn" data-dock="extensions" data-tooltip="Extensions" aria-label="Extensions settings" title="Extensions" hidden>
+            <span class="dock-ic" id="extDockIcon"></span>
+            <span class="dock-txt">Extensions</span>
+          </button>
+          <button class="dock-btn ds-tooltip" id="cog" data-dock="settings" data-tooltip="Settings" aria-label="Open Settings" title="Settings (Ctrl+,)" hidden>
+            <span class="dock-ic" id="cogIcon"></span>
+            <span class="dock-txt">Settings</span>
+          </button>
+        </div>
+      </section>
+    </aside>
+
+    <div class="resizer" id="resizer" title="Drag to resize sidebar">
+      <div class="resizer-pill"></div>
+    </div>
+
+    <main class="stage" id="stage">
+      <!-- Ultra-Clean Minimal New Tab (NO Argon logo, NO wordmark, NO tagline) -->
+      <div class="page-card newtab-view" id="newtabView" hidden>
+        <div class="nt-center">
+          <div class="nt-badge" id="ntPrivateBadge" hidden>Private Tab — session storage is temporary; downloaded files remain. Websites and networks can still see activity.</div>
+          <div class="nt-box">
+            <input class="nt-input" id="ntInput" type="text" placeholder="Enter a web address or search (type > for commands)" aria-label="Search or enter address" autocomplete="off" spellcheck="false">
+            <div class="nt-suggest ds-scroll" id="ntSuggest" hidden></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Built-in PDF Viewer + SAN AI Font Converter (argon://pdf) -->
+      <div class="page-card pdf-view" id="pdfView" hidden>
+        <div class="pdf-bar">
+          <div class="pdf-left">
+            <button class="chip-btn" id="pdfOpenBtn">Open PDF</button>
+            <span class="pdf-name" id="pdfTitle">No PDF loaded</span>
+          </div>
+          <div class="pdf-mid">
+            <div class="seg" id="pdfModeSeg">
+              <button class="active" data-m="native">Native PDF</button>
+              <button data-m="sanai">SAN AI Font</button>
+            </div>
+            <button class="icon-btn sm" id="pdfZoomOut" aria-label="Zoom out" title="Zoom Out">&#x2212;</button>
+            <span class="pdf-zoom-lbl" id="pdfZoomLbl">100%</span>
+            <button class="icon-btn sm" id="pdfZoomIn" aria-label="Zoom in" title="Zoom In">+</button>
+            <button class="icon-btn sm" id="pdfRotate" aria-label="Rotate 90 degrees" title="Rotate 90°"></button>
+            <button class="icon-btn sm" id="pdfDark" aria-label="Invert PDF" title="Invert / Dark PDF"></button>
+          </div>
+          <div class="pdf-right">
+            <button class="chip-btn active" id="pdfExportBtn" title="Export clean SAN AI Font PDF">Export SAN AI PDF</button>
+            <button class="icon-btn sm" id="pdfPrintBtn" aria-label="Print PDF" title="Print"></button>
+          </div>
+        </div>
+        <div class="pdf-stage ds-scroll" id="pdfStage">
+          <iframe class="pdf-frame" id="pdfFrame"></iframe>
+          <div class="pdf-sanai ds-scroll" id="pdfSanAi" hidden>
+            <div class="sanai-controls">
+              <div class="seg" id="sanaiPaperSeg">
+                <button class="active" data-p="dark">Dark</button>
+                <button data-p="light">Paper</button>
+                <button data-p="sepia">Sepia</button>
+              </div>
+              <span style="font-size:var(--text-12);color:var(--text-secondary)">Clean readable reflow</span>
+            </div>
+            <article class="sanai-doc" id="pdfSanAiBody"></article>
+          </div>
+        </div>
+      </div>
+
+      <!-- macOS System Settings Inspired Settings Page (argon://settings) -->
+      <div class="page-card settings-stage" id="settingsView" hidden>
+        <div class="settings-shell">
+          <nav class="snav ds-scroll" id="snav" aria-label="Settings categories">
+            <div class="sbrand"><svg class="argon-logo-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 986 611" width="22" role="img" aria-label="Argon Browser"><path class="ag-main" d="M 663 414 L 672 434 L 746 570 L 750 572 L 882 572 L 830 500 L 743 366 Z M 548 54 L 520 36 L 500 31 L 482 31 L 450 42 L 429 60 L 171 484 L 220 481 L 281 469 L 390 272 L 402 259 L 419 250 L 566 251 L 580 259 L 593 273 L 626 337 L 699 298 L 561 71 Z" fill-rule="evenodd"/><path class="ag-orbit" d="M 546 278 L 541 280 L 537 284 L 534 291 L 534 297 L 536 302 L 542 308 L 544 308 L 547 310 L 553 310 L 560 307 L 565 301 L 566 298 L 566 289 L 564 285 L 559 280 L 555 278 Z M 482 280 L 478 284 L 475 291 L 475 297 L 477 302 L 482 307 L 488 310 L 498 309 L 504 304 L 507 299 L 507 289 L 504 283 L 496 278 L 487 278 Z M 428 278 L 425 279 L 419 284 L 416 293 L 417 300 L 424 308 L 429 310 L 435 310 L 442 307 L 446 303 L 448 299 L 449 292 L 447 286 L 443 281 L 437 278 Z M 801 298 L 781 277 L 680 337 L 561 395 L 418 452 L 327 481 L 204 506 L 154 506 L 120 496 L 104 481 L 98 462 L 100 443 L 115 410 L 139 378 L 170 347 L 252 285 L 160 341 L 85 410 L 53 453 L 39 480 L 31 509 L 32 533 L 41 552 L 56 566 L 79 576 L 111 581 L 199 574 L 302 549 L 441 499 L 584 432 L 697 368 Z M 833 204 L 817 209 L 811 213 L 802 222 L 795 236 L 795 240 L 794 241 L 794 255 L 796 262 L 801 272 L 809 281 L 823 289 L 826 289 L 831 291 L 846 291 L 856 288 L 862 285 L 869 280 L 876 272 L 879 267 L 883 255 L 883 240 L 881 233 L 877 225 L 871 217 L 866 213 L 853 206 L 844 205 L 843 204 Z M 956 124 L 956 106 L 953 96 L 947 85 L 936 74 L 923 66 L 901 58 L 865 52 L 811 53 L 751 63 L 695 79 L 663 91 L 623 109 L 689 90 L 756 79 L 814 79 L 836 83 L 852 88 L 873 100 L 885 113 L 891 125 L 893 141 L 890 159 L 879 184 L 872 194 L 888 208 L 893 216 L 913 197 L 934 172 L 949 147 Z" fill-rule="evenodd"/></svg><span>Settings</span></div>
+            <input class="ds-input" id="sfilter" placeholder="Search settings..." aria-label="Search settings">
+            <select class="ds-select snav-compact-select" id="snavCompactSelect" aria-label="Select settings category"></select>
+            <div id="snavBtns"></div>
+          </nav>
+          <div class="smain ds-scroll" id="smain"></div>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<!-- In-Window Glance (Peek) Frame -->
+<div class="glance-backdrop" id="glanceBack" hidden>
+  <div class="glance-frame" id="glanceFrame">
+    <div class="glance-head">
+      <div class="glance-left">
+        <button class="icon-btn sm" id="gBack" aria-label="Peek back" title="Back"></button>
+        <button class="icon-btn sm" id="gFwd" aria-label="Peek forward" title="Forward"></button>
+        <button class="icon-btn sm" id="gReload" aria-label="Peek reload" title="Reload"></button>
+        <span class="glance-url" id="glanceTitle">Peek</span>
+      </div>
+      <div class="glance-right">
+        <button class="chip-btn active" id="gPromote">Open as Tab</button>
+        <button class="icon-btn sm" id="gClose" aria-label="Close peek" title="Close (Esc)">&#x2715;</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- VPN & Network Privacy Modal (Honest network status + reputable VPN extensions) -->
+<div class="backdrop" id="vpnBack">
+  <div class="card" style="max-width:460px;padding:var(--space-5);display:flex;flex-direction:column;gap:var(--space-3)">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <h3 style="font-size:var(--text-15);font-weight:var(--weight-semibold)">VPN &amp; Network Privacy</h3>
+      <button class="icon-btn sm" id="vpnClose" aria-label="Close VPN panel">&#x2715;</button>
+    </div>
+    <div id="vpnBody" style="display:flex;flex-direction:column;gap:var(--space-3)"></div>
+  </div>
+</div>
+
+<!-- Custom CSS Per Website Editor Modal -->
+<div class="backdrop" id="customCssBack">
+  <div class="card custom-css-card">
+    <div class="panel-head">
+      <div style="display:flex;align-items:center;gap:var(--space-2);min-width:0">
+        <h3 style="font-size:var(--text-15)">Custom CSS</h3>
+        <span class="kbd" id="ccHost">example.com</span>
+      </div>
+      <button class="icon-btn sm" id="ccClose" aria-label="Close Custom CSS" title="Close (Esc)">&#x2715;</button>
+    </div>
+    <div class="cc-body">
+      <div class="cc-toolbar">
+        <select class="ds-select" id="ccRuleSelect" style="flex:1;min-width:140px" aria-label="Select CSS rule"></select>
+        <input class="ds-input" id="ccRuleName" placeholder="Rule name" style="width:150px" aria-label="CSS rule name">
+        <button class="chip-btn" id="ccNewRule" type="button">+ Rule</button>
+        <button class="chip-btn" id="ccDeleteRule" type="button">Delete</button>
+        <label class="switch" title="Enable or disable this CSS rule">
+          <input type="checkbox" id="ccEnabled" checked aria-label="Enable rule">
+          <span class="slider"></span>
+        </label>
+      </div>
+      <textarea class="cc-editor ds-scroll" id="ccEditor" spellcheck="false" placeholder="/* Custom CSS scoped to this website */"></textarea>
+      <div class="cc-footer">
+        <span class="cc-status" id="ccStatus">Valid CSS</span>
+        <div style="display:flex;align-items:center;gap:var(--space-2)">
+          <label style="display:inline-flex;align-items:center;gap:var(--space-1);font-size:var(--text-12);color:var(--text-secondary);cursor:pointer">
+            <input type="checkbox" id="ccPreview" checked> Live preview
+          </label>
+          <button class="chip-btn" id="ccReset" type="button">Reset</button>
+          <button class="chip-btn active" id="ccSave" type="button">Save CSS</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Create / Edit Browser Profile Modal -->
+<div class="backdrop" id="profileBack">
+  <div class="card" style="max-width:420px;padding:var(--space-5)">
+    <h3 id="profileDialogTitle" style="margin-bottom:var(--space-3);font-size:var(--text-15)">New Browser Profile</h3>
+    <div style="display:flex;gap:var(--space-2);margin-bottom:var(--space-2)">
+      <input class="field" id="profileEmoji" placeholder="Icon" maxlength="28" style="width:68px;text-align:center;font-size:var(--text-17)" aria-label="Profile icon">
+      <input class="field" id="profileName" placeholder="Profile name (e.g. Work, Personal, Lab)" style="flex:1" aria-label="Profile name">
+    </div>
+    <div class="emoji-row" id="profileEmojiQuick" style="margin-bottom:var(--space-3)"></div>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:var(--space-2);margin-bottom:var(--space-4)">
+      <span style="font-size:var(--text-12);color:var(--text-secondary)">Badge color</span>
+      <div style="display:flex;align-items:center;gap:var(--space-2)">
+        <div class="color-row" id="profileColors"></div>
+        <input type="color" id="profileColorWheel" class="color-wheel" title="Pick profile color" aria-label="Pick profile color">
+      </div>
+    </div>
+    <button class="chip-btn active" id="profileOk" style="width:100%">Create Profile</button>
+  </div>
+</div>
+
+<!-- Startup Profile Picker Modal -->
+<div class="backdrop" id="profileStartupBack">
+  <div class="card" style="max-width:460px;padding:var(--space-5)">
+    <h3 style="font-size:var(--text-17);margin-bottom:var(--space-1)">Who's browsing?</h3>
+    <p style="font-size:var(--text-12);color:var(--text-secondary);margin-bottom:var(--space-3)">Each Argon profile keeps its own cookies, workspace tags, history, bookmarks, extensions, and settings.</p>
+    <div id="profileStartupList" style="display:flex;flex-direction:column;gap:var(--space-2);margin-bottom:var(--space-3)"></div>
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <label style="display:inline-flex;align-items:center;gap:var(--space-1);font-size:var(--text-12);color:var(--text-secondary);cursor:pointer">
+        <input type="checkbox" id="profileAskCheck" checked> Ask on startup
+      </label>
+      <button class="chip-btn" id="profileStartupNew">+ New Profile</button>
+    </div>
+  </div>
+</div>
+
+<!-- Enhanced Privacy & Tracking Protection Shield Modal -->
+<div class="backdrop" id="shieldBack">
+  <div class="card" style="max-width:460px;padding:var(--space-5);max-height:82vh;display:flex;flex-direction:column;gap:var(--space-3)">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <div>
+        <h3 style="font-size:var(--text-15)">Privacy &amp; Tracking Protection</h3>
+        <div id="shSiteHost" style="font-size:var(--text-12);color:var(--text-secondary)">Global defaults</div>
+      </div>
+      <button class="icon-btn sm" id="shieldClose" aria-label="Close privacy panel">&#x2715;</button>
+    </div>
+    <div class="seg" id="shieldPresetSeg" style="width:100%">
+      <button data-p="standard" style="flex:1">Standard</button>
+      <button data-p="strict" style="flex:1">Strict</button>
+      <button data-p="custom" style="flex:1">Custom</button>
+    </div>
+    <div class="shield-stats">
+      <div class="stat-box"><div class="stat-val" id="shTabCount">0</div><div class="stat-lbl">Blocked on this page</div></div>
+      <div class="stat-box"><div class="stat-val" id="shTotalCount">0</div><div class="stat-lbl">Total blocked</div></div>
+    </div>
+    <div class="sgroup ds-scroll" id="shieldControls"></div>
+    <div id="shBlockedWrap" hidden>
+      <div class="p3-subhead" style="margin-top:0">Blocked Resources (Why)</div>
+      <div id="shBlockedList" class="p3-log-list ds-scroll"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Local Authentication Modal -->
+<div class="backdrop" id="authModalBack">
+  <div class="card" style="max-width:400px;padding:var(--space-5)">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:var(--space-1)">
+      <h3 style="font-size:var(--text-15)">Authentication Required</h3>
+      <button class="icon-btn sm" id="authModalClose" aria-label="Close authentication dialog">&#x2715;</button>
+    </div>
+    <p id="authModalReason" style="font-size:var(--text-12);color:var(--text-secondary);margin-bottom:var(--space-3)">Confirm your identity to continue.</p>
+    <button class="chip-btn active" id="authOsBtn" style="width:100%;margin-bottom:var(--space-2)">Verify with OS / Biometrics</button>
+    <div id="authPassWrap" style="display:flex;flex-direction:column;gap:var(--space-2)">
+      <input class="field" id="authPassInput" type="password" placeholder="Enter fallback passphrase" autocomplete="current-password" aria-label="Fallback passphrase">
+      <button class="chip-btn" id="authPassBtn" style="width:100%">Unlock with Passphrase</button>
+    </div>
+    <div id="authModalError" style="font-size:var(--text-12);color:var(--danger);margin-top:var(--space-2)" hidden></div>
+  </div>
+</div>
+
+<!-- Reusable Phase 3 Modal -->
+<div class="backdrop" id="p3DialogBack">
+  <div class="card" style="max-width:520px;padding:var(--space-5);max-height:82vh;display:flex;flex-direction:column">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:var(--space-3)">
+      <h3 id="p3DialogTitle" style="font-size:var(--text-15)">Action</h3>
+      <button class="icon-btn sm" id="p3DialogClose" aria-label="Close dialog">&#x2715;</button>
+    </div>
+    <div id="p3DialogBody" class="ds-scroll" style="display:flex;flex-direction:column;gap:var(--space-2)"></div>
+  </div>
+</div>
+
+<!-- Floating Find on Page Bar -->
+<div class="find-bar" id="findBar" hidden>
+  <input class="find-input" id="findInput" placeholder="Find on page..." aria-label="Find on page">
+  <span class="find-count" id="findCount"></span>
+  <button class="icon-btn sm" id="findPrev" aria-label="Previous match" title="Previous">&#x25B2;</button>
+  <button class="icon-btn sm" id="findNext" aria-label="Next match" title="Next">&#x25BC;</button>
+  <button class="icon-btn sm" id="findClose" aria-label="Close find bar" title="Close">&#x2715;</button>
+</div>
+
+<!-- Drawer Panel -->
+<div class="backdrop" id="panelBack">
+  <div class="card panel-card">
+    <div class="panel-head">
+      <h3 id="panelTitle">Panel</h3>
+      <div style="display:flex;gap:var(--space-2);align-items:center">
+        <button class="chip-btn" id="panelAction" hidden></button>
+        <button class="icon-btn sm" id="panelClose" aria-label="Close panel" title="Close">&#x2715;</button>
+      </div>
+    </div>
+    <div class="panel-body ds-scroll" id="panelBody"></div>
+  </div>
+</div>
+
+<!-- Reader Mode & Markdown Overlay -->
+<div class="backdrop" id="readerBack">
+  <div class="card reader-card">
+    <div class="panel-head">
+      <h3 id="readerTitle">Reading Mode</h3>
+      <button class="icon-btn sm" id="readerClose" aria-label="Close reader" title="Close">&#x2715;</button>
+    </div>
+    <article class="reader-body ds-scroll" id="readerBody"></article>
+  </div>
+</div>
+
+<!-- Unified Command Bar (Ctrl+K / Ctrl+L) -->
+<div class="backdrop" id="paletteBack">
+  <div class="card">
+    <input class="palette-input" id="pin" placeholder="Search tabs, URLs, commands (>), or type an alias..." aria-label="Command bar">
+    <div class="palette-list ds-scroll" id="plist"></div>
+  </div>
+</div>
+
+<!-- New / Edit Workspace Tag Dialog -->
+<div class="backdrop" id="spaceBack">
+  <div class="card" style="max-width:420px;padding:var(--space-5)">
+    <h3 id="spaceDialogTitle" style="margin-bottom:var(--space-3);font-size:var(--text-15)">New Workspace Tag</h3>
+    <div style="display:flex;gap:var(--space-2);margin-bottom:var(--space-2)">
+      <input class="field" id="spaceEmoji" placeholder="Icon" maxlength="28" style="width:68px;text-align:center;font-size:var(--text-17)" aria-label="Tag emoji">
+      <input class="field" id="spaceName" placeholder="Tag name (e.g. Work, Reading, Lab)" style="flex:1" aria-label="Tag name">
+    </div>
+    <div class="emoji-row" id="spaceEmojiQuick" style="margin-bottom:var(--space-3)"></div>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:var(--space-2);margin-bottom:var(--space-3)">
+      <span style="font-size:var(--text-12);color:var(--text-secondary)">Tag color</span>
+      <div style="display:flex;align-items:center;gap:var(--space-2)">
+        <div class="color-row" id="spaceColors"></div>
+        <input type="color" id="spaceColorWheel" class="color-wheel" title="Pick tag color" aria-label="Pick tag color">
+      </div>
+    </div>
+    <div class="seg" id="spaceSeg" style="width:100%;margin-bottom:var(--space-3)">
+      <button class="active" data-v="0" style="flex:1">Shared cookies</button>
+      <button data-v="1" style="flex:1">Own cookies (Isolated)</button>
+    </div>
+    <button class="chip-btn active" id="spaceOk" style="width:100%">Create Tag</button>
+  </div>
+</div>
+
+<!-- New Folder / Tab Group Dialog -->
+<div class="backdrop" id="folderBack">
+  <div class="card" style="max-width:400px;padding:var(--space-5)">
+    <h3 id="folderDialogTitle" style="margin-bottom:var(--space-3);font-size:var(--text-15)">New Pin Folder</h3>
+    <input class="field" id="folderName" placeholder="Folder name" style="margin-bottom:var(--space-2)" aria-label="Folder name">
+    <input class="field" id="folderFeed" placeholder="Optional RSS / Atom feed URL (for Live Folder)" style="margin-bottom:var(--space-3)" aria-label="RSS feed URL">
+    <button class="chip-btn active" id="folderOk" style="width:100%">Create</button>
+  </div>
+</div>
+
+<div class="ctx-menu" id="ctxMenu" hidden></div>
+
+<!-- First-Run Onboarding Wizard -->
+<div class="backdrop" id="onboardBack">
+  <div class="card onboard-card">
+    <div class="ob-step" id="obContent"></div>
+    <div class="ob-foot">
+      <button class="chip-btn" id="obSkip">Skip</button>
+      <div style="display:flex;gap:var(--space-2);align-items:center">
+        <span class="ob-dots" id="obDots"></span>
+        <button class="chip-btn" id="obPrev" hidden>Back</button>
+        <button class="chip-btn active" id="obNext">Continue</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Customize Dock & Sidebar Style Modal -->
+<div class="backdrop" id="customizeDockBack">
+  <div class="card" style="max-width:540px;padding:var(--space-5);max-height:84vh;display:flex;flex-direction:column;gap:var(--space-3)">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <h3 style="font-size:var(--text-15)">Customize Dock &amp; Sidebar Style</h3>
+      <button class="icon-btn sm" id="customizeDockClose" aria-label="Close customization dialog">&#x2715;</button>
+    </div>
+    <div id="customizeDockBody" class="ds-scroll" style="display:flex;flex-direction:column;gap:var(--space-3)"></div>
+  </div>
+</div>
+
+<!-- Extension Install Permission Prompt Modal (Loop 5) -->
+<div class="backdrop" id="extPermBack">
+  <div class="card" style="max-width:460px;padding:var(--space-5);display:flex;flex-direction:column;gap:var(--space-3)">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <h3 style="font-size:var(--text-15);font-weight:var(--weight-semibold)">Add Extension to Argon?</h3>
+      <button class="icon-btn sm" id="extPermClose" aria-label="Cancel extension install">&#x2715;</button>
+    </div>
+    <div id="extPermBody" class="ds-scroll" style="display:flex;flex-direction:column;gap:var(--space-3)"></div>
+    <div style="display:flex;justify-content:flex-end;gap:var(--space-2)">
+      <button class="ds-btn ds-btn-secondary" id="extPermCancelBtn">Cancel</button>
+      <button class="ds-btn ds-btn-primary" id="extPermConfirmBtn">Add Extension</button>
+    </div>
+  </div>
+</div>
+
+<!-- Extension Details & Permissions Modal (Loop 5) -->
+<div class="backdrop" id="extDetailBack">
+  <div class="card" style="max-width:480px;padding:var(--space-5);max-height:82vh;display:flex;flex-direction:column;gap:var(--space-3)">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <h3 id="extDetailTitle" style="font-size:var(--text-15);font-weight:var(--weight-semibold)">Extension Details</h3>
+      <button class="icon-btn sm" id="extDetailClose" aria-label="Close extension details">&#x2715;</button>
+    </div>
+    <div id="extDetailBody" class="ds-scroll" style="display:flex;flex-direction:column;gap:var(--space-3)"></div>
+  </div>
+</div>
+
+<!-- Drag-and-Drop PDF Overlay (Loop 4) -->
+<div class="pdf-drop-overlay" id="pdfDropOverlay" hidden>
+  <div class="pdf-drop-card">
+    <span id="pdfDropIcon"></span>
+    <span>Drop PDF to open in Argon</span>
+  </div>
+</div>
+
+<!-- Searchable Google Material Symbols Icon Picker Modal (Loop 5) -->
+<div class="backdrop" id="iconPickerBack">
+  <div class="card" style="max-width:480px;padding:var(--space-5);max-height:82vh;display:flex;flex-direction:column;gap:var(--space-3)">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <h3 style="font-size:var(--text-15);font-weight:var(--weight-semibold)">Choose Icon (Material Symbols)</h3>
+      <button class="icon-btn sm" id="iconPickerClose" aria-label="Close icon picker">&#x2715;</button>
+    </div>
+    <input class="ds-input" id="iconPickerSearch" type="search" placeholder="Search icons (e.g. shield, work, lock, star)..." aria-label="Search icons">
+    <div class="icon-picker-grid ds-scroll" id="iconPickerGrid"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast" hidden role="status" aria-live="polite"></div>
+
+<script src="design-system/components.js"></script>
+<script src="icons.js"></script>
+<script src="chrome.js"></script>
+</body>
+</html>

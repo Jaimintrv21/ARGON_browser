@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="260" viewBox="0 0 900 260" role="img" aria-label="Illustration of Argon's memory limits: process per site, 6 renderer cap, 256 MB V8 heap cap">
+  <defs>
+    <linearGradient id="bar" x1="0" x2="1" y1="0" y2="0">
+      <stop offset="0" stop-color="#6f6f76"/>
+      <stop offset="1" stop-color="#ffffff"/>
+    </linearGradient>
+    <style>
+      .t { font-family: 'Segoe UI', 'Helvetica Neue', Arial, sans-serif; fill: #e4e4e7; font-size: 17px; font-weight: 600; }
+      .s { font-family: 'Consolas', 'SF Mono', monospace; fill: #8a8a92; font-size: 14px; }
+      .h { font-family: 'Segoe UI', 'Helvetica Neue', Arial, sans-serif; fill: #ffffff; font-size: 20px; font-weight: 800; letter-spacing: 6px; }
+      .track { fill: #1c1c20; stroke: #34343a; }
+    </style>
+  </defs>
+  <rect width="900" height="260" rx="14" fill="#0d0d0f" stroke="#2a2a30"/>
+  <text x="30" y="40" class="h">RAM GOVERNOR</text>
+  <text x="870" y="40" text-anchor="end" class="s">illustration of configured limits</text>
+
+  <!-- V8 heap -->
+  <text x="30" y="82" class="t">V8 heap cap</text>
+  <text x="870" y="82" text-anchor="end" class="s">256 MB</text>
+  <rect class="track" x="30" y="92" width="840" height="16" rx="8"/>
+  <rect x="30" y="92" width="0" height="16" rx="8" fill="url(#bar)">
+    <animate attributeName="width" values="0;840;840;300;0" keyTimes="0;0.35;0.6;0.85;1" dur="7s" repeatCount="indefinite"/>
+  </rect>
+  <line x1="870" y1="86" x2="870" y2="114" stroke="#ffffff" stroke-width="2" stroke-dasharray="3 3"/>
+
+  <!-- Renderers -->
+  <text x="30" y="150" class="t">Renderer processes</text>
+  <text x="870" y="150" text-anchor="end" class="s">--renderer-process-limit=6</text>
+  <g>
+    <rect class="track" x="30"  y="162" width="120" height="16" rx="8"/>
+    <rect class="track" x="165" y="162" width="120" height="16" rx="8"/>
+    <rect class="track" x="300" y="162" width="120" height="16" rx="8"/>
+    <rect class="track" x="435" y="162" width="120" height="16" rx="8"/>
+    <rect class="track" x="570" y="162" width="120" height="16" rx="8"/>
+    <rect class="track" x="705" y="162" width="120" height="16" rx="8"/>
+    <rect x="30"  y="162" width="120" height="16" rx="8" fill="#ffffff"><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.1;0.9;1" dur="7s" repeatCount="indefinite"/></rect>
+    <rect x="165" y="162" width="120" height="16" rx="8" fill="#ffffff"><animate attributeName="opacity" values="0;0;1;1;0" keyTimes="0;0.15;0.25;0.9;1" dur="7s" repeatCount="indefinite"/></rect>
+    <rect x="300" y="162" width="120" height="16" rx="8" fill="#ffffff"><animate attributeName="opacity" values="0;0;1;1;0" keyTimes="0;0.25;0.35;0.9;1" dur="7s" repeatCount="indefinite"/></rect>
+    <rect x="435" y="162" width="120" height="16" rx="8" fill="#ffffff"><animate attributeName="opacity" values="0;0;1;1;0" keyTimes="0;0.35;0.45;0.9;1" dur="7s" repeatCount="indefinite"/></rect>
+    <rect x="570" y="162" width="120" height="16" rx="8" fill="#ffffff"><animate attributeName="opacity" values="0;0;1;1;0" keyTimes="0;0.45;0.55;0.9;1" dur="7s" repeatCount="indefinite"/></rect>
+    <rect x="705" y="162" width="120" height="16" rx="8" fill="#ffffff"><animate attributeName="opacity" values="0;0;1;1;0" keyTimes="0;0.55;0.65;0.9;1" dur="7s" repeatCount="indefinite"/></rect>
+  </g>
+
+  <!-- Flags -->
+  <text x="30" y="224" class="s">--process-per-site   |   background throttling   |   lazy background tabs   |   Free RAM Now</text>
+</svg>

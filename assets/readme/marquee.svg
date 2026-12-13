@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="64" viewBox="0 0 1200 64">
+  <defs>
+    <linearGradient id="edge" x1="0" x2="1" y1="0" y2="0">
+      <stop offset="0" stop-color="#0d0d0f"/>
+      <stop offset="0.08" stop-color="#0d0d0f" stop-opacity="0"/>
+      <stop offset="0.92" stop-color="#0d0d0f" stop-opacity="0"/>
+      <stop offset="1" stop-color="#0d0d0f"/>
+    </linearGradient>
+    <style>
+      .pill { fill: #17171a; stroke: #3a3a40; stroke-width: 1; }
+      .lbl { font-family: 'Segoe UI', 'Helvetica Neue', Arial, sans-serif; font-size: 17px; fill: #e4e4e7; font-weight: 600; }
+      .dot { fill: #ffffff; }
+    </style>
+    <g id="row">
+      <g transform="translate(0 14)"><rect class="pill" width="150" height="36" rx="18"/><circle class="dot" cx="20" cy="18" r="3"/><text class="lbl" x="34" y="23">Liquid Glass</text></g>
+      <g transform="translate(166 14)"><rect class="pill" width="150" height="36" rx="18"/><circle class="dot" cx="20" cy="18" r="3"/><text class="lbl" x="34" y="23">Spaces</text></g>
+      <g transform="translate(332 14)"><rect class="pill" width="170" height="36" rx="18"/><circle class="dot" cx="20" cy="18" r="3"/><text class="lbl" x="34" y="23">Ad Blocker</text></g>
+      <g transform="translate(518 14)"><rect class="pill" width="170" height="36" rx="18"/><circle class="dot" cx="20" cy="18" r="3"/><text class="lbl" x="34" y="23">Split View</text></g>
+      <g transform="translate(704 14)"><rect class="pill" width="190" height="36" rx="18"/><circle class="dot" cx="20" cy="18" r="3"/><text class="lbl" x="34" y="23">Glance Peek</text></g>
+      <g transform="translate(910 14)"><rect class="pill" width="170" height="36" rx="18"/><circle class="dot" cx="20" cy="18" r="3"/><text class="lbl" x="34" y="23">Command Bar</text></g>
+      <g transform="translate(1096 14)"><rect class="pill" width="190" height="36" rx="18"/><circle class="dot" cx="20" cy="18" r="3"/><text class="lbl" x="34" y="23">Low-RAM Engine</text></g>
+      <g transform="translate(1302 14)"><rect class="pill" width="190" height="36" rx="18"/><circle class="dot" cx="20" cy="18" r="3"/><text class="lbl" x="34" y="23">Chrome Extensions</text></g>
+    </g>
+  </defs>
+  <rect width="1200" height="64" rx="14" fill="#0d0d0f"/>
+  <g>
+    <animateTransform attributeName="transform" type="translate" from="0 0" to="-1508 0" dur="28s" repeatCount="indefinite"/>
+    <use href="#row"/>
+    <use href="#row" x="1508"/>
+    <use href="#row" x="3016"/>
+  </g>
+  <rect width="1200" height="64" rx="14" fill="url(#edge)"/>
+</svg>

@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 420" width="1280" height="420" role="img" aria-label="Argon Browser v0.9.1">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0C0E11"/>
+      <stop offset="1" stop-color="#171C22"/>
+    </linearGradient>
+    <radialGradient id="orbSlate" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#8CA5BD" stop-opacity=".18"/>
+      <stop offset="60%" stop-color="#8CA5BD" stop-opacity=".04"/>
+      <stop offset="1" stop-color="#8CA5BD" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="shine" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#F1F3F5" stop-opacity="0"/>
+      <stop offset=".5" stop-color="#8CA5BD" stop-opacity=".7"/>
+      <stop offset="1" stop-color="#F1F3F5" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="glass" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity=".10"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity=".02"/>
+    </linearGradient>
+    <clipPath id="c"><rect width="1280" height="420" rx="24"/></clipPath>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M40 0H0V40" fill="none" stroke="#FFFFFF" stroke-opacity=".03"/>
+    </pattern>
+    <style>
+      .hd{font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','Inter',system-ui,sans-serif}
+      .title{font-size:80px;font-weight:600;letter-spacing:22px;fill:#F1F3F5}
+      .sub{font-size:18px;font-weight:500;fill:#9AA5B1;letter-spacing:6px}
+      .chip{font-size:13px;font-weight:600;fill:#F1F3F5;letter-spacing:1.1px}
+    </style>
+  </defs>
+  <g clip-path="url(#c)">
+    <rect width="1280" height="420" fill="url(#bg)"/>
+    <rect width="1280" height="420" fill="url(#grid)"/>
+    <circle cx="240" cy="110" r="280" fill="url(#orbSlate)"/>
+    <circle cx="1040" cy="320" r="300" fill="url(#orbSlate)"/>
+    <rect x="120" y="54" width="1040" height="312" rx="28" fill="url(#glass)" stroke="#FFFFFF" stroke-opacity=".16"/>
+    <svg x="546" y="74" width="188" height="116" viewBox="0 0 986 611" aria-hidden="true">
+      <path d="M 663 414 L 672 434 L 746 570 L 750 572 L 882 572 L 830 500 L 743 366 Z M 548 54 L 520 36 L 500 31 L 482 31 L 450 42 L 429 60 L 171 484 L 220 481 L 281 469 L 390 272 L 402 259 L 419 250 L 566 251 L 580 259 L 593 273 L 626 337 L 699 298 L 561 71 Z" fill="#F1F3F5" fill-rule="evenodd"/>
+      <path d="M 546 278 L 541 280 L 537 284 L 534 291 L 534 297 L 536 302 L 542 308 L 544 308 L 547 310 L 553 310 L 560 307 L 565 301 L 566 298 L 566 289 L 564 285 L 559 280 L 555 278 Z M 482 280 L 478 284 L 475 291 L 475 297 L 477 302 L 482 307 L 488 310 L 498 309 L 504 304 L 507 299 L 507 289 L 504 283 L 496 278 L 487 278 Z M 428 278 L 425 279 L 419 284 L 416 293 L 417 300 L 424 308 L 429 310 L 435 310 L 442 307 L 446 303 L 448 299 L 449 292 L 447 286 L 443 281 L 437 278 Z M 801 298 L 781 277 L 680 337 L 561 395 L 418 452 L 327 481 L 204 506 L 154 506 L 120 496 L 104 481 L 98 462 L 100 443 L 115 410 L 139 378 L 170 347 L 252 285 L 160 341 L 85 410 L 53 453 L 39 480 L 31 509 L 32 533 L 41 552 L 56 566 L 79 576 L 111 581 L 199 574 L 302 549 L 441 499 L 584 432 L 697 368 Z M 833 204 L 817 209 L 811 213 L 802 222 L 795 236 L 795 240 L 794 241 L 794 255 L 796 262 L 801 272 L 809 281 L 823 289 L 826 289 L 831 291 L 846 291 L 856 288 L 862 285 L 869 280 L 876 272 L 879 267 L 883 255 L 883 240 L 881 233 L 877 225 L 871 217 L 866 213 L 853 206 L 844 205 L 843 204 Z M 956 124 L 956 106 L 953 96 L 947 85 L 936 74 L 923 66 L 901 58 L 865 52 L 811 53 L 751 63 L 695 79 L 663 91 L 623 109 L 689 90 L 756 79 L 814 79 L 836 83 L 852 88 L 873 100 L 885 113 L 891 125 L 893 141 L 890 159 L 879 184 L 872 194 L 888 208 L 893 216 L 913 197 L 934 172 L 949 147 Z" fill="#8CA5BD" fill-rule="evenodd"/>
+    </svg>
+    <text class="hd title" x="640" y="254" text-anchor="middle">ARGON</text>
+    <text class="hd sub" x="640" y="290" text-anchor="middle">LIQUID GLASS. NEUTRAL PRECISION.</text>
+    <g>
+      <rect x="268" y="314" width="148" height="32" rx="16" fill="#FFFFFF" fill-opacity=".08" stroke="#FFFFFF" stroke-opacity=".20"/>
+      <text class="hd chip" x="342" y="335" text-anchor="middle">LIQUID GLASS</text>
+      <rect x="428" y="314" width="148" height="32" rx="16" fill="#FFFFFF" fill-opacity=".06" stroke="#FFFFFF" stroke-opacity=".18"/>
+      <text class="hd chip" x="502" y="335" text-anchor="middle">DESIGN SYSTEM</text>
+      <rect x="588" y="314" width="124" height="32" rx="16" fill="#FFFFFF" fill-opacity=".06" stroke="#FFFFFF" stroke-opacity=".18"/>
+      <text class="hd chip" x="650" y="335" text-anchor="middle">E2EE SYNC</text>
+      <rect x="724" y="314" width="124" height="32" rx="16" fill="#FFFFFF" fill-opacity=".06" stroke="#FFFFFF" stroke-opacity=".18"/>
+      <text class="hd chip" x="786" y="335" text-anchor="middle">MCP READY</text>
+      <rect x="860" y="314" width="148" height="32" rx="16" fill="#8CA5BD" fill-opacity=".20" stroke="#8CA5BD" stroke-opacity=".44"/>
+      <text class="hd chip" x="934" y="335" text-anchor="middle">v0.9.1</text>
+    </g>
+    <rect x="0" y="414" width="1280" height="6" fill="url(#shine)" opacity=".45"/>
+  </g>
+</svg>

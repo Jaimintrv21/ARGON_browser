@@ -100,5 +100,19 @@ test("Assets & README links verified", () => {
   }
 });
 
+test("Browser language, dialog headings and viewer accessibility", () => {
+  const html = fs.readFileSync(path.join(ROOT, "src/chrome.html"), "utf8");
+  const tags = html.match(/<[a-z][^>]*>/gi) || [];
+  assert(tags.some(tag => /^<html\b/.test(tag) && tag.includes('lang="en"')), "Missing UI language");
+  for (const id of ["spaceDialogTitle", "folderDialogTitle"]) {
+    assert(tags.some(tag => tag.includes('role="dialog"') && tag.includes('aria-labelledby="' + id + '"')), "Missing dialog reference to " + id);
+    assert(tags.filter(tag => tag.includes('id="' + id + '"')).length === 1, "Expected one heading for " + id);
+  }
+  for (const id of ["findCount", "pdfZoomLbl"]) {
+    assert(tags.some(tag => tag.includes('id="' + id + '"') && tag.includes('role="status"')), "Missing status role for " + id);
+  }
+  assert(tags.some(tag => tag.includes('id="pdfFrame"') && /\btitle="[^"]+"/.test(tag)), "Missing PDF frame title");
+});
+
 console.log(`\nResults: ${passed} passed, ${failed} failed.\n`);
 if (failed > 0) process.exit(1);

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <title>Argon Browser</title>
@@ -311,7 +311,7 @@
               <button data-m="sanai">SAN AI Font</button>
             </div>
             <button class="icon-btn sm" id="pdfZoomOut" aria-label="Zoom out" title="Zoom Out">&#x2212;</button>
-            <span class="pdf-zoom-lbl" id="pdfZoomLbl">100%</span>
+            <span class="pdf-zoom-lbl" id="pdfZoomLbl" role="status" aria-atomic="true">100%</span>
             <button class="icon-btn sm" id="pdfZoomIn" aria-label="Zoom in" title="Zoom In">+</button>
             <button class="icon-btn sm" id="pdfRotate" aria-label="Rotate 90 degrees" title="Rotate 90°"></button>
             <button class="icon-btn sm" id="pdfDark" aria-label="Invert PDF" title="Invert / Dark PDF"></button>
@@ -322,7 +322,7 @@
           </div>
         </div>
         <div class="pdf-stage ds-scroll" id="pdfStage">
-          <iframe class="pdf-frame" id="pdfFrame"></iframe>
+          <iframe class="pdf-frame" id="pdfFrame" title="PDF document"></iframe>
           <div class="pdf-sanai ds-scroll" id="pdfSanAi" hidden>
             <div class="sanai-controls">
               <div class="seg" id="sanaiPaperSeg">
@@ -521,7 +521,7 @@
 <!-- Floating Find on Page Bar -->
 <div class="find-bar" id="findBar" hidden>
   <input class="find-input" id="findInput" placeholder="Find on page..." aria-label="Find on page">
-  <span class="find-count" id="findCount"></span>
+  <span class="find-count" id="findCount" role="status" aria-atomic="true"></span>
   <button class="icon-btn sm" id="findPrev" aria-label="Previous match" title="Previous">&#x25B2;</button>
   <button class="icon-btn sm" id="findNext" aria-label="Next match" title="Next">&#x25BC;</button>
   <button class="icon-btn sm" id="findClose" aria-label="Close find bar" title="Close">&#x2715;</button>
@@ -562,7 +562,7 @@
 
 <!-- New / Edit Workspace Tag Dialog -->
 <div class="backdrop" id="spaceBack">
-  <div class="card" style="max-width:420px;padding:var(--space-5)">
+  <div class="card" role="dialog" aria-labelledby="spaceDialogTitle" style="max-width:420px;padding:var(--space-5)">
     <h3 id="spaceDialogTitle" style="margin-bottom:var(--space-3);font-size:var(--text-15)">New Workspace Tag</h3>
     <div style="display:flex;gap:var(--space-2);margin-bottom:var(--space-2)">
       <input class="field" id="spaceEmoji" placeholder="Icon" maxlength="28" style="width:68px;text-align:center;font-size:var(--text-17)" aria-label="Tag emoji">
@@ -586,7 +586,7 @@
 
 <!-- New Folder / Tab Group Dialog -->
 <div class="backdrop" id="folderBack">
-  <div class="card" style="max-width:400px;padding:var(--space-5)">
+  <div class="card" role="dialog" aria-labelledby="folderDialogTitle" style="max-width:400px;padding:var(--space-5)">
     <h3 id="folderDialogTitle" style="margin-bottom:var(--space-3);font-size:var(--text-15)">New Pin Folder</h3>
     <input class="field" id="folderName" placeholder="Folder name" style="margin-bottom:var(--space-2)" aria-label="Folder name">
     <input class="field" id="folderFeed" placeholder="Optional RSS / Atom feed URL (for Live Folder)" style="margin-bottom:var(--space-3)" aria-label="RSS feed URL">

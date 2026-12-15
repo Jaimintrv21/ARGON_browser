@@ -1,3 +1,15 @@
+# 0.9.6 — feedback build, Windows verification pending
+
+- F1. Saved extensions load concurrently. Popup failures offer a retry.
+- F2. Choose or create a profile before setting preferences.
+- F3. Align the sidebar wallpaper to the active display and sample the tint.
+- F4. Fix Translucent at 100% transparency and 10px blur with readability protection.
+- F5. Center compact rail buttons and allow scrolling on short displays.
+- F6. Use a narrower sidebar for icons or monograms. Retain the full width preference.
+- F7. Check for signed built-in updates on startup and daily, with an opt-out.
+- F8. Keep Settings, uBlock and Bitwarden pinned.
+- F9. Separate PDF modes and check sparse image pages for repeated watermarks before OCR.
+
 # Argon Browser `v0.9.4` — Glass Defaults, Rounded Side Panel, 3x3 Dock & Tab URL Bar
 
 ## What's Changed in `v0.9.4`

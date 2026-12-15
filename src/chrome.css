@@ -890,7 +890,7 @@ body:is([data-layout="icons"]:not([data-hover-expanded="true"]),[data-layout="si
 body:is([data-layout="icons"]:not([data-hover-expanded="true"]),[data-layout="sidebar"]:is([data-tab-display="letter"],[data-tab-display="favicon"])) .title,
 body:is([data-layout="icons"]:not([data-hover-expanded="true"]),[data-layout="sidebar"]:is([data-tab-display="letter"],[data-tab-display="favicon"])) .actions,
 body:is([data-layout="icons"]:not([data-hover-expanded="true"]),[data-layout="sidebar"]:is([data-tab-display="letter"],[data-tab-display="favicon"])) .awake-badge,
-body:is([data-tab-display="letter"],[data-tab-display="favicon"]) .tab .title { display: none; }
+body:is([data-tab-display="letter"],[data-tab-display="favicon"]) .tab-item .title { display: none; }
 
 /* Media Player Card */
 .player-card {
@@ -1909,13 +1909,22 @@ body:is([data-layout="icons"]:not([data-hover-expanded="true"]),[data-layout="si
     display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
     padding: 0; margin: 0; gap: var(--rail-gap); width: 100%; height: auto; flex-shrink: 0;
   }
-  & .tabs-card { min-height: 140px; flex: 1 0 140px; }
-  & .tabs { min-height: 44px; flex: 1 1 auto; overflow-y: auto; scrollbar-width: none; }
-  & :is(.win-btn,.icon-btn,.profile-avatar,.new-tab-row,.tab,.dock-btn,.pin,.folded-space-pill):not([hidden]) {
+  & .tabs-card:not([hidden]) { min-height: 140px; flex: 1 0 140px; }
+  & .tabs:not([hidden]) { min-height: 44px; flex: 1 1 auto; overflow-y: auto; scrollbar-width: none; }
+  & :is(.win-btn,.icon-btn,.profile-avatar,.new-tab-row,.tab-item,.dock-btn,.pin-tile,.folded-space-pill):not([hidden]) {
     box-sizing: border-box; width: var(--rail-target); height: var(--rail-target);
     min-width: 0; min-height: 0; flex: 0 0 var(--rail-target); margin: 0; padding: 0;
     align-self: center; justify-content: center; align-items: center;
   }
-  & :is(.tab,.dock-btn,.new-tab-row):not([hidden]) { display: flex; }
+  & :is(.tab-item,.dock-btn,.new-tab-row):not([hidden]) { display: flex; }
+  & .spaces-card { display: none !important; }
+  & .sb-card { border-width: 0; }
+  & .pins-wrap:has(.pins:empty) { display: none !important; }
+  & .pins-wrap { max-height: 88px; overflow-y: auto; scrollbar-width: none; }
+  & .tab-main-top { justify-content: center; }
+  & .tab-url-sub { display: none; }
+  & .nav-page-btn:not([hidden]) { display: inline-flex; }
+  & .tab-item.active { flex-wrap: nowrap; }
+  & .tabs-card { overflow: hidden; }
   & [hidden] { display: none !important; }
 }

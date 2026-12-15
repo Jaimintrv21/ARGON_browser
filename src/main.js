@@ -3002,7 +3002,7 @@ function checkCrxRedirectVersion(extId) {
 
 async function updateBuiltins(ctx) {
   const profile = ctx.state;
-  const enabled = () => profile.settings.autoUpdateExtensions !== false && !ctx.mainWin.isDestroyed();
+  const enabled = () => profile.settings.autoUpdateExtensions !== false && ctx.mainWin && !ctx.mainWin.isDestroyed();
   if (!enabled() || ctx.updatingBuiltins) return;
   ctx.updatingBuiltins = true;
   try {
@@ -3039,7 +3039,7 @@ async function updateBuiltins(ctx) {
 }
 
 function scheduleBuiltinUpdates(ctx) {
-  if (ctx.updateInterval || ctx.mainWin.isDestroyed()) return;
+  if (ctx.updateInterval || !ctx.mainWin || ctx.mainWin.isDestroyed()) return;
   const check = () => updateBuiltins(ctx).catch(err => console.warn(err.message));
   const first = setTimeout(check, 1500);
   ctx.updateInterval = setInterval(check, 24 * 60 * 60 * 1000);
@@ -3381,6 +3381,7 @@ function openWindowForProfile(profileId = profileRegistry.activeProfileId, opts 
       icon: loadAppIconNativeImage() || resolveAppIconPath(),
       webPreferences: {
         preload: path.join(__dirname, "preload-chrome.js"),
+        additionalArguments: ["--argon-version=" + app.getVersion()],
         contextIsolation: true,
         sandbox: true
       }

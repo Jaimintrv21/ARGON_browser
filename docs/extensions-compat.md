@@ -1,4 +1,6 @@
-# Extension compatibility in the v0.9.5 development branch
+# Extension compatibility in the v0.9.6 feedback branch
+
+Saved extensions load concurrently. Automatic checks run after initial setup and daily for enabled built-ins only. Publisher ID and signature verification are required. Expanded permissions require review. Test service workers and popups on Windows before shipping.
 
 Electron implements a subset of Chrome APIs. A successful load does not demonstrate that a service worker, popup or content script works. Review permissions before installing.
 

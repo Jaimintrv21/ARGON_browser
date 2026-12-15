@@ -1,3 +1,5 @@
+For 0.9.6 checks see [FIX_LOG.md](../FIX_LOG.md). The following results describe the previous build.
+
 # Argon 0.9.5-dev.1 verification
 
 **Development preview. Keep v0.9.4 installed for everyday browsing.** The branch starts from the v0.9.4 code and includes the earlier sidebar editor commits. It does not publish a release.

@@ -958,8 +958,8 @@ function renderTabRow(t, idx) {
   mainCol.append(topRow);
   if (isActiveTab && t.url) {
     const urlSub = mk("div", "tab-url-sub", t.url);
-    urlSub.title = t.url;
-    urlSub.ondblclick = (ev) => {
+    urlSub.title = `Click to edit · ${t.url}`;
+    urlSub.onclick = (ev) => {
       ev.preventDefault();
       ev.stopPropagation();
       if (urlSub.parentNode && urlSub.parentNode.querySelector(".tab-url-edit")) return;
@@ -967,17 +967,20 @@ function renderTabRow(t, idx) {
       inp.type = "text";
       inp.className = "tab-url-edit";
       inp.value = t.url || "";
+      r.draggable = false;
       inp.setAttribute("aria-label", "Edit tab URL");
       let done = false;
       const cancelEdit = () => {
         if (done) return;
         done = true;
+        r.draggable = true;
         if (inp.parentNode) inp.replaceWith(urlSub);
       };
       const commitEdit = () => {
         if (done) return;
         done = true;
-        const nextUrl = resolveUrl(inp.value);
+        const nextUrl = inp.value.trim() === t.url ? null : resolveUrl(inp.value);
+        r.draggable = true;
         if (inp.parentNode) inp.replaceWith(urlSub);
         if (nextUrl && nextUrl !== t.url) {
           window.argon.navigateTab(t.id, nextUrl);
@@ -985,7 +988,10 @@ function renderTabRow(t, idx) {
       };
       inp.onclick = (e2) => e2.stopPropagation();
       inp.ondblclick = (e2) => e2.stopPropagation();
+      inp.oncontextmenu = e2 => e2.stopPropagation();
+      inp.onauxclick = e2 => e2.stopPropagation();
       inp.onkeydown = (e2) => {
+        if (e2.isComposing || e2.keyCode === 229) { e2.stopPropagation(); return; }
         if (e2.key === "Enter") { e2.preventDefault(); e2.stopPropagation(); commitEdit(); }
         else if (e2.key === "Escape") { e2.preventDefault(); e2.stopPropagation(); cancelEdit(); }
       };

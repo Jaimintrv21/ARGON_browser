@@ -2388,6 +2388,7 @@ const SETTINGS_SECTIONS = {
     ["cwsInstallInput", "Install from the store", "Paste an extension link or ID to review its permissions.", "cwsInstaller"],
     ["installCrx", "Install extension file", "Choose a .crx or .zip file from your computer.", "btn", "Install .crx", () => startCrxInstallWithPrompt()],
     ["loadExt", "Load extension folder", "Choose a folder containing an unpacked extension.", "btn", "Load Unpacked", () => window.argon.loadExtension()],
+    ["autoUpdateExtensions", "Auto-update extensions", "Check built-in extensions at startup and daily.", "toggle"],
     ["checkExtUpdates", "Check extension updates", "Compare installed Chrome Web Store versions against upstream releases", "btn", "Check Updates", () => window.argon.checkExtensionUpdates()]
   ],
   "Shortcuts": [],

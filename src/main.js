@@ -215,6 +215,7 @@ const DEFAULT_SETTINGS = {
   customScrollbar: true,
   layout: "sidebar",        // "sidebar" | "icons" | "top"
   sidebarSide: "left",
+  autoUpdateExtensions: true,
   sidebarWidth: 268,
   dockItems: ["ublock", "dock", "split", "bitwarden", "customize", "settings"],
   extraDockOpen: false,
@@ -2821,7 +2822,7 @@ async function stageLocalCrxFile() {
   }
 }
 
-async function confirmStagedExtension(stageId) {
+async function confirmStagedExtension(stageId, automatic = false) {
   const stg = stagedExtensions.get(stageId);
   if (!stg || path.dirname(stg.dir) !== path.join(EXT_DIR, ".staging") || !fs.existsSync(stg.dir)) return { ok: false, error: "Staged package expired" };
   stagedExtensions.delete(stageId);
@@ -2852,7 +2853,7 @@ async function confirmStagedExtension(stageId) {
     if (!profile.settings.extDockOrder.includes(ext.id)) profile.settings.extDockOrder.push(ext.id);
     await withContext(ctx, () => loadAllSavedExtensions());
     if (replaced) fs.promises.rm(backup,{recursive:true,force:true}).catch(err => console.warn(err.message));
-    withContext(ctx, () => toast(`Installed ${rec.name}`));
+    withContext(ctx, () => toast(automatic ? `Updated ${rec.name}` : `Installed ${rec.name}`));
     return { ok: true, extension: rec };
   } catch (e) {
     try {
@@ -2860,7 +2861,7 @@ async function confirmStagedExtension(stageId) {
       if (replaced) fs.renameSync(backup, dest);
       if (previous?.enabled) await withContext(ctx, () => loadAllSavedExtensions());
     } catch (err) { console.warn("Could not restore extension", err.message); }
-    withContext(ctx, () => toast("Could not install the extension."));
+    if (!automatic) withContext(ctx, () => toast("Could not install the extension."));
     return { ok: false, error: e.message };
   }
 }
@@ -2977,6 +2978,56 @@ function checkCrxRedirectVersion(extId) {
     } catch (e) {
       resolve("");
     }
+  });
+}
+
+async function updateBuiltins(ctx) {
+  const profile = ctx.state;
+  const enabled = () => profile.settings.autoUpdateExtensions !== false && !ctx.mainWin.isDestroyed();
+  if (!enabled() || ctx.updatingBuiltins) return;
+  ctx.updatingBuiltins = true;
+  try {
+    for (const {id} of extMgr.PREINSTALLED_EXTENSIONS) {
+      const rec = Object.values(profile.extensionMeta).find(x => x.storeId === id && x.enabled);
+      if (!rec || rec.path !== path.join(ctx.extDir,id) || !enabled()) continue;
+      const stageId = require("node:crypto").randomUUID();
+      const dir = path.join(ctx.extDir, ".staging", stageId);
+      try {
+        const latest = await checkCrxRedirectVersion(id);
+        if (latest && extMgr.compareVersions(latest,rec.version)<=0) continue;
+        const buf = await httpGetBuffer(extMgr.buildCrxDownloadUrl(id),25000);
+        if (!enabled() || profile.extensionMeta[rec.id] !== rec || !rec.enabled) continue;
+        const {verifyCrx3} = require("./services/builtin-update.cjs");
+        extractCrxOrZip(verifyCrx3(buf,id),dir);
+        const info = extMgr.inspectExtensionManifest(dir);
+        if (!info.ok) throw Error(info.error);
+        if (extMgr.compareVersions(info.version,rec.version)<=0) continue;
+        if (["permissions","hostPermissions"].some(k => info[k].some(p => !rec[k]?.includes(p)))) {
+          console.warn("Manual permission review required",id);
+          continue;
+        }
+        stagedExtensions.set(stageId,{stageId,dir,storeId:id,source:"store",info});
+        const result = await withContext(ctx, () => confirmStagedExtension(stageId,true));
+        if (!result.ok) throw Error(result.error);
+      } catch (err) {
+        console.warn("Skipped built-in update",id,err.message);
+      } finally {
+        if (stagedExtensions.has(stageId)) stagedExtensions.delete(stageId);
+        await fs.promises.rm(dir,{recursive:true,force:true}).catch(e=>console.warn(e.message));
+      }
+    }
+  } finally { ctx.updatingBuiltins = false; }
+}
+
+function scheduleBuiltinUpdates(ctx) {
+  if (ctx.updateInterval || ctx.mainWin.isDestroyed()) return;
+  const check = () => updateBuiltins(ctx).catch(err => console.warn(err.message));
+  const first = setTimeout(check, 1500);
+  ctx.updateInterval = setInterval(check, 24 * 60 * 60 * 1000);
+  ctx.mainWin.once("closed", () => {
+    clearTimeout(first);
+    clearInterval(ctx.updateInterval);
+    ctx.updateInterval = null;
   });
 }
 
@@ -3380,7 +3431,7 @@ function openWindowForProfile(profileId = profileRegistry.activeProfileId, opts 
       if (isFirstRun || showStartupPicker) overlayOpen = true;
       createTab("argon://newtab", { spaceId: state.currentSpace, active: true });
       loadAllSavedExtensions().then(() => withContext(ctx, () => {
-        ensurePreinstalledExtensions(0).catch(() => {});
+        ensurePreinstalledExtensions(0).catch(err => console.warn(err.message)).finally(() => scheduleBuiltinUpdates(ctx));
       }));
       state.pinFolders.filter(f => f.feedUrl).forEach(f => refreshLiveFolder(f.id));
       if (showStartupPicker) {

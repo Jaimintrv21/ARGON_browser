@@ -10,7 +10,7 @@ Baseline f6801f0 had 20 alpha passes and one missing README hero. F9 points it t
 |F4|BLOCKED|FIX_LOG.md, src/chrome.js, tests/alpha-test.js, tests/v093-regression-test.js|Red alpha assertion, syntax and npm test passed after fix|1|Old saved keys retained but ignored.|
 |F5|BLOCKED|FIX_LOG.md, src/chrome.css, tests/alpha-test.js|Red alpha assertion, syntax and npm test passed after fix|1|Windows display scaling pending.|
 |F6|BLOCKED|FIX_LOG.md, src/chrome.css, src/chrome.js, src/main.js, tests/alpha-test.js|Red alpha assertion, syntax and npm test passed after fix|1|Check compact bounds against actual window.|
-|F7|TODO|—|—|0|—|
+|F7|BLOCKED|FIX_LOG.md, src/chrome.js, src/main.js, tests/alpha-test.js|Red alpha assertion, syntax and npm test passed after fix|1|Real store and offline Windows startup pending. New permissions require manual review.|
 |F8|BLOCKED|FIX_LOG.md, src/chrome.js, src/main.js, tests/alpha-test.js, tests/extension-sessions-test.js|Red alpha assertion, syntax and npm test passed after fix|1|Verify empty profile and disabled inputs in renderer.|
 |F9|BLOCKED|README.md, src/chrome.css, src/services/pdf-convert.cjs, tests/alpha-test.js|Red alpha assertion, syntax and npm test passed after fix|1|Original handwritten file unavailable. OCR quality and native shortcuts pending.|
 |F10|TODO|—|—|0|—|
@@ -38,3 +38,7 @@ Horizontal groups overflowed the folded width.
 ### F1 parallelize extension registration and bound popup waits
 Saved extensions loaded serially, although window startup was already asynchronous.  
 The old popup waited for measurement and did not time out on a perpetual spinner.
+
+### F7 schedule signed built-in extension updates per profile
+Manual version checks only modified display records.  
+Background installation needs a verified publisher and a permission check.

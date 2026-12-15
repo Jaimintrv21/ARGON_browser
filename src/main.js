@@ -1638,6 +1638,7 @@ function publicState() {
   const activeProfile = profileRegistry.profiles.find(p => p.id === currentProfileId) || profileRegistry.profiles[0];
   return {
     profileId: currentProfileId,
+    setupProfileChosen: !!activeCtx?.setupProfileChosen,
     activeProfile,
     resolvedTheme: resolveEffectiveTheme(),
     profiles: profileRegistry.profiles,
@@ -3362,6 +3363,7 @@ function openWindowForProfile(profileId = profileRegistry.activeProfileId, opts 
   }
 
   const ctx = createProfileContext(pid);
+  ctx.setupProfileChosen = !!opts.setupProfileChosen;
   return withContext(ctx, () => {
     loadPersisted();
     const isGlass = state.settings.glass !== "solid";
@@ -3450,7 +3452,7 @@ function openWindowForProfile(profileId = profileRegistry.activeProfileId, opts 
       if (state.settings.developerTools === true && state.settings.mcpEnabled) ensureMcpServer(ctx).start(state.settings.mcpPort).then(() => withContext(ctx, () => broadcastState(true)));
       if (state.settings.handoffEnabled) ensureHandoffService(ctx).startListener(state.settings.handoffPort, state.settings.handoffAllowLan).then(() => withContext(ctx, () => broadcastState(true)));
       ensureHandoffService(ctx).refreshKdeConnect().then(() => withContext(ctx, () => broadcastState(true)));
-      const showStartupPicker = !!opts.askProfileOnStartup;
+      const showStartupPicker = !!opts.askProfileOnStartup && state.settings.onboarded;
       const isFirstRun = !state.settings.onboarded && !showStartupPicker;
       if (isFirstRun || showStartupPicker) overlayOpen = true;
       createTab("argon://newtab", { spaceId: state.currentSpace, active: true });
@@ -4055,7 +4057,7 @@ ipcMain.handle("argon:toggleTabNeverSleep", (e, tabId) => withContext(contextFor
 }));
 
 // Browser Profiles IPC Handlers (Issue 5)
-ipcMain.handle("argon:createProfile", (e, name, iconStr, color, avatarImage) => {
+function registerProfile(name, iconStr, color, avatarImage) {
   const id = "prof_" + Date.now();
   const prof = {
     id,
@@ -4069,9 +4071,26 @@ ipcMain.handle("argon:createProfile", (e, name, iconStr, color, avatarImage) => 
   };
   profileRegistry.profiles.push(prof);
   saveProfileRegistry();
-  openWindowForProfile(id, { forceNew: true });
+  return prof;
+}
+ipcMain.handle("argon:createProfile", (e, ...args) => {
+  const prof = registerProfile(...args);
+  openWindowForProfile(prof.id, {forceNew:true});
   for (const ctx of windowContexts.values()) withContext(ctx, () => broadcastState(true));
   return prof;
+});
+ipcMain.handle("argon:setupProfile", (event, id, name) => {
+  const ctx = contextForEvent(event);
+  if (!ctx || ctx.mainWin.webContents !== event.sender) return false;
+  if (!id && typeof name === "string" && name.trim()) id = registerProfile(name).id;
+  if (!profileRegistry.profiles.some(p=>p.id===id)) return false;
+  if (ctx.profileId === id) return true;
+  const target = openWindowForProfile(id,{setupProfileChosen:true});
+  if (!target) return false;
+  const closeSource = () => { if (!ctx.mainWin?.isDestroyed() && ctx.mainWin) ctx.mainWin.close(); };
+  if (target.webContents.isLoading()) target.webContents.once("did-finish-load",closeSource);
+  else setImmediate(closeSource);
+  return true;
 });
 ipcMain.handle("argon:updateProfile", (_, id, patch) => {
   const prof = profileRegistry.profiles.find(p => p.id === id);

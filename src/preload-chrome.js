@@ -125,6 +125,7 @@ contextBridge.exposeInMainWorld("argon", {
   toggleKeepAwake: (host) => ipcRenderer.invoke("argon:toggleKeepAwake", host),
   toggleTabNeverSleep: (tabId) => ipcRenderer.invoke("argon:toggleTabNeverSleep", tabId),
   // Browser Profiles (Issue 5)
+  setupProfile: (id,name) => ipcRenderer.invoke("argon:setupProfile",id,name),
   createProfile: (name, icon, color, avatarImage) => ipcRenderer.invoke("argon:createProfile", name, icon, color, avatarImage),
   pickProfileAvatar: () => ipcRenderer.invoke("argon:pickProfileAvatar"),
   updateProfile: (id, patch) => ipcRenderer.invoke("argon:updateProfile", id, patch),

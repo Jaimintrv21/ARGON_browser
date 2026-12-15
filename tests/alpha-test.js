@@ -148,5 +148,11 @@ test("F3 anchor wallpaper and sidebar tint to display coordinates", () => {
   assert(host.includes("WallpaperStyle") && ui.includes("positionWallpaper") && ui.includes("getImageData"));
 });
 
+test("F2 choose or create a profile before onboarding preferences", () => {
+  const read = f => fs.readFileSync(path.join(ROOT, f), "utf8");
+  const ui = read("src/chrome.js"), css = read("src/chrome.css"), host = read("src/main.js");
+  assert(ui.includes("Choose your profile") && host.includes("argon:setupProfile") && host.includes("&& state.settings.onboarded"));
+});
+
 console.log(`\nResults: ${passed} passed, ${failed} failed.\n`);
 if (failed > 0) process.exit(1);

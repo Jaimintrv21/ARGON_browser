@@ -3809,11 +3809,11 @@ function renderSettingsPage() {
 }
 $("sfilter").oninput = () => renderSettingsPage();
 
-/* 5-Step Onboarding Wizard */
+/* Profile selection precedes setup so preferences belong to the selected profile. */
 let obBusy = false;
 function openOnboarding() {
   if (!ST || $("onboardBack").classList.contains("open")) return;
-  obStep = 0;
+  obStep = ST.profiles?.length && !ST.setupProfileChosen ? -1 : 0;
   openModal("onboardBack", renderOnboarding);
 }
 async function saveOnboardingSetting(key, value) {
@@ -3834,7 +3834,18 @@ async function saveOnboardingSetting(key, value) {
 function renderOnboarding() {
   const S = ST.settings;
   const box = $("obContent");
-  $("obPrev").hidden = obStep === 0;
+  $("obPrev").hidden = obStep <= 0;
+  $("obSkip").hidden = obStep < 0;
+  if (obStep === -1) {
+    $("obDots").textContent = "Profile";
+    $("obNext").textContent = "Continue";
+    box.innerHTML = '<h2>Choose your profile</h2><select id="setupChoice" aria-label="Profile"></select><input id="setupName" maxlength="28" placeholder="Profile name" aria-label="Profile name" hidden>';
+    const select = $("setupChoice");
+    for (const p of ST.profiles) select.add(new Option(p.name,p.id,false,p.id===ST.profileId));
+    select.add(new Option("Create profile",""));
+    select.onchange = () => { $("setupName").hidden = !!select.value; };
+    return;
+  }
   $("obDots").textContent = `${obStep + 1} / 5`;
   $("obNext").textContent = obStep === 4 ? "Start Browsing" : "Continue";
 
@@ -3880,7 +3891,18 @@ function renderOnboarding() {
     });
   }
 }
-$("obNext").onclick = async () => { if (obBusy) return; if (obStep < 4) { obStep++; renderOnboarding(); } else { await saveOnboardingSetting("onboarded", true); } };
+$("obNext").onclick = async () => { if (obBusy) return;
+  if (obStep < 0 && $("setupChoice").value !== ST.profileId) {
+    const id = $("setupChoice").value, name = $("setupName").value.trim();
+    if (!id && !name) return $("setupName").focus();
+    obBusy = true;
+    try {
+      if (!await window.argon.setupProfile(id,name)) throw Error();
+    } catch { showToast("Could not open this profile. Please try again."); }
+    finally { obBusy = false; }
+    return;
+  }
+  if (obStep < 4) { obStep++; renderOnboarding(); } else { await saveOnboardingSetting("onboarded", true); } };
 $("obPrev").onclick = () => { if (!obBusy && obStep > 0) { obStep--; renderOnboarding(); } };
 $("obSkip").onclick = () => saveOnboardingSetting("onboarded", true);
 

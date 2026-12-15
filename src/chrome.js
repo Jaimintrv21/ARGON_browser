@@ -3887,7 +3887,23 @@ $("findPrev").onclick = () => window.argon.findInPage($("findInput").value, { fo
 $("findClose").onclick = closeFindBar;
 
 function openModal(id, after) { closeModals(); $(id).classList.add("open"); window.argon.setOverlayOpen(true); if (after) after(); }
+let addressTarget = null;
+function editActiveAddress() {
+  const tab = ST.tabs.find(t => t.id === ST.activeTabId);
+  if (!tab) return;
+  openModal("paletteBack", () => {
+    clearTimeout(palTimer);
+    addressTarget = tab.id;
+    const field = $("pin");
+    field.value = tab.url || "";
+    items = [];
+    $("plist").replaceChildren(mk("div", "sdesc", "Enter to open in this tab · Esc to cancel"));
+    field.focus();
+    field.select();
+  });
+}
 function closeModals() {
+  addressTarget = null;
   ["paletteBack", "spaceBack", "panelBack", "readerBack", "folderBack", "onboardBack", "shieldBack", "customCssBack", "profileBack", "profileStartupBack", "authModalBack", "p3DialogBack", "customizeDockBack", "vpnBack", "extPermBack", "extDetailBack", "iconPickerBack"].forEach(id => {
     if ($(id)) $(id).classList.remove("open");
   });
@@ -3929,7 +3945,7 @@ async function renderPalette(q) {
     clearTimeout(palTimer);
     palTimer = setTimeout(async () => {
       const sugg = await window.argon.suggest(q);
-      if ($("pin").value.trim().toLowerCase() !== ql) return;
+      if (addressTarget !== null || $("pin").value.trim().toLowerCase() !== ql) return;
       sugg.forEach(s => items.push({
         cat: s.kind === "bookmark" ? "Bookmark" : (s.kind === "history" ? "History" : "Search"),
         l: s.label,
@@ -3950,8 +3966,20 @@ function paintPalette() {
     r.onclick = () => { closeModals(); it.run(); }; return r;
   }));
 }
-$("pin").oninput = e => renderPalette(e.target.value);
+$("pin").oninput = e => { if (addressTarget === null) renderPalette(e.target.value); };
 $("pin").onkeydown = e => {
+  if (e.isComposing || e.keyCode === 229) { e.stopPropagation(); return; }
+  if (addressTarget !== null) {
+    if (e.key === "Escape") closeModals();
+    if (e.key === "Enter") {
+      e.preventDefault();
+      const tab = ST.tabs.find(t => t.id === addressTarget && t.id === ST.activeTabId);
+      const value = e.target.value.trim();
+      closeModals();
+      if (tab && value && value !== tab.url) window.argon.navigateTab(tab.id, resolveUrl(value));
+    }
+    return;
+  }
   if (e.key === "ArrowDown") { sel = Math.min(sel + 1, items.length - 1); paintPalette(); e.preventDefault(); }
   else if (e.key === "ArrowUp") { sel = Math.max(sel - 1, 0); paintPalette(); e.preventDefault(); }
   else if (e.key === "Enter" && items[sel]) { const it = items[sel]; closeModals(); it.run(); }
@@ -4191,11 +4219,12 @@ setInterval(async () => {
   }
 }, 4000);
 
-window.argon.onState(s => { ST = s; if ($("panelBack").classList.contains("open") && $("panelTitle").textContent === "Downloads") renderDownloads(); scheduleRender(); });
+window.argon.onState(s => { ST = s; if (addressTarget !== null && s.activeTabId !== addressTarget) closeModals(); if ($("panelBack").classList.contains("open") && $("panelTitle").textContent === "Downloads") renderDownloads(); scheduleRender(); });
 document.addEventListener("focusin",e=>window.argon.chromeEditing(!!e.target.closest("input,textarea,[contenteditable=true]")));
 document.addEventListener("focusout",()=>window.argon.chromeEditing(false));
 window.argon.onCommand((cmd, payload) => {
-  if (cmd === "palette") openPalette();
+  if (cmd === "editAddress") editActiveAddress();
+  else if (cmd === "palette") openPalette();
   else if (cmd === "find") openFindBar();
   else if (cmd === "panel") openDrawer(payload);
   else if (cmd === "onboarding") openOnboarding();

@@ -1848,7 +1848,12 @@ function attachShortcuts(wc, ctx) {
       }
       if (input.alt && k === "arrowleft") { event.preventDefault(); const v = views.get(state.activeTabId); if (v && v.webContents.navigationHistory.canGoBack()) v.webContents.navigationHistory.goBack(); return; }
       if (input.alt && k === "arrowright") { event.preventDefault(); const v = views.get(state.activeTabId); if (v && v.webContents.navigationHistory.canGoForward()) v.webContents.navigationHistory.goForward(); return; }
-      if ((mod && (k === "k" || k === "l")) || (input.alt && k === "d")) { event.preventDefault(); mainWin.webContents.send("argon:command", "palette"); return; }
+      if ((mod && k === "l") || (input.alt && k === "d") || k === "f6") {
+        event.preventDefault();
+        mainWin.webContents.send("argon:command", "editAddress");
+        return;
+      }
+      if (mod && k === "k") { event.preventDefault(); mainWin.webContents.send("argon:command", "palette"); return; }
       if (mod && !input.shift && (k === "t" || k === "n")) { event.preventDefault(); createTab("argon://newtab", { active: true }); return; }
       if (mod && input.shift && k === "m") { event.preventDefault(); openWindowForProfile(currentProfileId); return; }
       if (mod && !input.shift && k === "o") { event.preventDefault(); openPdfFileDialog(); return; }

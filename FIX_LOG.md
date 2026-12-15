@@ -4,7 +4,7 @@ Baseline f6801f0 had 20 alpha passes and one missing README hero. F9 points it t
 
 |Item|Status|Files|Evidence|Attempts|Notes|
 |---|---|---|---|---|---|
-|F1|TODO|—|—|0|—|
+|F1|BLOCKED|FIX_LOG.md, src/main.js, tests/alpha-test.js|Red alpha assertion, syntax and npm test passed after fix|1|Real extension warm start and first paint timings require Electron.|
 |F2|TODO|—|—|0|—|
 |F3|TODO|—|—|0|—|
 |F4|BLOCKED|FIX_LOG.md, src/chrome.js, tests/alpha-test.js, tests/v093-regression-test.js|Red alpha assertion, syntax and npm test passed after fix|1|Old saved keys retained but ignored.|
@@ -34,3 +34,7 @@ Native view bounds ignored the tab style.
 ### F5 center rail controls and allow small windows to scroll
 Card padding varied by section.  
 Horizontal groups overflowed the folded width.
+
+### F1 parallelize extension registration and bound popup waits
+Saved extensions loaded serially, although window startup was already asynchronous.  
+The old popup waited for measurement and did not time out on a perpetual spinner.

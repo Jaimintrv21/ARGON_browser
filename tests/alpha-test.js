@@ -130,5 +130,11 @@ test("F5 center rail controls and allow small windows to scroll", () => {
   assert(css.includes("--rail-target: 40px") && css.includes("scrollbar-width: none"));
 });
 
+test("F1 parallelize extension registration and bound popup waits", () => {
+  const read = f => fs.readFileSync(path.join(ROOT, f), "utf8");
+  const ui = read("src/chrome.js"), css = read("src/chrome.css"), host = read("src/main.js");
+  assert(host.includes("Promise.allSettled([...profile.extensionPaths]") && host.includes("Retry opening") && !host.includes("}, 420);"));
+});
+
 console.log(`\nResults: ${passed} passed, ${failed} failed.\n`);
 if (failed > 0) process.exit(1);

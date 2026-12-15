@@ -2716,9 +2716,10 @@ async function loadAllSavedExtensions() {
   const shared = session.fromPartition(`persist:argon-p-${sanitizeProfileId(currentProfileId)}-shared`);
   const spaces = isolatedExtensionSessions();
   const loaded = [];
-  for (const dir of [...profile.extensionPaths]) {
+  profile.loadedExtensions = loaded;
+  await Promise.allSettled([...profile.extensionPaths].map(async dir => {
     const prev = Object.values(profile.extensionMeta).find(x => x.path === dir);
-    if (prev?.enabled === false) continue;
+    if (prev?.enabled === false) return;
     try {
       const info = extMgr.inspectExtensionManifest(dir);
       if (!info.ok) throw new Error(info.error || "Missing extension files");
@@ -2740,8 +2741,8 @@ async function loadAllSavedExtensions() {
       if (prev) prev.health = "Could not load. Check the extension files.";
       console.warn("Extension load failed", path.basename(dir), err.message);
     }
-  }
-  profile.loadedExtensions = loaded;
+  }));
+  profile.loadedExtensions = loaded.sort((a,b) => profile.extensionPaths.indexOf(a.path)-profile.extensionPaths.indexOf(b.path));
   withContext(ctx, () => { savePersisted(true); broadcastState(true); });
 }
 
@@ -3075,12 +3076,6 @@ function openExtensionPopupWindow(extId, anchor = null) {
     }
   });
 
-  popupWin.webContents.on("did-fail-load", (_, code, desc) => {
-    if (code === -3) return;
-    toast(`Could not open ${rec.name} popup: ${desc}`);
-    closeActiveExtPopup();
-  });
-
   const measureAndPosition = async () => {
     if (popupWin.isDestroyed()) return;
     try {
@@ -3113,23 +3108,64 @@ function openExtensionPopupWindow(extId, anchor = null) {
         popupWin.webContents.insertCSS("html, body { overflow-x: hidden; }").catch(() => {});
       }
     } catch (e) {}
-    if (!popupWin.isDestroyed()) {
-      popupWin.show();
-      popupWin.focus();
-    }
   };
-
   const popupUrl = `chrome-extension://${encodeURIComponent(extId)}/${rec.popupFull || rec.popup}`;
-  popupWin.loadURL(popupUrl).then(() => {
-    setTimeout(measureAndPosition, 90);
-    setTimeout(() => { if (!popupWin.isDestroyed()) measureAndPosition(); }, 420);
-  }).catch(error => {
-    console.warn("Extension popup failed", rec.name, error.message);
-    if (activeExtPopupWin === popupWin) { closeActiveExtPopup(); toast("This extension could not open its panel."); }
+  const owner = activeCtx;
+  const label = "popup " + extId + " " + popupWin.id;
+  const wc = popupWin.webContents;
+  const live = () => activeExtPopupWin === popupWin && !popupWin.isDestroyed();
+  const localPage = html => "data:text/html;charset=utf-8," + encodeURIComponent(
+    '<meta http-equiv="Content-Security-Policy" content="default-src none; style-src \'unsafe-inline\'">' +
+    '<style>body{margin:24px;font:16px system-ui;color:' + (isLight ? "#222" : "#eee") +
+    '}i{display:block;background:currentColor;opacity:.14;height:18px;border-radius:8px;margin:20px 0}a{color:inherit}</style>' + html);
+  let done = false, waitingForRetry = false;
+  const fail = reason => {
+    if (!live() || done) return;
+    done = true;
+    clearTimeout(timeout);
+    wc.stop();
+    console.warn(label, reason);
+    withContext(owner, () => toast("Extension did not respond. Retry from the panel."));
+    popupWin.loadURL(localPage('<p>Extension unavailable</p><a href="https://retry.invalid/">Retry opening</a>'))
+      .then(() => { waitingForRetry = true; }).catch(() => popupWin.close());
+  };
+  wc.on("will-navigate", (event,url) => {
+    if (url !== "https://retry.invalid/") return;
+    event.preventDefault();
+    if (waitingForRetry && live()) withContext(owner, () => openExtensionPopupWindow(extId,anchor));
   });
-
-  popupWin.on("blur", () => closeActiveExtPopup());
-  popupWin.on("closed", () => { if (activeExtPopupWin === popupWin) activeExtPopupWin = null; });
+  const timeout = setTimeout(() => fail("timeout"), 4000);
+  console.time(label + " load");
+  console.time(label + " first paint");
+  popupWin.show();
+  popupWin.loadURL(localPage('<p>Loading extension…</p><i></i><i></i><i></i>')).then(async () => {
+    if (!live() || done) return;
+    await popupWin.loadURL(popupUrl);
+    if (!live() || done) return;
+    console.timeEnd(label + " load");
+    const paint = await wc.executeJavaScript(`new Promise(resolve => {
+      function check() {
+        const body = document.body;
+        const busy = document.querySelector('[aria-busy="true"],[role="progressbar"],.spinner,.loading-spinner');
+        if (busy?.getClientRects().length || !(body?.innerText.trim() || body?.querySelector("input,button,canvas,img,svg,iframe"))) {
+          setTimeout(check, 80);
+        } else requestAnimationFrame(() => requestAnimationFrame(() => resolve(performance.getEntriesByType("paint")[0]?.startTime)));
+      }
+      check();
+    })`);
+    if (!live() || done) return;
+    console.timeEnd(label + " first paint");
+    if (paint != null) console.log(label, "document first paint (ms)", paint);
+    done = true;
+    clearTimeout(timeout);
+    measureAndPosition();
+    setTimeout(() => { if (live()) measureAndPosition(); }, 250);
+  }).catch(err => fail(err.message));
+  popupWin.on("blur", () => { if (live()) closeActiveExtPopup(); });
+  popupWin.on("closed", () => {
+    clearTimeout(timeout);
+    if (activeExtPopupWin === popupWin) activeExtPopupWin = null;
+  });
   return { ok: true };
 }
 

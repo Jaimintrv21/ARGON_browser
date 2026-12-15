@@ -27,6 +27,7 @@ function harness() {
     closeModals() { node("onboardBack").classList.remove("open"); },
     showToast() {},
     window: { argon: {
+      async saveSettingsBatch(patch) { if (reject) throw Error("disk failure"); Object.assign(persisted,patch); },
       async saveSetting(k,v) { if (reject) throw Error("disk failure"); persisted[k] = v; },
       async applyPreset() {}, async importBrowser() {}
     }}

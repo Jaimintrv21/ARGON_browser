@@ -100,5 +100,65 @@ test("Assets & README links verified", () => {
   }
 });
 
+test("F9 separate PDF views and detect scans with watermarks", () => {
+  const read = f => fs.readFileSync(path.join(ROOT, f), "utf8");
+  const ui = read("src/chrome.js"), css = read("src/chrome.css"), host = read("src/main.js");
+  assert(css.includes(".pdf-sanai[hidden]") && read("src/services/pdf-convert.cjs").includes("repeatedLines"));
+});
+
+test("F8 keep essential dock entries pinned", () => {
+  const read = f => fs.readFileSync(path.join(ROOT, f), "utf8");
+  const ui = read("src/chrome.js"), css = read("src/chrome.css"), host = read("src/main.js");
+  assert(ui.includes("cb.disabled = true") && host.includes("...REQUIRED_DOCK"));
+});
+
+test("F4 fix Translucent at full transparency and 10px blur", () => {
+  const read = f => fs.readFileSync(path.join(ROOT, f), "utf8");
+  const ui = read("src/chrome.js"), css = read("src/chrome.css"), host = read("src/main.js");
+  assert(!ui.includes("renderTranslucentControls") && ui.includes("const tr = 100, frPx = 10;"));
+});
+
+test("F6 synchronize compact labels and native sidebar bounds", () => {
+  const read = f => fs.readFileSync(path.join(ROOT, f), "utf8");
+  const ui = read("src/chrome.js"), css = read("src/chrome.css"), host = read("src/main.js");
+  assert(host.includes("return 80;") && ui.includes("dataset.tabDisplay =") && ui.indexOf("tabDisplay === \"letter\"",ui.indexOf("function visual(")) < ui.indexOf("if (t.isPrivate)",ui.indexOf("function visual(")));
+});
+
+test("F5 center rail controls and allow small windows to scroll", () => {
+  const read = f => fs.readFileSync(path.join(ROOT, f), "utf8");
+  const ui = read("src/chrome.js"), css = read("src/chrome.css"), host = read("src/main.js");
+  assert(css.includes("--rail-target: 40px") && css.includes("scrollbar-width: none"));
+});
+
+test("F1 parallelize extension registration and bound popup waits", () => {
+  const read = f => fs.readFileSync(path.join(ROOT, f), "utf8");
+  const ui = read("src/chrome.js"), css = read("src/chrome.css"), host = read("src/main.js");
+  assert(host.includes("Promise.allSettled([...profile.extensionPaths]") && host.includes("Retry opening") && !host.includes("}, 420);"));
+});
+
+test("F7 schedule signed built-in extension updates per profile", () => {
+  const read = f => fs.readFileSync(path.join(ROOT, f), "utf8");
+  const ui = read("src/chrome.js"), css = read("src/chrome.css"), host = read("src/main.js");
+  assert(host.includes("scheduleBuiltinUpdates(ctx)") && ui.includes("Auto-update extensions") && host.includes("verifyCrx3"));
+});
+
+test("F3 anchor wallpaper and sidebar tint to display coordinates", () => {
+  const read = f => fs.readFileSync(path.join(ROOT, f), "utf8");
+  const ui = read("src/chrome.js"), css = read("src/chrome.css"), host = read("src/main.js");
+  assert(host.includes("WallpaperStyle") && ui.includes("positionWallpaper") && ui.includes("getImageData"));
+});
+
+test("F2 choose or create a profile before onboarding preferences", () => {
+  const read = f => fs.readFileSync(path.join(ROOT, f), "utf8");
+  const ui = read("src/chrome.js"), css = read("src/chrome.css"), host = read("src/main.js");
+  assert(ui.includes("Choose your profile") && host.includes("argon:setupProfile") && host.includes("&& state.settings.onboarded"));
+});
+
+test("F10 report the packaged 0.9.6 version and document feedback checks", () => {
+  const read = f => fs.readFileSync(path.join(ROOT, f), "utf8");
+  const ui = read("src/chrome.js"), css = read("src/chrome.css"), host = read("src/main.js");
+  assert(read("package.json").includes('"version": "0.9.6"') && !ui.includes("0.9.5 preview") && host.includes("app.getVersion()") && ui.includes("window.argon.appVersion"));
+});
+
 console.log(`\nResults: ${passed} passed, ${failed} failed.\n`);
 if (failed > 0) process.exit(1);

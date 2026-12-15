@@ -307,7 +307,8 @@ window.addEventListener("wheel", (e) => {
           btn.addEventListener("click", (ev) => {
             ev.preventDefault();
             ev.stopImmediatePropagation();
-            ipcRenderer.send("argon:cwsRequestInstall", extId);
+            const current = getExtId();
+            if (current) ipcRenderer.send("argon:cwsRequestInstall", current);
           }, true);
         }
       });
@@ -317,7 +318,27 @@ window.addEventListener("wheel", (e) => {
     } else {
       enhanceStoreUi();
     }
-    const mo = new MutationObserver(enhanceStoreUi);
-    mo.observe(document.documentElement, { childList: true, subtree: true });
+    let queued = false;
+    const mo = new MutationObserver(() => {
+      if (queued) return;
+      queued = true;
+      requestAnimationFrame(() => { queued = false; enhanceStoreUi(); });
+    });
+    mo.observe(document, { childList: true, subtree: true });
   } catch (e) {}
 })();
+
+// Only send activity flags and coordinates. Never transmit form contents.
+let edited = false;
+document.addEventListener("input", e => {
+  if (!edited && e.isTrusted) {
+    edited = true;
+    ipcRenderer.send("argon:formEdited");
+  }
+}, true);
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) ipcRenderer.send("argon:scrollPosition", window.scrollX, window.scrollY);
+});
+ipcRenderer.on("argon:restoreScroll", (_, x, y) => {
+  requestAnimationFrame(() => window.scrollTo(x, y));
+});

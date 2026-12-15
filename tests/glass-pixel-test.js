@@ -77,6 +77,6 @@ const solid = { r: 243, g: 220, b: 227, a: 1.0 };
 assert.deepEqual(composite(solid, { r: 34, g: 197, b: 94 }), composite(solid, { r: 240, g: 68, b: 68 }));
 assert.ok(chromeCss.includes('body[data-glass="solid"] .ambient-backdrop { display: none !important; }'));
 assert.ok(tokens.includes("--lg-blur: 0px;"), "Liquid Glass default blur must be 0px (0%)");
-assert.ok(tokens.includes("--translucent-frost: 30;") && tokens.includes("--translucent-blur: 12px;"), "Translucent default frost must be 30% (12px gentle blur)");
+assert.ok(tokens.includes("--translucent-frost: 25;") && tokens.includes("--translucent-blur: 10px;"), "Translucent default frost must be 25% (10px gentle blur)");
 
 console.log("Loop 1D Glass pixel compositing test passed (Liquid Glass dark/light, 100% Translucent, Solid zero-bleed, flat-gray fails)!");

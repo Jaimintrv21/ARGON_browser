@@ -1,6 +1,8 @@
 const { contextBridge, ipcRenderer, webUtils } = require("electron");
 
 contextBridge.exposeInMainWorld("argon", {
+  onWallpaperBounds: cb => ipcRenderer.on("argon:wallpaperBounds", (_,bounds) => cb(bounds)),
+  appVersion: process.argv.find(a=>a.startsWith("--argon-version="))?.split("=")[1],
   getState: () => ipcRenderer.invoke("argon:getState"),
   getRamUsage: () => ipcRenderer.invoke("argon:getRamUsage"),
   freeRamNow: () => ipcRenderer.invoke("argon:freeRamNow"),
@@ -68,6 +70,10 @@ contextBridge.exposeInMainWorld("argon", {
   findInPage: (text, opts) => ipcRenderer.invoke("argon:findInPage", text, opts),
   stopFind: () => ipcRenderer.invoke("argon:stopFind"),
   // Built-in PDF Viewer + SAN AI Font Converter
+  openPdfTools: () => ipcRenderer.invoke("argon:openPdfTools"),
+  convertPdf: options => ipcRenderer.invoke("argon:convertPdf", options),
+  cancelPdf: () => ipcRenderer.invoke("argon:cancelPdf"),
+  onPdfProgress: fn => ipcRenderer.on("argon:pdfProgress", (_,page,total) => fn(page,total)),
   openPdfDialog: () => ipcRenderer.invoke("argon:openPdfDialog"),
   openPdfPath: (filePath) => ipcRenderer.invoke("argon:openPdfPath", filePath),
   openPdfSanAi: (urlOrPath) => ipcRenderer.invoke("argon:openPdfSanAi", urlOrPath),
@@ -120,6 +126,7 @@ contextBridge.exposeInMainWorld("argon", {
   toggleKeepAwake: (host) => ipcRenderer.invoke("argon:toggleKeepAwake", host),
   toggleTabNeverSleep: (tabId) => ipcRenderer.invoke("argon:toggleTabNeverSleep", tabId),
   // Browser Profiles (Issue 5)
+  setupProfile: (id,name) => ipcRenderer.invoke("argon:setupProfile",id,name),
   createProfile: (name, icon, color, avatarImage) => ipcRenderer.invoke("argon:createProfile", name, icon, color, avatarImage),
   pickProfileAvatar: () => ipcRenderer.invoke("argon:pickProfileAvatar"),
   updateProfile: (id, patch) => ipcRenderer.invoke("argon:updateProfile", id, patch),

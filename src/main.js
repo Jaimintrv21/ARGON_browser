@@ -71,6 +71,23 @@ function detectImageMime(buf) {
   return "";
 }
 
+let desktopFit = "fill";
+function readDesktopFit(changed) {
+  if (process.platform !== "win32") return;
+  require("node:child_process").execFile("reg.exe", ["query", "HKCU\\Control Panel\\Desktop"], {windowsHide:true, timeout:2500}, (error,out) => {
+    if (error) return;
+    const style = out.match(/WallpaperStyle\s+REG_SZ\s+(\d+)/i)?.[1];
+    desktopFit = /TileWallpaper\s+REG_SZ\s+1\b/i.test(out) ? "tile" :
+      ({"0":"center","2":"stretch","6":"fit","10":"fill"}[style] || "fill");
+    changed();
+  });
+}
+function wallpaperGeometry(win) {
+  const content = win.getContentBounds();
+  const display = screen.getDisplayMatching(content);
+  const {x,y,width,height} = display.bounds;
+  return {left:x-content.x, top:y-content.y,width,height,scale:display.scaleFactor,fit:desktopFit};
+}
 function readSystemWallpaperDataUrl(force = false) {
   if (process.platform !== "win32") return "";
   try {
@@ -151,9 +168,7 @@ function ensureSystemTray() {
 
 
 // --- Ultra-Low-RAM Chromium Engine Flags ---
-app.commandLine.appendSwitch("js-flags", "--max-old-space-size=192");
-app.commandLine.appendSwitch("process-per-site");
-app.commandLine.appendSwitch("renderer-process-limit", "4");
+// Use Chromium's adaptive heap and process limits instead of forcing four renderers.
 app.commandLine.appendSwitch("disk-cache-size", String(64 * 1024 * 1024));
 app.commandLine.appendSwitch("enable-features", "BackForwardCache,LazyImageLoading,LazyFrameLoading");
 app.commandLine.appendSwitch("force-webrtc-ip-handling-policy", "disable_non_proxied_udp");
@@ -164,7 +179,7 @@ try {
     : LEGACY_DATA_FILE;
   if (fs.existsSync(preFile)) {
     const pre = JSON.parse(fs.readFileSync(preFile, "utf8"));
-    if (pre?.settings?.codingAgents) app.commandLine.appendSwitch("remote-debugging-port", "9222");
+    if (pre?.settings?.developerTools === true && pre.settings.codingAgents === true) app.commandLine.appendSwitch("remote-debugging-port", "9222");
   }
 } catch (e) {}
 
@@ -179,6 +194,7 @@ const DEFAULT_SHORTCUTS = [
   { kw: "amz", name: "Amazon", url: "https://www.amazon.com/s?k=%s" }
 ];
 
+const REQUIRED_DOCK = ["ublock", "bitwarden", "settings"];
 const DEFAULT_SETTINGS = {
   onboarded: false,
   theme: "system",          // "light" | "dark" | "system"
@@ -216,8 +232,9 @@ const DEFAULT_SETTINGS = {
   customScrollbar: true,
   layout: "sidebar",        // "sidebar" | "icons" | "top"
   sidebarSide: "left",
+  autoUpdateExtensions: true,
   sidebarWidth: 268,
-  dockItems: ["vpn", "adblock", "dock", "split", "passwords", "customize"],
+  dockItems: ["ublock", "dock", "split", "bitwarden", "customize", "settings"],
   extraDockOpen: false,
   sidebarAutoHide: false,
   roundedCard: true,
@@ -261,6 +278,7 @@ const DEFAULT_SETTINGS = {
   syncFolder: "",
   syncCustomCss: false,
   lastSyncAt: 0,
+  developerTools: false,
   codingAgents: false,
   commandAliases: {},
   // Phase 3 secure defaults
@@ -1026,8 +1044,8 @@ function loadPersisted() {
         if (!Array.isArray(state.settings.dockItems)) {
           state.settings.dockItems = [...DEFAULT_SETTINGS.dockItems];
         } else {
-          // Migrate legacy "shield" id -> "adblock" and deduplicate entries
-          state.settings.dockItems = [...new Set(state.settings.dockItems.map(x => x === "shield" ? "adblock" : x))];
+          // Preserve custom ordering while replacing retired buttons.
+          state.settings.dockItems = migrateDockItems(state.settings.dockItems);
         }
         if (raw.settings.solidColor && !raw.settings.solidColorLight && !raw.settings.solidColorDark) {
           state.settings.solidColorLight = raw.settings.solidColor;
@@ -1322,43 +1340,6 @@ function parseChromeExtensionId(input) {
 }
 
 /* Pure-Node PDF Text Extractor for SAN AI Font Reader/Converter */
-function extractPdfText(buf) {
-  const raw = buf.toString("latin1");
-  const pages = [];
-  const streamRe = /stream\r?\n([\s\S]*?)\r?\nendstream/g;
-  let m;
-  const decodePdfTextChunk = (chunk) => {
-    const out = [];
-    const tjRe = /\(([^()\\]*(?:\\.[^()\\]*)*)\)\s*Tj|\[([\s\S]*?)\]\s*TJ/g;
-    let tm;
-    while ((tm = tjRe.exec(chunk))) {
-      if (tm[1] != null) {
-        out.push(tm[1].replace(/\\([()\\])/g, "$1").replace(/\\n/g, "\n"));
-      } else if (tm[2] != null) {
-        const inner = [];
-        const pRe = /\(([^()\\]*(?:\\.[^()\\]*)*)\)/g;
-        let pm;
-        while ((pm = pRe.exec(tm[2]))) inner.push(pm[1].replace(/\\([()\\])/g, "$1"));
-        if (inner.length) out.push(inner.join(""));
-      }
-    }
-    return out.join(" ").replace(/\s{2,}/g, " ").trim();
-  };
-
-  while ((m = streamRe.exec(raw))) {
-    const sBuf = Buffer.from(m[1], "latin1");
-    let text = "";
-    try {
-      const inflated = zlib.inflateSync(sBuf).toString("latin1");
-      text = decodePdfTextChunk(inflated);
-    } catch (e) {
-      text = decodePdfTextChunk(m[1]);
-    }
-    if (text && text.length > 6) pages.push(text);
-  }
-  return pages.length ? pages : ["This PDF uses scanned images or custom font encoding. Use the Native PDF view above to read or print it."];
-}
-
 function isAdOrTracker(urlStr) {
   try {
     const u = new URL(urlStr);
@@ -1424,6 +1405,11 @@ function configureSession(ses, isPrivate = false) {
   ses.setPermissionRequestHandler((wc, perm, cb) => {
     const ctx = contextForWebContents(wc);
     const blockNotif = ctx ? ctx.state.settings.blockNotifications : state.settings.blockNotifications;
+    if (wc && (perm === "media" || perm === "display-capture")) {
+      // Conservatively retain the page until its next full navigation.
+      const {tab} = findTabAndContextByWcId(wc.id);
+      if (tab) tab.mediaActive = true;
+    }
     if (perm === "notifications" && blockNotif) return cb(false);
     cb(true);
   });
@@ -1575,6 +1561,11 @@ function configureSession(ses, isPrivate = false) {
 }
 
 // Profile-scoped session partitioning (Issue 5)
+function migrateDockItems(items) {
+  const renamed = new Map([["adblock","ublock"], ["shield","ublock"], ["passwords","bitwarden"]]);
+  return [...new Set([...items.filter(x => x !== "vpn").map(x => renamed.get(x) || x), ...REQUIRED_DOCK])];
+}
+
 function getPartition(spaceId, isPrivate = false, tabId = 0, profileId = currentProfileId) {
   const pid = sanitizeProfileId(profileId);
   if (isPrivate) {
@@ -1615,7 +1606,7 @@ function isDomainKeptAwake(urlOrHost, domains = state.keepAwakeDomains) {
 
 function isTabKeptAwake(tab, st = state) {
   if (!tab) return false;
-  if (tab.neverSleep || tab.pipActive || tab.audible) return true;
+  if (tab.neverSleep || tab.pipActive || tab.audible || tab.formEdited || tab.mediaActive) return true;
   return isDomainKeptAwake(tab.url, st.keepAwakeDomains);
 }
 
@@ -1647,6 +1638,7 @@ function publicState() {
   const activeProfile = profileRegistry.profiles.find(p => p.id === currentProfileId) || profileRegistry.profiles[0];
   return {
     profileId: currentProfileId,
+    setupProfileChosen: !!activeCtx?.setupProfileChosen,
     activeProfile,
     resolvedTheme: resolveEffectiveTheme(),
     profiles: profileRegistry.profiles,
@@ -1680,6 +1672,7 @@ function publicState() {
     isMaximized: mainWin && !mainWin.isDestroyed() ? mainWin.isMaximized() : false,
     preinstallStatus: currentPreinstallStatus,
     lastPdfDownload: state.lastPdfDownload,
+    wallpaperGeometry: mainWin && !mainWin.isDestroyed() ? wallpaperGeometry(mainWin) : null,
     systemWallpaper: readSystemWallpaperDataUrl(false),
     pdfTab: state.pdfTab,
     glance: glanceView ? { open: true, url: glanceUrl, title: glanceTitle } : { open: false, url: "", title: "" },
@@ -1732,6 +1725,7 @@ function computeEffectiveSidebarWidth(winW, S = state.settings) {
   const isFolded = S.layout === "icons" && !hoverExpanded;
   if (isFullscreen || isTop) return 0;
   if (isFolded) return 64;
+  if (S.layout === "sidebar" && ["letter","favicon"].includes(S.tabDisplay)) return 80;
   const raw = Math.max(180, Math.min(420, Number(S.sidebarWidth) || 244));
   const maxAllowed = Math.max(180, Math.min(420, Number(winW || 1340) - 480));
   return Math.min(raw, maxAllowed);
@@ -1848,10 +1842,15 @@ function attachShortcuts(wc, ctx) {
       }
       if (input.alt && k === "arrowleft") { event.preventDefault(); const v = views.get(state.activeTabId); if (v && v.webContents.navigationHistory.canGoBack()) v.webContents.navigationHistory.goBack(); return; }
       if (input.alt && k === "arrowright") { event.preventDefault(); const v = views.get(state.activeTabId); if (v && v.webContents.navigationHistory.canGoForward()) v.webContents.navigationHistory.goForward(); return; }
-      if ((mod && (k === "k" || k === "l")) || (input.alt && k === "d")) { event.preventDefault(); mainWin.webContents.send("argon:command", "palette"); return; }
+      if ((mod && k === "l") || (input.alt && k === "d") || k === "f6") {
+        event.preventDefault();
+        mainWin.webContents.send("argon:command", "editAddress");
+        return;
+      }
+      if (mod && k === "k") { event.preventDefault(); mainWin.webContents.send("argon:command", "palette"); return; }
       if (mod && !input.shift && (k === "t" || k === "n")) { event.preventDefault(); createTab("argon://newtab", { active: true }); return; }
       if (mod && input.shift && k === "m") { event.preventDefault(); openWindowForProfile(currentProfileId); return; }
-      if (mod && !input.shift && k === "o") { event.preventDefault(); openPdfFileDialog(); return; }
+      if (mod && !input.shift && k === "o") { event.preventDefault(); openPdfFileDialog(state.tabs.find(t => t.id === state.activeTabId)?.url === "argon://pdf"); return; }
       if (mod && input.shift && k === "n") { event.preventDefault(); createTab("argon://newtab", { active: true, isPrivate: true }); return; }
       if ((mod && input.shift && k === "t") || (mod && !input.shift && k === "z" && wc === mainWin.webContents && !input.isAutoRepeat && !chromeEditing)) { event.preventDefault(); reopenClosedTab(); return; }
       if (mod && (k === "w" || k === "f4")) { event.preventDefault(); if (state.activeTabId) closeTab(state.activeTabId); return; }
@@ -1871,6 +1870,9 @@ function attachShortcuts(wc, ctx) {
         hoverExpanded = false;
         state.settings.layout = state.settings.layout === "icons" ? "sidebar" : "icons";
         savePersisted(); layoutViews(); broadcastState(true); return;
+      }
+      if (mod && input.shift && k === "e" && state.tabs.find(t => t.id === state.activeTabId)?.url === "argon://pdf") {
+        event.preventDefault(); mainWin.webContents.send("argon:command", "saveWord"); return;
       }
       if (mod && input.shift && k === "s") {
         event.preventDefault();
@@ -2069,6 +2071,14 @@ function createViewForTab(tab) {
     return { action: "deny" };
   });
 
+  const resume = tab.sleeping && tab.savedPosition;
+  delete tab.savedPosition;
+  wc.once("did-finish-load", () => {
+    if (resume && wc.getURL() === resume.url) {
+      wc.setZoomFactor(resume.zoom);
+      wc.send("argon:restoreScroll", resume.x, resume.y);
+    }
+  });
   wc.on("dom-ready", () => withContext(ctx, () => {
     syncScrollbarCssForView(tab.id, wc);
     syncCustomCssForView(tab.id, wc, tab.url);
@@ -2094,6 +2104,9 @@ function createViewForTab(tab) {
     try { if (tab.url && /^https?:/i.test(tab.url)) prevOrigin = new URL(tab.url).origin; } catch (e) {}
     try { if (url && /^https?:/i.test(url)) nextOrigin = new URL(url).origin; } catch (e) {}
     if (prevOrigin !== nextOrigin) tab.favicon = "";
+    tab.formEdited = false;
+    tab.mediaActive = false;
+    delete tab.savedPosition;
     tab.url = url; tab.loadError = ""; tab.connection = /^https:/i.test(url) ? "HTTPS" : /^http:/i.test(url) ? "HTTP (not encrypted)" : ""; tab.progress = 0; tab.blockedCount = 0; tab.pipActive = false; tab.lastAccessed = Date.now(); tab.isPdf = /\.pdf(\?.*|#.*)?$/i.test(url); if (tab.isPdf) { try { tab.title = decodeURIComponent(url.split("/").pop().split("?")[0].split("#")[0] || "Document.pdf"); } catch (e) {} } if (ctx?.trackingTracker) ctx.trackingTracker.clearTab(tab.id);
     try { wc.setZoomFactor((!tab.isPrivate && state.zoomFactors[new URL(url).hostname]) || 1); } catch (e) {}
     syncCustomCssForView(tab.id, wc, url);
@@ -2265,6 +2278,7 @@ function reopenClosedTab(index = 0) {
 }
 
 function sleepTab(tab, force = false) {
+  if (tab.formEdited || tab.mediaActive || tab.pipActive || hasActiveDownloadForTab(tab.id)) return false;
   if (tab.sleeping || tab.audible || isInternalUrl(tab.url) || tab.id === state.activeTabId || tab.id === state.splitTabId) return;
   if (!force && isTabKeptAwake(tab, state)) return;
   const v = views.get(tab.id);
@@ -2275,17 +2289,17 @@ function sleepTab(tab, force = false) {
   }
   tab.sleeping = true;
   broadcastState();
+  return true;
 }
 
 async function freeRamNow() {
   let slept = 0;
   for (const t of state.tabs) {
     if (!t.sleeping && !isTabKeptAwake(t, state) && t.id !== state.activeTabId && t.id !== state.splitTabId && !isInternalUrl(t.url)) {
-      sleepTab(t, false); slept++;
+      if (sleepTab(t, false)) slept++;
     }
   }
-  try { await session.fromPartition(`persist:argon-p-${sanitizeProfileId(currentProfileId)}-shared`).clearCache(); } catch (e) {}
-  toast(slept ? `Slept ${slept} background tab${slept > 1 ? "s" : ""} & cleared cache` : "Cache cleared — protected & active tabs kept awake");
+  toast(slept ? `Paused ${slept} background tab${slept > 1 ? "s" : ""}` : "No tabs can be paused right now.");
   broadcastState(true);
 }
 
@@ -2371,14 +2385,15 @@ function promoteGlance() {
 }
 
 /* Built-in PDF Viewer + SAN AI Font Converter */
-async function openPdfFileDialog() {
+async function openPdfFileDialog(tools = false) {
+  const owner = activeCtx;
   const res = await dialog.showOpenDialog(mainWin, {
     title: "Open PDF in Argon PDF Viewer",
     properties: ["openFile"],
     filters: [{ name: "PDF Documents", extensions: ["pdf"] }]
   });
   if (res.canceled || !res.filePaths.length) return;
-  await loadPdfIntoViewer(res.filePaths[0]);
+  await withContext(owner, () => loadPdfIntoViewer(res.filePaths[0], {sanAiOnly:tools}));
 }
 
 async function loadPdfIntoViewer(fileOrUrl, opts = {}) {
@@ -2402,13 +2417,10 @@ async function loadPdfIntoViewer(fileOrUrl, opts = {}) {
     }
 
     if (opts.sanAiOnly) {
-      let buf;
-      if (/^https?:/i.test(raw)) buf = await httpGetBuffer(raw, 25000);
-      else buf = fs.readFileSync(raw.startsWith("file:") ? decodeURIComponent(new URL(raw).pathname.replace(/^\/([A-Za-z]:)/, "$1")) : raw);
-      const pages = extractPdfText(buf);
-      state.pdfTab = { title, srcUrl: targetUrl, pages, filePath: raw };
-      const existing = state.tabs.find(t => t.url === "argon://pdf" && t.spaceId === state.currentSpace);
-      if (existing) { existing.title = title; activateTab(existing.id); }
+      if (!path.isAbsolute(raw) || !/\.pdf$/i.test(raw)) return toast("Choose a local PDF file.");
+      state.pdfTab = { title, srcUrl: require("node:url").pathToFileURL(raw).href, pages:[], filePath:raw };
+      const existing = state.tabs.find(t => t.url === "argon://pdf");
+      if (existing) { existing.title = title; existing.spaceId = state.currentSpace; activateTab(existing.id); }
       else createTab("argon://pdf", { active: true, title });
       if (mainWin && !mainWin.isDestroyed()) mainWin.webContents.send("argon:pdfData", state.pdfTab);
       return;
@@ -2417,7 +2429,7 @@ async function loadPdfIntoViewer(fileOrUrl, opts = {}) {
     // Open natively inside a full Chromium WebContentsView tab (zoom, search, thumbnails, rotate, print, download, copy!)
     const created = createTab(targetUrl, { active: true, title });
     created.isPdf = true;
-    state.pdfTab = { title, srcUrl: targetUrl, pages: [], filePath: raw };
+    // Native tabs keep their own document. Never replace the converter source.
     state.lastPdfDownload = null;
     broadcastState(true);
   } catch (e) {
@@ -2434,13 +2446,16 @@ async function exportSanAiPdf(htmlBody, title) {
   if (res.canceled || !res.filePath) return;
   const win = new BrowserWindow({ show: false, webPreferences: { sandbox: true } });
   try {
+    const font = (await fs.promises.readFile(require.resolve("@fontsource/inter/files/inter-latin-400-normal.woff2"))).toString("base64");
     const fullHtml = `<!DOCTYPE html><html><head><meta charset="utf-8"><style>
-      body { font-family: "Inter", "Segoe UI Variable", -apple-system, BlinkMacSystemFont, sans-serif; color: #0B0B0F; line-height: 1.72; padding: 36px 48px; font-size: 13pt; letter-spacing: -0.005em; }
+      @font-face { font-family: "ArgonInter"; src: url(data:font/woff2;base64,${font}) format("woff2"); }
+      body { font-family: "ArgonInter", "Segoe UI Variable", -apple-system, BlinkMacSystemFont, sans-serif; color: #0B0B0F; line-height: 1.72; padding: 36px 48px; font-size: 13pt; letter-spacing: -0.005em; }
       h1 { font-family: "Sora", "Segoe UI Variable", "Inter", sans-serif; font-size: 20pt; font-weight: 600; color: #0B0B0F; margin-bottom: 18px; border-bottom: 2px solid #475E75; padding-bottom: 10px; }
-      p { margin-bottom: 12px; }
+      p { margin-bottom: 12px; white-space: pre-wrap; } p + p { break-before: page; }
       footer { margin-top: 28px; padding-top: 10px; border-top: 1px solid #E5E7EB; font-size: 9pt; color: #475E75; letter-spacing: 0.04em; }
     </style></head><body><h1>${String(title || "Document").replace(/</g, "&lt;")}</h1>${htmlBody}<footer>Argon Browser &middot; Browse with clarity.</footer></body></html>`;
     await win.loadURL("data:text/html;charset=utf-8," + encodeURIComponent(fullHtml));
+    await win.webContents.executeJavaScript("document.fonts.ready.then(() => true)");
     const pdfBuf = await win.webContents.printToPDF({ printBackground: true, pageSize: "A4" });
     fs.writeFileSync(res.filePath, pdfBuf);
     toast("Exported SAN AI Font PDF!");
@@ -2563,6 +2578,7 @@ function togglePiP() {
 }
 
 function openDevTools() {
+  if (state.settings.developerTools !== true) return;
   const tab = getTargetWebTab();
   if (tab) views.get(tab.id).webContents.openDevTools({ mode: "detach" });
   else toast("Open a web page first");
@@ -2696,47 +2712,58 @@ async function unloadExtensionFromSession(ses, extId) {
   try {
     if (ses.extensions?.removeExtension) await ses.extensions.removeExtension(extId);
     else if (typeof ses.removeExtension === "function") ses.removeExtension(extId);
-  } catch (e) {}
+  } catch (e) { console.warn("Extension could not be unloaded", extId, e.message); }
+}
+
+function isolatedExtensionSessions() {
+  const prefix = "persist:argon-p-" + sanitizeProfileId(currentProfileId) + "-space-";
+  return [...new Set([
+    ...state.spaces.filter(sp => sp.isolated).map(sp => session.fromPartition(prefix + sp.id)),
+    ...Array.from(views.values()).filter(v => !v.webContents.isDestroyed())
+      .map(v => v.webContents.session).filter(ses => ses.isPersistent())
+  ])].filter(ses => ses !== session.fromPartition("persist:argon-p-" + sanitizeProfileId(currentProfileId) + "-shared"));
 }
 
 async function loadExtensionIntoSession(ses, dir) {
-  if (ses.extensions?.loadExtension) return await ses.extensions.loadExtension(dir, { allowFileAccess: true });
-  return await ses.loadExtension(dir, { allowFileAccess: true });
+  const loaded = (ses.extensions?.getAllExtensions?.() ?? ses.getAllExtensions?.() ?? []).find(ext => ext.path && path.resolve(ext.path) === path.resolve(dir));
+  if (loaded) return loaded;
+  if (ses.extensions?.loadExtension) return await ses.extensions.loadExtension(dir, { allowFileAccess: false });
+  return await ses.loadExtension(dir, { allowFileAccess: false });
 }
 
 async function loadAllSavedExtensions() {
-  const ses = session.fromPartition(`persist:argon-p-${sanitizeProfileId(currentProfileId)}-shared`);
-  const privSes = privatePartition ? session.fromPartition(privatePartition) : null;
-  state.loadedExtensions = [];
-
-  for (const dir of state.extensionPaths) {
-    if (!fs.existsSync(dir)) continue;
-    const info = extMgr.inspectExtensionManifest(dir);
-    if (!info.ok) continue;
-
-    const prevKey = Object.keys(state.extensionMeta).find(k => state.extensionMeta[k]?.path === dir);
-    const prevMeta = prevKey ? state.extensionMeta[prevKey] : {};
-    const shouldEnable = prevMeta.enabled !== false;
-
-    if (!shouldEnable) {
-      const rec = buildExtRecord(null, dir, info, prevMeta);
-      state.extensionMeta[rec.id] = rec;
-      continue;
-    }
+  const ctx = activeCtx, profile = state;
+  const shared = session.fromPartition(`persist:argon-p-${sanitizeProfileId(currentProfileId)}-shared`);
+  const spaces = isolatedExtensionSessions();
+  const loaded = [];
+  profile.loadedExtensions = loaded;
+  await Promise.allSettled([...profile.extensionPaths].map(async dir => {
+    const prev = Object.values(profile.extensionMeta).find(x => x.path === dir);
+    if (prev?.enabled === false) return;
     try {
-      const ext = await loadExtensionIntoSession(ses, dir);
-      const rec = buildExtRecord(ext, dir, info, { ...prevMeta, id: ext.id });
-      if (prevKey && prevKey !== ext.id) delete state.extensionMeta[prevKey];
-      state.extensionMeta[ext.id] = rec;
-      state.loadedExtensions.push(rec);
-      if (privSes && rec.allowInPrivate) {
-        // Electron 35 requires persistent partitions for loadExtension; catch cleanly on in-memory private sessions
-        try { await loadExtensionIntoSession(privSes, dir); } catch (e) {}
+      const info = extMgr.inspectExtensionManifest(dir);
+      if (!info.ok) throw new Error(info.error || "Missing extension files");
+      const ext = await loadExtensionIntoSession(shared, dir);
+      const rec = buildExtRecord(ext, dir, info, { ...prev, id: ext.id });
+      if (prev && prev.id !== ext.id) delete profile.extensionMeta[prev.id];
+      profile.extensionMeta[ext.id] = rec;
+      rec.health = "Loaded";
+      if (rec.allowInPrivate) rec.health += " · Private tabs unavailable";
+      for (const ses of spaces) {
+        try { await loadExtensionIntoSession(ses, dir); }
+        catch (err) {
+          rec.health = "Could not load in one or more workspaces";
+          console.warn(rec.name, err.message);
+        }
       }
-    } catch (e) {}
-  }
-  savePersisted(true);
-  broadcastState(true);
+      loaded.push(rec);
+    } catch (err) {
+      if (prev) prev.health = "Could not load. Check the extension files.";
+      console.warn("Extension load failed", path.basename(dir), err.message);
+    }
+  }));
+  profile.loadedExtensions = loaded.sort((a,b) => profile.extensionPaths.indexOf(a.path)-profile.extensionPaths.indexOf(b.path));
+  withContext(ctx, () => { savePersisted(true); broadcastState(true); });
 }
 
 async function stageCrxFromStore(input) {
@@ -2814,30 +2841,46 @@ async function stageLocalCrxFile() {
   }
 }
 
-async function confirmStagedExtension(stageId) {
+async function confirmStagedExtension(stageId, automatic = false) {
   const stg = stagedExtensions.get(stageId);
-  if (!stg || !fs.existsSync(stg.dir)) return { ok: false, error: "Staged package expired" };
+  if (!stg || path.dirname(stg.dir) !== path.join(EXT_DIR, ".staging") || !fs.existsSync(stg.dir)) return { ok: false, error: "Staged package expired" };
   stagedExtensions.delete(stageId);
   const folderName = stg.storeId || ("local_" + Date.now());
   const dest = path.join(EXT_DIR, folderName);
+  const backup = stg.dir + ".previous";
+  const ctx = activeCtx, profile = state;
+  const previous = Object.values(profile.extensionMeta).find(x => x.path === dest);
+  const shared = session.fromPartition(`persist:argon-p-${sanitizeProfileId(currentProfileId)}-shared`);
+  const targets = [shared, ...isolatedExtensionSessions()];
+  let moved = false, replaced = false;
   try {
     fs.mkdirSync(EXT_DIR, { recursive: true });
-    if (fs.existsSync(dest)) fs.rmSync(dest, { recursive: true, force: true });
+    if (previous) await Promise.all(targets.map(s => unloadExtensionFromSession(s, previous.id)));
+    if (fs.existsSync(dest)) {
+      fs.renameSync(dest, backup);
+      replaced = true;
+    }
     fs.renameSync(stg.dir, dest);
-    if (!state.extensionPaths.includes(dest)) state.extensionPaths.push(dest);
-
-    const ses = session.fromPartition(`persist:argon-p-${sanitizeProfileId(currentProfileId)}-shared`);
-    const ext = await loadExtensionIntoSession(ses, dest);
-    const rec = buildExtRecord(ext, dest, stg.info, { id: ext.id, source: stg.source, storeId: stg.storeId, pinnedToDock: true, enabled: true });
-    state.extensionMeta[ext.id] = rec;
-    if (!state.settings.extDockOrder.includes(ext.id)) state.settings.extDockOrder.push(ext.id);
-    savePersisted();
-    await loadAllSavedExtensions();
-    toast(`Installed ${rec.name}`);
+    moved = true;
+    const ext = await loadExtensionIntoSession(shared, dest);
+    const rec = buildExtRecord(ext, dest, stg.info, {
+      ...previous, id: ext.id, source: stg.source, storeId: stg.storeId, enabled: true
+    });
+    if (!profile.extensionPaths.includes(dest)) profile.extensionPaths.push(dest);
+    if (previous && previous.id !== ext.id) delete profile.extensionMeta[previous.id];
+    profile.extensionMeta[ext.id] = rec;
+    if (!profile.settings.extDockOrder.includes(ext.id)) profile.settings.extDockOrder.push(ext.id);
+    await withContext(ctx, () => loadAllSavedExtensions());
+    if (replaced) fs.promises.rm(backup,{recursive:true,force:true}).catch(err => console.warn(err.message));
+    withContext(ctx, () => toast(automatic ? `Updated ${rec.name}` : `Installed ${rec.name}`));
     return { ok: true, extension: rec };
   } catch (e) {
-    try { if (fs.existsSync(stg.dir)) fs.rmSync(stg.dir, { recursive: true, force: true }); } catch (_) {}
-    toast(`Install failed: ${e.message}`);
+    try {
+      if (moved) fs.renameSync(dest, stg.dir);
+      if (replaced) fs.renameSync(backup, dest);
+      if (previous?.enabled) await withContext(ctx, () => loadAllSavedExtensions());
+    } catch (err) { console.warn("Could not restore extension", err.message); }
+    if (!automatic) withContext(ctx, () => toast("Could not install the extension."));
     return { ok: false, error: e.message };
   }
 }
@@ -2896,16 +2939,16 @@ async function ensurePreinstalledExtensions(attempt = 0) {
         fs.mkdirSync(EXT_DIR, { recursive: true });
         if (fs.existsSync(dest)) fs.rmSync(dest, { recursive: true, force: true });
         copyDirRecursive(bundledSrc, dest);
-        if (!state.extensionPaths.includes(dest)) state.extensionPaths.push(dest);
         const info = extMgr.inspectExtensionManifest(dest);
         if (info.ok) {
           const ses = session.fromPartition(`persist:argon-p-${sanitizeProfileId(currentProfileId)}-shared`);
           const ext = await loadExtensionIntoSession(ses, dest);
+          if (!state.extensionPaths.includes(dest)) state.extensionPaths.push(dest);
           state.extensionMeta[ext.id] = buildExtRecord(ext, dest, info, { id: ext.id, source: "bundled", storeId: item.id, pinnedToDock: true, enabled: true });
           if (!state.settings.extDockOrder.includes(ext.id)) state.settings.extDockOrder.push(ext.id);
           continue;
         }
-      } catch (e) {}
+      } catch (e) { console.warn("Bundled extension failed", item.name, e.message); }
     }
 
     const res = await installChromeStoreExtension(item.id);
@@ -2957,6 +3000,56 @@ function checkCrxRedirectVersion(extId) {
   });
 }
 
+async function updateBuiltins(ctx) {
+  const profile = ctx.state;
+  const enabled = () => profile.settings.autoUpdateExtensions !== false && ctx.mainWin && !ctx.mainWin.isDestroyed();
+  if (!enabled() || ctx.updatingBuiltins) return;
+  ctx.updatingBuiltins = true;
+  try {
+    for (const {id} of extMgr.PREINSTALLED_EXTENSIONS) {
+      const rec = Object.values(profile.extensionMeta).find(x => x.storeId === id && x.enabled);
+      if (!rec || rec.path !== path.join(ctx.extDir,id) || !enabled()) continue;
+      const stageId = require("node:crypto").randomUUID();
+      const dir = path.join(ctx.extDir, ".staging", stageId);
+      try {
+        const latest = await checkCrxRedirectVersion(id);
+        if (latest && extMgr.compareVersions(latest,rec.version)<=0) continue;
+        const buf = await httpGetBuffer(extMgr.buildCrxDownloadUrl(id),25000);
+        if (!enabled() || profile.extensionMeta[rec.id] !== rec || !rec.enabled) continue;
+        const {verifyCrx3} = require("./services/builtin-update.cjs");
+        extractCrxOrZip(verifyCrx3(buf,id),dir);
+        const info = extMgr.inspectExtensionManifest(dir);
+        if (!info.ok) throw Error(info.error);
+        if (extMgr.compareVersions(info.version,rec.version)<=0) continue;
+        if (["permissions","hostPermissions"].some(k => info[k].some(p => !rec[k]?.includes(p)))) {
+          console.warn("Manual permission review required",id);
+          continue;
+        }
+        stagedExtensions.set(stageId,{stageId,dir,storeId:id,source:"store",info});
+        const result = await withContext(ctx, () => confirmStagedExtension(stageId,true));
+        if (!result.ok) throw Error(result.error);
+      } catch (err) {
+        console.warn("Skipped built-in update",id,err.message);
+      } finally {
+        if (stagedExtensions.has(stageId)) stagedExtensions.delete(stageId);
+        await fs.promises.rm(dir,{recursive:true,force:true}).catch(e=>console.warn(e.message));
+      }
+    }
+  } finally { ctx.updatingBuiltins = false; }
+}
+
+function scheduleBuiltinUpdates(ctx) {
+  if (ctx.updateInterval || !ctx.mainWin || ctx.mainWin.isDestroyed()) return;
+  const check = () => updateBuiltins(ctx).catch(err => console.warn(err.message));
+  const first = setTimeout(check, 1500);
+  ctx.updateInterval = setInterval(check, 24 * 60 * 60 * 1000);
+  ctx.mainWin.once("closed", () => {
+    clearTimeout(first);
+    clearInterval(ctx.updateInterval);
+    ctx.updateInterval = null;
+  });
+}
+
 async function checkExtensionUpdates() {
   let checked = 0, updates = 0;
   for (const rec of getAllExtensionListForUi()) {
@@ -2984,6 +3077,11 @@ function closeActiveExtPopup() {
 }
 
 function openExtensionPopupWindow(extId, anchor = null) {
+  const active = state.tabs.find(t => t.id === state.activeTabId);
+  if (active?.isPrivate) {
+    toast("Extensions are unavailable in private tabs.");
+    return {ok:false, error:"Private tab"};
+  }
   const rec = state.extensionMeta[extId];
   if (!rec || !rec.enabled) { toast("Extension is still loading or disabled"); return { ok: false, error: "Extension is disabled or not found" }; }
   if (!rec.popup) return { ok: false, error: "This extension has no popup UI" };
@@ -3034,7 +3132,7 @@ function openExtensionPopupWindow(extId, anchor = null) {
     parent: mainWin || undefined,
     backgroundColor: isLight ? "#FFFFFF" : "#14171B",
     webPreferences: {
-      partition: getPartition(state.currentSpace, false, 0, currentProfileId),
+      session: views.get(active?.id)?.webContents.session || session.fromPartition(getPartition(state.currentSpace, false, 0, currentProfileId)),
       contextIsolation: true,
       sandbox: true
     }
@@ -3046,12 +3144,6 @@ function openExtensionPopupWindow(extId, anchor = null) {
       event.preventDefault();
       closeActiveExtPopup();
     }
-  });
-
-  popupWin.webContents.on("did-fail-load", (_, code, desc) => {
-    if (code === -3) return;
-    toast(`Could not open ${rec.name} popup: ${desc}`);
-    closeActiveExtPopup();
   });
 
   const measureAndPosition = async () => {
@@ -3086,20 +3178,64 @@ function openExtensionPopupWindow(extId, anchor = null) {
         popupWin.webContents.insertCSS("html, body { overflow-x: hidden; }").catch(() => {});
       }
     } catch (e) {}
-    if (!popupWin.isDestroyed()) {
-      popupWin.show();
-      popupWin.focus();
-    }
   };
-
   const popupUrl = `chrome-extension://${encodeURIComponent(extId)}/${rec.popupFull || rec.popup}`;
-  popupWin.loadURL(popupUrl).then(() => {
-    setTimeout(measureAndPosition, 90);
-    setTimeout(() => { if (!popupWin.isDestroyed()) measureAndPosition(); }, 420);
-  }).catch(() => closeActiveExtPopup());
-
-  popupWin.on("blur", () => closeActiveExtPopup());
-  popupWin.on("closed", () => { if (activeExtPopupWin === popupWin) activeExtPopupWin = null; });
+  const owner = activeCtx;
+  const label = "popup " + extId + " " + popupWin.id;
+  const wc = popupWin.webContents;
+  const live = () => activeExtPopupWin === popupWin && !popupWin.isDestroyed();
+  const localPage = html => "data:text/html;charset=utf-8," + encodeURIComponent(
+    '<meta http-equiv="Content-Security-Policy" content="default-src none; style-src \'unsafe-inline\'">' +
+    '<style>body{margin:24px;font:16px system-ui;color:' + (isLight ? "#222" : "#eee") +
+    '}i{display:block;background:currentColor;opacity:.14;height:18px;border-radius:8px;margin:20px 0}a{color:inherit}</style>' + html);
+  let done = false, waitingForRetry = false;
+  const fail = reason => {
+    if (!live() || done) return;
+    done = true;
+    clearTimeout(timeout);
+    wc.stop();
+    console.warn(label, reason);
+    withContext(owner, () => toast("Extension did not respond. Retry from the panel."));
+    popupWin.loadURL(localPage('<p>Extension unavailable</p><a href="https://retry.invalid/">Retry opening</a>'))
+      .then(() => { waitingForRetry = true; }).catch(() => popupWin.close());
+  };
+  wc.on("will-navigate", (event,url) => {
+    if (url !== "https://retry.invalid/") return;
+    event.preventDefault();
+    if (waitingForRetry && live()) withContext(owner, () => openExtensionPopupWindow(extId,anchor));
+  });
+  const timeout = setTimeout(() => fail("timeout"), 4000);
+  console.time(label + " load");
+  console.time(label + " first paint");
+  popupWin.show();
+  popupWin.loadURL(localPage('<p>Loading extension…</p><i></i><i></i><i></i>')).then(async () => {
+    if (!live() || done) return;
+    await popupWin.loadURL(popupUrl);
+    if (!live() || done) return;
+    console.timeEnd(label + " load");
+    const paint = await wc.executeJavaScript(`new Promise(resolve => {
+      function check() {
+        const body = document.body;
+        const busy = document.querySelector('[aria-busy="true"],[role="progressbar"],.spinner,.loading-spinner');
+        if (busy?.getClientRects().length || !(body?.innerText.trim() || body?.querySelector("input,button,canvas,img,svg,iframe"))) {
+          setTimeout(check, 80);
+        } else requestAnimationFrame(() => requestAnimationFrame(() => resolve(performance.getEntriesByType("paint")[0]?.startTime)));
+      }
+      check();
+    })`);
+    if (!live() || done) return;
+    console.timeEnd(label + " first paint");
+    if (paint != null) console.log(label, "document first paint (ms)", paint);
+    done = true;
+    clearTimeout(timeout);
+    measureAndPosition();
+    setTimeout(() => { if (live()) measureAndPosition(); }, 250);
+  }).catch(err => fail(err.message));
+  popupWin.on("blur", () => { if (live()) closeActiveExtPopup(); });
+  popupWin.on("closed", () => {
+    clearTimeout(timeout);
+    if (activeExtPopupWin === popupWin) activeExtPopupWin = null;
+  });
   return { ok: true };
 }
 
@@ -3227,6 +3363,7 @@ function openWindowForProfile(profileId = profileRegistry.activeProfileId, opts 
   }
 
   const ctx = createProfileContext(pid);
+  ctx.setupProfileChosen = !!opts.setupProfileChosen;
   return withContext(ctx, () => {
     loadPersisted();
     const isGlass = state.settings.glass !== "solid";
@@ -3244,6 +3381,7 @@ function openWindowForProfile(profileId = profileRegistry.activeProfileId, opts 
       icon: loadAppIconNativeImage() || resolveAppIconPath(),
       webPreferences: {
         preload: path.join(__dirname, "preload-chrome.js"),
+        additionalArguments: ["--argon-version=" + app.getVersion()],
         contextIsolation: true,
         sandbox: true
       }
@@ -3264,6 +3402,12 @@ function openWindowForProfile(profileId = profileRegistry.activeProfileId, opts 
     });
     win.on("resize", () => withContext(ctx, () => { closeActiveExtPopup(); layoutViews(); }));
     win.on("move", () => closeActiveExtPopup());
+    const reposition = () => {
+      if (!win.isDestroyed()) win.webContents.send("argon:wallpaperBounds",wallpaperGeometry(win));
+    };
+    for (const event of ["move","resize","maximize","unmaximize"]) win.on(event,reposition);
+    readDesktopFit(reposition);
+    win.on("focus", () => readDesktopFit(reposition));
     win.on("focus", () => withContext(ctx, () => { const prev = cachedSysWall.mtimeMs; readSystemWallpaperDataUrl(false); if (cachedSysWall.mtimeMs !== prev) broadcastState(true); }));
     win.on("hide", () => closeActiveExtPopup());
     win.on("maximize", () => withContext(ctx, () => { layoutViews(); broadcastState(true); }));
@@ -3306,15 +3450,15 @@ function openWindowForProfile(profileId = profileRegistry.activeProfileId, opts 
     } catch (e) {}
     ensureSystemTray();
       startSyncWatcher();
-      if (state.settings.mcpEnabled) ensureMcpServer(ctx).start(state.settings.mcpPort).then(() => withContext(ctx, () => broadcastState(true)));
+      if (state.settings.developerTools === true && state.settings.mcpEnabled) ensureMcpServer(ctx).start(state.settings.mcpPort).then(() => withContext(ctx, () => broadcastState(true)));
       if (state.settings.handoffEnabled) ensureHandoffService(ctx).startListener(state.settings.handoffPort, state.settings.handoffAllowLan).then(() => withContext(ctx, () => broadcastState(true)));
       ensureHandoffService(ctx).refreshKdeConnect().then(() => withContext(ctx, () => broadcastState(true)));
-      const showStartupPicker = !!opts.askProfileOnStartup;
+      const showStartupPicker = !!opts.askProfileOnStartup && state.settings.onboarded;
       const isFirstRun = !state.settings.onboarded && !showStartupPicker;
       if (isFirstRun || showStartupPicker) overlayOpen = true;
       createTab("argon://newtab", { spaceId: state.currentSpace, active: true });
       loadAllSavedExtensions().then(() => withContext(ctx, () => {
-        ensurePreinstalledExtensions(0).catch(() => {});
+        ensurePreinstalledExtensions(0).catch(err => console.warn(err.message)).finally(() => scheduleBuiltinUpdates(ctx));
       }));
       state.pinFolders.filter(f => f.feedUrl).forEach(f => refreshLiveFolder(f.id));
       if (showStartupPicker) {
@@ -3350,10 +3494,13 @@ setInterval(() => {
     }
   }
   lastLifecycleTick = now;
+  const os = require("node:os");
+  const pressure = os.freemem() < Math.min(1024 ** 3, os.totalmem() * 0.08);
 
   for (const ctx of windowContexts.values()) {
     withContext(ctx, () => {
-      const mins = state.settings.lowRamMode ? Math.min(Number(state.settings.sleepMinutes) || 5, 3) : Number(state.settings.sleepMinutes);
+      const configured = Number(state.settings.sleepMinutes);
+      const mins = configured > 0 ? Math.min(configured, pressure ? 1 : state.settings.lowRamMode ? 3 : configured) : 0;
       const autoCloseMins = state.settings.autoCloseEnabled ? (Number(state.settings.autoCloseMinutes) || 0) : 0;
       const thresholdMs = autoCloseMins * 60000;
       let autoClosedCount = 0;
@@ -3364,7 +3511,7 @@ setInterval(() => {
           autoClosedCount++;
           continue;
         }
-        if (mins && !t.pinned && !t.sleeping && !isTabKeptAwake(t, state) && (now - t.lastAccessed) > mins * 60000) {
+        if (mins && now >= wakeGraceUntil && !t.pinned && !t.sleeping && !isTabKeptAwake(t, state) && (now - t.lastAccessed) > mins * 60000) {
           sleepTab(t, false);
         }
       }
@@ -3420,7 +3567,7 @@ ipcMain.handle("argon:reorderTabs", (e, fromId, toId) => withContext(contextForE
 }));
 ipcMain.handle("argon:sleepTabNow", (e, id) => withContext(contextForEvent(e), () => {
   const t = state.tabs.find(x => x.id === id);
-  if (t) { sleepTab(t, true); toast(`Slept "${t.title}"`); }
+  if (t) toast(sleepTab(t, true) ? "Tab paused" : "This tab is in use.");
 }));
 ipcMain.handle("argon:reopenClosed", (e, index) => withContext(contextForEvent(e), () => reopenClosedTab(index)));
 ipcMain.handle("argon:clearClosed", (e) => withContext(contextForEvent(e), () => { state.closedStack = []; savePersisted(true); broadcastState(true); }));
@@ -3463,7 +3610,7 @@ ipcMain.handle("argon:toggleMedia", (e, id) => withContext(contextForEvent(e), (
 ipcMain.handle("argon:switchSpace", (e, id) => withContext(contextForEvent(e), () => switchSpace(id)));
 ipcMain.handle("argon:addSpace", (e, name, color, emoji, isolated) => withContext(contextForEvent(e), () => {
   const sp = { id: "s" + Date.now(), name: String(name || "Space").slice(0, 24), color: color || "#e4e4e7", emoji: String(emoji || "").slice(0, 4), isolated: !!isolated };
-  state.spaces.push(sp); savePersisted(); switchSpace(sp.id);
+  state.spaces.push(sp); savePersisted(); switchSpace(sp.id); if (sp.isolated) return loadAllSavedExtensions();
 }));
 ipcMain.handle("argon:updateSpace", (e, id, patch) => withContext(contextForEvent(e), () => {
   const sp = state.spaces.find(s => s.id === id);
@@ -3471,7 +3618,7 @@ ipcMain.handle("argon:updateSpace", (e, id, patch) => withContext(contextForEven
   if (patch.name) sp.name = String(patch.name).slice(0, 24);
   if (patch.color) sp.color = patch.color;
   if (patch.emoji !== undefined) sp.emoji = String(patch.emoji).slice(0, 4);
-  if (typeof patch.isolated === "boolean") sp.isolated = patch.isolated;
+  if (typeof patch.isolated === "boolean") { sp.isolated = patch.isolated; if (sp.isolated) return loadAllSavedExtensions(); }
   savePersisted(); broadcastState(true);
 }));
 ipcMain.handle("argon:deleteSpace", (e, id) => withContext(contextForEvent(e), () => {
@@ -3637,6 +3784,55 @@ ipcMain.handle("argon:togglePiP", (e) => withContext(contextForEvent(e), () => t
 ipcMain.handle("argon:openDevTools", (e) => withContext(contextForEvent(e), () => openDevTools()));
 ipcMain.handle("argon:findInPage", (e, text, opts) => withContext(contextForEvent(e), () => { const t = getTargetWebTab(); if (t && text) views.get(t.id).webContents.findInPage(text, opts || {}); }));
 ipcMain.handle("argon:stopFind", (e) => withContext(contextForEvent(e), () => { const t = getTargetWebTab(); if (t) views.get(t.id).webContents.stopFindInPage("clearSelection"); }));
+const pdfJobs = new Map();
+ipcMain.handle("argon:cancelPdf", (event) => {
+  const job = pdfJobs.get(event.sender.id);
+  if (job) job.cancel();
+});
+ipcMain.handle("argon:convertPdf", async (event, options = {}) => {
+  const ctx = contextForEvent(event);
+  const win = ctx?.mainWin;
+  if (!win || event.sender !== win.webContents) return {error:"INVALID"};
+  const id = event.sender.id;
+  if (pdfJobs.has(id)) return {error:"BUSY"};
+  const data = ctx.state.pdfTab;
+  if (!data?.filePath || !/\.pdf$/i.test(data.filePath) || !path.isAbsolute(data.filePath)) return {error:"LOCAL"};
+  const word = options.word === true;
+  const {Worker} = require("node:worker_threads");
+  const worker = new Worker(path.join(__dirname,"services","pdf-convert.cjs"), {
+    workerData:{file:data.filePath, word, password:options.password, ocr:options.ocr === true}
+  });
+  const result = await new Promise(resolve => {
+    const cancel = () => resolve({error:"CANCEL"});
+    pdfJobs.set(id,{cancel});
+    win.once("closed",cancel);
+    worker.on("message", msg => {
+      if (msg.page) {
+        if (!win.isDestroyed()) win.webContents.send("argon:pdfProgress",msg.page,msg.total);
+      } else resolve(msg);
+    });
+    worker.once("error", () => resolve({error:"INVALID"}));
+    worker.once("exit", () => resolve({error:"INVALID"}));
+    worker.once("exit", () => win.removeListener("closed",cancel));
+  }).finally(async () => {
+    pdfJobs.delete(id);
+    await worker.terminate();
+  });
+  if (result.error) return result;
+  if (win.isDestroyed() || ctx.state.pdfTab !== data) return {error:"CANCEL"};
+  if (!word) return {pages:result.pages};
+  const destination = await dialog.showSaveDialog(win, {
+    title:"Save as Word", filters:[{name:"Word document",extensions:["docx"]}],
+    defaultPath:path.join(ctx.pdfFolder || path.dirname(data.filePath),path.basename(data.filePath).replace(/\.pdf$/i,"-converted.docx"))
+  });
+  if (destination.canceled || !destination.filePath) return {error:"CANCEL"};
+  if (!/\.docx$/i.test(destination.filePath)) return {error:"WRITE"};
+  await fs.promises.writeFile(destination.filePath,result.bytes);
+  ctx.pdfFolder = path.dirname(destination.filePath);
+  return {ok:true};
+});
+
+ipcMain.handle("argon:openPdfTools", e => withContext(contextForEvent(e), () => openPdfFileDialog(true)));
 ipcMain.handle("argon:openPdfDialog", (e) => withContext(contextForEvent(e), () => openPdfFileDialog()));
 ipcMain.handle("argon:openPdfPath", (e, filePath) => withContext(contextForEvent(e), () => loadPdfIntoViewer(filePath)));
 ipcMain.handle("argon:openPdfSanAi", (e, urlOrPath) => withContext(contextForEvent(e), () => loadPdfIntoViewer(urlOrPath, { sanAiOnly: true })));
@@ -3699,11 +3895,12 @@ ipcMain.handle("argon:showDownload", (_, p) => { if (p) shell.showItemInFolder(p
 ipcMain.handle("argon:openChromeWebStore", (e) => withContext(contextForEvent(e), () => createTab("https://chromewebstore.google.com/", { active: true })));
 ipcMain.handle("argon:installStoreExtension", (e, input) => withContext(contextForEvent(e), () => installChromeStoreExtension(input)));
 ipcMain.handle("argon:loadExtension", (e) => withContext(contextForEvent(e), async () => {
+  if (state.settings.developerTools !== true) return { ok: false, error: "Enable Developer Tools in About first." };
   const res = await dialog.showOpenDialog(mainWin, { properties: ["openDirectory"], title: "Select unpacked Chrome extension folder" });
   if (res.canceled || !res.filePaths.length) return;
   const dir = res.filePaths[0];
   if (!state.extensionPaths.includes(dir)) state.extensionPaths.push(dir);
-  savePersisted(); await loadAllSavedExtensions(); toast("Loaded extension");
+  savePersisted(); await loadAllSavedExtensions(); toast(state.loadedExtensions.some(x => x.path === res.filePaths[0]) ? "Loaded extension" : "Extension could not load. Check its files.");
 }));
 ipcMain.handle("argon:stageStoreExtension", (e, input) => withContext(contextForEvent(e), () => stageCrxFromStore(input)));
 ipcMain.handle("argon:stageCrxFile", (e) => withContext(contextForEvent(e), () => stageLocalCrxFile()));
@@ -3715,36 +3912,27 @@ ipcMain.handle("argon:toggleExtensionEnabled", (e, extId, enabled) => withContex
   rec.enabled = Boolean(enabled);
   const ses = session.fromPartition(`persist:argon-p-${sanitizeProfileId(currentProfileId)}-shared`);
   if (!rec.enabled) {
-    await unloadExtensionFromSession(ses, extId);
+    await Promise.all([ses, ...isolatedExtensionSessions()].map(target => unloadExtensionFromSession(target, extId)));
     if (privatePartition) await unloadExtensionFromSession(session.fromPartition(privatePartition), extId);
   }
   savePersisted();
   await loadAllSavedExtensions();
+  if (rec.enabled && !state.loadedExtensions.some(x => x.id === extId)) {
+    toast("Could not enable " + rec.name);
+    return { ok: false, error: "Extension failed to load" };
+  }
   toast(`${rec.enabled ? "Enabled" : "Disabled"} ${rec.name}`);
   return { ok: true };
 }));
 ipcMain.handle("argon:toggleExtensionPrivate", (e, extId, allow) => withContext(contextForEvent(e), async () => {
   const rec = state.extensionMeta[extId];
   if (!rec) return { ok: false };
-  rec.allowInPrivate = Boolean(allow);
-  if (privatePartition && rec.enabled) {
-    const pSes = session.fromPartition(privatePartition);
-    if (rec.allowInPrivate) {
-      try {
-        await loadExtensionIntoSession(pSes, rec.path);
-      } catch (err) {
-        rec.allowInPrivate = false;
-        savePersisted();
-        broadcastState(true);
-        toast("Electron 35 blocks loading extensions in in-memory private sessions");
-        return { ok: false, error: "Electron 35 requires persistent sessions for loadExtension; private in-memory partitions are unsupported." };
-      }
-    } else {
-      await unloadExtensionFromSession(pSes, extId);
-    }
-  } else if (rec.allowInPrivate) {
-    toast("Saved preference (note: Electron 35 may block extensions in in-memory private partitions)");
+  if (allow) {
+    toast("Extensions cannot run in private tabs in this version.");
+    return {ok:false,error:"Private tabs use temporary storage."};
   }
+  rec.allowInPrivate = false;
+  if (privatePartition) await unloadExtensionFromSession(session.fromPartition(privatePartition), extId);
   savePersisted();
   broadcastState(true);
   return { ok: true };
@@ -3775,7 +3963,7 @@ ipcMain.handle("argon:removeExtension", (e, id) => withContext(contextForEvent(e
   const rec = state.extensionMeta[id] || state.loadedExtensions.find(x => x.id === id);
   if (!rec) return { ok: false };
   const ses = session.fromPartition(`persist:argon-p-${sanitizeProfileId(currentProfileId)}-shared`);
-  await unloadExtensionFromSession(ses, id);
+  await Promise.all([ses, ...isolatedExtensionSessions()].map(target => unloadExtensionFromSession(target, id)));
   if (privatePartition) await unloadExtensionFromSession(session.fromPartition(privatePartition), id);
   const sid = rec.storeId || (/^[a-p]{32}$/.test(rec.id) ? rec.id : "");
   if (sid && !state.preinstalledRemoved.includes(sid)) state.preinstalledRemoved.push(sid);
@@ -3813,6 +4001,9 @@ ipcMain.handle("argon:removeWebApp", (e, appId) => withContext(contextForEvent(e
 }));
 ipcMain.on("argon:cwsRequestInstall", (event, extId) => withContext(contextForWebContents(event.sender), () => {
   if (!extId || !/^[a-p]{32}$/i.test(String(extId))) return;
+  const current = event.sender.getURL();
+  if (!current.startsWith("https://chromewebstore.google.com/detail/") ||
+      parseChromeExtensionId(current) !== String(extId).toLowerCase()) return;
   if (mainWin && !mainWin.isDestroyed()) {
     mainWin.webContents.send("argon:command", "cwsInstall", String(extId).toLowerCase());
   }
@@ -3867,7 +4058,7 @@ ipcMain.handle("argon:toggleTabNeverSleep", (e, tabId) => withContext(contextFor
 }));
 
 // Browser Profiles IPC Handlers (Issue 5)
-ipcMain.handle("argon:createProfile", (e, name, iconStr, color, avatarImage) => {
+function registerProfile(name, iconStr, color, avatarImage) {
   const id = "prof_" + Date.now();
   const prof = {
     id,
@@ -3881,9 +4072,26 @@ ipcMain.handle("argon:createProfile", (e, name, iconStr, color, avatarImage) => 
   };
   profileRegistry.profiles.push(prof);
   saveProfileRegistry();
-  openWindowForProfile(id, { forceNew: true });
+  return prof;
+}
+ipcMain.handle("argon:createProfile", (e, ...args) => {
+  const prof = registerProfile(...args);
+  openWindowForProfile(prof.id, {forceNew:true});
   for (const ctx of windowContexts.values()) withContext(ctx, () => broadcastState(true));
   return prof;
+});
+ipcMain.handle("argon:setupProfile", (event, id, name) => {
+  const ctx = contextForEvent(event);
+  if (!ctx || ctx.mainWin.webContents !== event.sender) return false;
+  if (!id && typeof name === "string" && name.trim()) id = registerProfile(name).id;
+  if (!profileRegistry.profiles.some(p=>p.id===id)) return false;
+  if (ctx.profileId === id) return true;
+  const target = openWindowForProfile(id,{setupProfileChosen:true});
+  if (!target) return false;
+  const closeSource = () => { if (!ctx.mainWin?.isDestroyed() && ctx.mainWin) ctx.mainWin.close(); };
+  if (target.webContents.isLoading()) target.webContents.once("did-finish-load",closeSource);
+  else setImmediate(closeSource);
+  return true;
 });
 ipcMain.handle("argon:updateProfile", (_, id, patch) => {
   const prof = profileRegistry.profiles.find(p => p.id === id);
@@ -3954,6 +4162,18 @@ ipcMain.handle("argon:setAskProfileOnStartup", (_, val) => {
 });
 
 function applySettingEffects(k, v) {
+  if (k === "developerTools" && v !== true) {
+    state.settings.codingAgents = false;
+    state.settings.mcpEnabled = false;
+    const ctx = activeCtx;
+    if (ctx?.mcpServer) ctx.mcpServer.stop().catch(err => console.warn("Could not stop local server", err.message));
+    for (const view of views.values()) {
+      const wc = view.webContents;
+      if (!wc.isDestroyed() && wc.isDevToolsOpened()) wc.closeDevTools();
+    }
+    if (app.commandLine.hasSwitch("remote-debugging-port")) toast("Restart Argon to finish turning off remote debugging.");
+    savePersisted(true);
+  }
   if (["glass", "theme", "solidColor", "solidColorLight", "solidColorDark", "solidColorSameInBoth"].includes(k)) applyWindowMaterial();
   if (k === "layout") hoverExpanded = false;
   if (k === "glanceTrigger") { for (const view of views.values()) view.webContents.send("argon:glanceTrigger", v); }
@@ -4025,6 +4245,16 @@ ipcMain.on("argon:progress", (event, pct) => withContext(contextForWebContents(e
     }
   }
 }));
+ipcMain.on("argon:formEdited", event => {
+  const {tab} = findTabAndContextByWcId(event.sender.id);
+  if (tab) tab.formEdited = true;
+});
+ipcMain.on("argon:scrollPosition", (event, x, y) => {
+  const {tab} = findTabAndContextByWcId(event.sender.id);
+  if (tab && Number.isFinite(x) && Number.isFinite(y)) {
+    tab.savedPosition = {url:tab.url, x, y, zoom:event.sender.getZoomFactor()};
+  }
+});
 ipcMain.on("argon:pipState", (event, active) => withContext(contextForWebContents(event.sender), () => {
   for (const [id, v] of views.entries()) {
     if (v.webContents === event.sender) {
@@ -4232,6 +4462,7 @@ ipcMain.handle("argon:resolveSyncConflict", (e, conflictId, choice) => withConte
 
 // Feature 6: Coding Agent Integration (Argon MCP Server)
 ipcMain.handle("argon:toggleMcpServer", (e, enabled, port) => withContext(contextForEvent(e), async () => {
+  if (state.settings.developerTools !== true) return { ok: false, error: "Enable Developer Tools in About first." };
   const srv = ensureMcpServer(activeCtx);
   const nextPort = Number(port) || Number(state.settings.mcpPort) || mcpSvc.DEFAULT_MCP_PORT;
   state.settings.mcpPort = nextPort;
@@ -4250,6 +4481,7 @@ ipcMain.handle("argon:toggleMcpServer", (e, enabled, port) => withContext(contex
   }
 }));
 ipcMain.handle("argon:createMcpClient", (e, name, permissions) => withContext(contextForEvent(e), () => {
+  if (state.settings.developerTools !== true) return { ok: false, error: "Enable Developer Tools in About first." };
   const hasWrite = permissions && (permissions.navigate || permissions.interact || permissions.fill_forms || permissions.manage_tabs || permissions.downloads);
   if (hasWrite) {
     const gate = enforceAuthGate(activeCtx, "mcpWritePermissions");
@@ -4261,6 +4493,7 @@ ipcMain.handle("argon:createMcpClient", (e, name, permissions) => withContext(co
   return { ok: true, clientId: client.id, name: client.name, plainToken, tokenPreview: client.tokenPreview };
 }));
 ipcMain.handle("argon:updateMcpClientPerms", (e, clientId, permissions) => withContext(contextForEvent(e), () => {
+  if (state.settings.developerTools !== true) return { ok: false, error: "Enable Developer Tools in About first." };
   const hasWrite = permissions && (permissions.navigate || permissions.interact || permissions.fill_forms || permissions.manage_tabs || permissions.downloads);
   if (hasWrite) {
     const gate = enforceAuthGate(activeCtx, "mcpWritePermissions");

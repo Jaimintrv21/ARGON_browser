@@ -1894,3 +1894,27 @@ body[data-resizing="true"] .chrome {
     scroll-behavior: auto !important;
   }
 }
+
+/* Keep one common center line on either edge, including compact label modes. */
+body:is([data-layout="icons"]:not([data-hover-expanded="true"]),[data-layout="sidebar"]:is([data-tab-display="letter"],[data-tab-display="favicon"])) #sidebar {
+  --rail-target: 40px;
+  --rail-gap: 4px;
+  padding: 4px 0;
+  align-items: center;
+  gap: var(--rail-gap);
+  overflow-y: auto;
+  scrollbar-width: none;
+  & :is(.win-bar,.nav-mini,.win-btns,.sb-card,.profile-top,.foot-dock,.tabs,.pins,.pins-wrap):not([hidden]) {
+    display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
+    padding: 0; margin: 0; gap: var(--rail-gap); width: 100%; height: auto; flex-shrink: 0;
+  }
+  & .tabs-card { min-height: 140px; flex: 1 0 140px; }
+  & .tabs { min-height: 44px; flex: 1 1 auto; overflow-y: auto; scrollbar-width: none; }
+  & :is(.win-btn,.icon-btn,.profile-avatar,.new-tab-row,.tab,.dock-btn,.pin,.folded-space-pill):not([hidden]) {
+    box-sizing: border-box; width: var(--rail-target); height: var(--rail-target);
+    min-width: 0; min-height: 0; flex: 0 0 var(--rail-target); margin: 0; padding: 0;
+    align-self: center; justify-content: center; align-items: center;
+  }
+  & :is(.tab,.dock-btn,.new-tab-row):not([hidden]) { display: flex; }
+  & [hidden] { display: none !important; }
+}

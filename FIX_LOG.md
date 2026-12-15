@@ -8,7 +8,7 @@ Baseline f6801f0 had 20 alpha passes and one missing README hero. F9 points it t
 |F2|TODO|—|—|0|—|
 |F3|TODO|—|—|0|—|
 |F4|BLOCKED|FIX_LOG.md, src/chrome.js, tests/alpha-test.js, tests/v093-regression-test.js|Red alpha assertion, syntax and npm test passed after fix|1|Old saved keys retained but ignored.|
-|F5|TODO|—|—|0|—|
+|F5|BLOCKED|FIX_LOG.md, src/chrome.css, tests/alpha-test.js|Red alpha assertion, syntax and npm test passed after fix|1|Windows display scaling pending.|
 |F6|BLOCKED|FIX_LOG.md, src/chrome.css, src/chrome.js, src/main.js, tests/alpha-test.js|Red alpha assertion, syntax and npm test passed after fix|1|Check compact bounds against actual window.|
 |F7|TODO|—|—|0|—|
 |F8|BLOCKED|FIX_LOG.md, src/chrome.js, src/main.js, tests/alpha-test.js, tests/extension-sessions-test.js|Red alpha assertion, syntax and npm test passed after fix|1|Verify empty profile and disabled inputs in renderer.|
@@ -30,3 +30,7 @@ Two views exposed the same outdated sliders.
 ### F6 synchronize compact labels and native sidebar bounds
 Internal icons returned before letter handling.  
 Native view bounds ignored the tab style.
+
+### F5 center rail controls and allow small windows to scroll
+Card padding varied by section.  
+Horizontal groups overflowed the folded width.

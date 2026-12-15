@@ -68,6 +68,10 @@ contextBridge.exposeInMainWorld("argon", {
   findInPage: (text, opts) => ipcRenderer.invoke("argon:findInPage", text, opts),
   stopFind: () => ipcRenderer.invoke("argon:stopFind"),
   // Built-in PDF Viewer + SAN AI Font Converter
+  openPdfTools: () => ipcRenderer.invoke("argon:openPdfTools"),
+  convertPdf: options => ipcRenderer.invoke("argon:convertPdf", options),
+  cancelPdf: () => ipcRenderer.invoke("argon:cancelPdf"),
+  onPdfProgress: fn => ipcRenderer.on("argon:pdfProgress", (_,page,total) => fn(page,total)),
   openPdfDialog: () => ipcRenderer.invoke("argon:openPdfDialog"),
   openPdfPath: (filePath) => ipcRenderer.invoke("argon:openPdfPath", filePath),
   openPdfSanAi: (urlOrPath) => ipcRenderer.invoke("argon:openPdfSanAi", urlOrPath),

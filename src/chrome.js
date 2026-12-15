@@ -65,6 +65,7 @@ const unsavedCustomCssDrafts = {}; // host -> { rules, selectedId }
 
 // PDF Viewer state
 let pdfMode = "native";
+let readingPages = null;
 let pdfZoom = 100;
 let pdfRot = 0;
 let pdfInverted = false;
@@ -171,7 +172,7 @@ function runBarCommand(cmdId) {
     cmd.run();
     return;
   }
-  if (cmdId === "pdf") window.argon.openPdfDialog();
+  if (cmdId === "pdf") window.argon.openPdfTools();
   else if (cmdId === "split") window.argon.toggleSplit();
   else if (cmdId === "reader") window.argon.toggleReader();
   else if (cmdId === "capture") window.argon.capturePage();
@@ -217,7 +218,7 @@ const COMMAND_REGISTRY = [
   { id: "nav.history", title: "Open Browsing History", desc: "Search and manage local browsing history", category: "Navigation", shortcut: "Ctrl+H", keywords: "history visited", run: () => openDrawer("history") },
   { id: "nav.downloads", title: "Open Downloads", desc: "View and manage active and completed downloads", category: "Navigation", shortcut: "Ctrl+J", keywords: "downloads files", run: () => openDrawer("downloads") },
   { id: "settings", title: "Open Settings", desc: "Configure Appearance, Layout, RAM, Profiles & Shortcuts", category: "Navigation", shortcut: "Ctrl+,", keywords: "settings preferences options", run: () => window.argon.createTab("argon://settings", { active: true }) },
-  { id: "pdf", title: "Open PDF Viewer (SAN AI Font)", desc: "Open a PDF with native view and SAN AI typography reflow", category: "Page Tools", shortcut: "Ctrl+O", keywords: "pdf viewer san ai font", run: () => window.argon.openPdfDialog() },
+  { id: "pdf", title: "PDF tools and Word export", desc: "Open a local PDF to read or convert", category: "Page Tools", shortcut: "", keywords: "pdf viewer san ai font word docx", run: () => window.argon.openPdfTools() },
   { id: "page.customCss", title: "Custom CSS for Current Website", desc: "Edit and live-preview custom CSS scoped to this domain", category: "Page Tools", shortcut: "", keywords: "custom css style theme website", isAvailable: hasActiveWebTab, run: () => openCustomCssModal() },
   { id: "reader", title: "Reading Mode & Site Markdown", desc: "Extract clean article text or Markdown from active page", category: "Page Tools", shortcut: "Alt+R", keywords: "reading mode reader markdown", isAvailable: hasActiveWebTab, run: () => window.argon.toggleReader() },
   { id: "pip", title: "Picture-in-Picture", desc: "Pop out playing video into a floating always-on-top window", category: "Page Tools", shortcut: "Ctrl+Shift+P", keywords: "pip picture in picture floating video", isAvailable: hasActiveWebTab, run: () => window.argon.togglePiP() },
@@ -1175,8 +1176,11 @@ function renderPdfViewer() {
     $("pdfFrame").style.transform = `scale(${pdfZoom / 100}) rotate(${pdfRot}deg)`;
   } else {
     $("pdfSanAiBody").style.fontSize = Math.round(15.5 * (pdfZoom / 100)) + "px";
-    const pages = data.pages || [];
-    $("pdfSanAiBody").replaceChildren(...pages.map(p => mk("p", "", p)));
+    const pages = readingPages || data.pages || [];
+    if ($("pdfSanAiBody").renderedPages !== pages) {
+      $("pdfSanAiBody").replaceChildren(...pages.map(p => mk("p", "", p)));
+      $("pdfSanAiBody").renderedPages = pages;
+    }
   }
 }
 
@@ -2131,9 +2135,10 @@ $("ntInput").onkeydown = e => {
 })();
 
 /* PDF Viewer Controls */
-$("pdfOpenBtn").onclick = () => window.argon.openPdfDialog();
+$("pdfOpenBtn").onclick = () => window.argon.openPdfTools();
 $("pdfModeSeg").onclick = e => {
   const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.m === "sanai" && !readingPages) return convertPdf(false,true);
   $("pdfModeSeg").querySelectorAll("button").forEach(x => x.classList.toggle("active", x === b));
   pdfMode = b.dataset.m; renderPdfViewer();
 };
@@ -2147,11 +2152,78 @@ $("pdfZoomOut").onclick = () => { pdfZoom = Math.max(50, pdfZoom - 15); renderPd
 $("pdfRotate").onclick = () => { pdfRot = (pdfRot + 90) % 360; renderPdfViewer(); };
 $("pdfDark").onclick = () => { pdfInverted = !pdfInverted; renderPdfViewer(); };
 $("pdfPrintBtn").onclick = () => window.print();
-$("pdfExportBtn").onclick = () => {
-  if (!ST?.pdfTab) return showToast("Open a PDF first");
-  const html = (ST.pdfTab.pages || []).map(p => `<p>${p.replace(/</g, "&lt;")}</p>`).join("");
-  window.argon.exportSanAiPdf(html, ST.pdfTab.title);
-};
+let convertingPdf = false;
+function pdfPassword() {
+  const box = $("pdfUnlock");
+  box.returnValue = "";
+  box.showModal();
+  return new Promise(resolve => box.addEventListener("close", () => {
+    const value = $("pdfPassword").value;
+    $("pdfPassword").value = "";
+    resolve(box.returnValue === "unlock" ? value : null);
+  }, {once:true}));
+}
+async function convertPdf(word, preview = false) {
+  if (convertingPdf) return;
+  if (!ST.pdfTab) return showToast("Choose a PDF first.");
+  const options = {word};
+  const messages = {
+    SIZE:"Try a smaller PDF (up to 100 MB and 500 pages).",
+    INVALID:"Could not read this PDF. Try a different file.",
+    LOCAL:"Save the PDF on your computer, then choose Open PDF.",
+    EMPTY:"No readable text was found.",
+    WRITE:"Use a file name ending in .docx.",
+    BUSY:"A conversion is already running."
+  };
+  const progress = $("pdfProgress");
+  convertingPdf = true;
+  progress.removeAttribute("value");
+  progress.hidden = $("pdfCancel").hidden = false;
+  try {
+    while (true) {
+      const result = await window.argon.convertPdf(options);
+      if (result.error === "PASSWORD") {
+        if (options.password) showToast("Incorrect password. Please try again.");
+        options.password = await pdfPassword();
+        if (options.password === null) return;
+        continue;
+      }
+      if (result.error === "SCAN" && !options.ocr) {
+        if (!confirm("A page has no selectable text. Recognise English, Hindi and Gujarati locally? This takes longer and uses more memory.")) return;
+        options.ocr = true;
+        continue;
+      }
+      if (result.error === "CANCEL") return;
+      if (result.error) return showToast(messages[result.error] || messages.INVALID);
+      if (word) return showToast("Word document saved.");
+      if (preview) {
+        readingPages = result.pages;
+        pdfMode = "sanai";
+        $("pdfModeSeg").querySelectorAll("button").forEach(b => b.classList.toggle("active", b.dataset.m === pdfMode));
+        renderPdfViewer();
+        return;
+      }
+      const html = result.pages.map(text => {
+        const node = document.createElement("p");
+        node.textContent = text;
+        return node.outerHTML;
+      }).join("");
+      await window.argon.exportSanAiPdf(html, ST.pdfTab.title);
+      return;
+    }
+  } catch { showToast("Conversion failed. Check the file and destination folder."); }
+  finally {
+    convertingPdf = false;
+    progress.hidden = $("pdfCancel").hidden = true;
+  }
+}
+window.argon.onPdfProgress((page,total) => {
+  $("pdfProgress").max = total;
+  $("pdfProgress").value = page;
+});
+$("pdfCancel").onclick = () => window.argon.cancelPdf();
+$("pdfWord").onclick = () => convertPdf(true);
+$("pdfExportBtn").onclick = () => convertPdf(false);
 
 /* Categorized Shortcuts Data for Redesigned Shortcuts Page */
 const SHORTCUT_CATEGORIES = [
@@ -2308,7 +2380,7 @@ const SETTINGS_SECTIONS = {
     ["customCssTool", "Custom CSS per website", "Write, live-preview, and persist custom CSS scoped to domains", "btn", "Open Editor", () => openCustomCssModal()],
     ["darkenLightPages", "Darken bright pages", "Use darker colours on sites without a dark theme.", "toggle"],
     ["translateLang", "Translate target language", "Target language for page translation", "seg", [["en", "English"], ["hi", "Hindi"], ["es", "Spanish"], ["fr", "French"], ["de", "German"]]],
-    ["toolPdf", "PDF viewer", "Open a PDF to read it or change the font.", "btn", "Open PDF", () => window.argon.openPdfDialog()],
+    ["toolPdf", "PDF viewer", "Open a PDF to read it or change the font.", "btn", "Open PDF", () => window.argon.openPdfTools()],
     ["toolReader", "Reading mode", "Read the main article without distractions.", "btn", "Open Reader", () => window.argon.toggleReader()],
     ["toolHide", "Hide anything on page", "Click any page element to hide permanently (Ctrl+Shift+H)", "btn", "Pick Element", () => window.argon.startHideElement()],
     ["toolUndoHide", "Undo hidden element", "Restore the last hidden element on your active page", "btn", "Undo Hide", () => window.argon.undoHideElement()],
@@ -2655,7 +2727,7 @@ function openDockQuickMenu(e) {
     { label: "History (Ctrl+H)", run: () => openDrawer("history") },
     { label: "Downloads (Ctrl+J)", run: () => openDrawer("downloads") },
     { label: "Command Bar (Ctrl+K)", run: openPalette },
-    { label: "Open PDF Viewer (Ctrl+O)", run: () => window.argon.openPdfDialog() },
+    { label: "PDF tools and Word export", run: () => window.argon.openPdfTools() },
     { label: "Reading Mode (Alt+R)", run: () => window.argon.toggleReader() },
     { label: "Custom CSS for this Site…", run: () => openCustomCssModal() },
     { label: "Install Active Site as App", run: () => window.argon.installSiteAsApp(ST?.activeTabId) },
@@ -4166,7 +4238,7 @@ $("foldedSpacePill").oncontextmenu = e => {
 
 $("dockMenuBtn").onclick = openDockQuickMenu;
 $("ramBtn").onclick = () => window.argon.freeRamNow();
-$("pdfBtn").onclick = () => window.argon.openPdfDialog();
+$("pdfBtn").onclick = () => window.argon.openPdfTools();
 $("splitBtn").onclick = () => window.argon.toggleSplit();
 $("extDockBtn").onclick = () => { activeSettingsSection = "Extensions"; window.argon.createTab("argon://settings", { active: true }); };
 $("pill").onclick = openPalette;
@@ -4263,7 +4335,8 @@ window.argon.onState(s => { ST = s; if (addressTarget !== null && s.activeTabId 
 document.addEventListener("focusin",e=>window.argon.chromeEditing(!!e.target.closest("input,textarea,[contenteditable=true]")));
 document.addEventListener("focusout",()=>window.argon.chromeEditing(false));
 window.argon.onCommand((cmd, payload) => {
-  if (cmd === "editAddress") editActiveAddress();
+  if (cmd === "saveWord") convertPdf(true);
+  else if (cmd === "editAddress") editActiveAddress();
   else if (cmd === "palette") openPalette();
   else if (cmd === "find") openFindBar();
   else if (cmd === "panel") openDrawer(payload);
@@ -4284,7 +4357,15 @@ window.argon.onReaderData(data => {
   else body.replaceChildren(mk("h1", "", data.title || ""), ...(data.blocks || []).map(b => mk(b.tag, "", b.text)));
   $("readerBack").classList.add("open");
 });
-window.argon.onPdfData(data => { if (ST) ST.pdfTab = data; renderPdfViewer(); });
+window.argon.onPdfData(data => {
+  readingPages = null;
+  pdfMode = "native";
+  $("pdfModeSeg").querySelectorAll("button").forEach(b => b.classList.toggle("active", b.dataset.m === pdfMode));
+  $("pdfSanAiBody").replaceChildren();
+  $("pdfSanAiBody").renderedPages = null;
+  if (ST) ST.pdfTab = data;
+  renderPdfViewer();
+});
 
 window.argon.getState().then(async s => {
   ST = s;

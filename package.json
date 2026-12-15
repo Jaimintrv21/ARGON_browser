@@ -1,11 +1,11 @@
 {
   "name": "argon-browser",
   "version": "0.9.4",
-  "description": "Argon v0.9.4 \u2014 PC wallpaper glass defaults, 0px blur / 100% refraction Liquid Glass, 100% transparency / 10px frost Clean Translucent, 24px rounded sidebar corners, 3x3 dock grid, editable active tab URLs, favicon fallback, 256px .ico & Split View fix.",
+  "description": "Argon v0.9.4 — PC wallpaper glass defaults, 0px blur / 100% refraction Liquid Glass, 100% transparency / 10px frost Clean Translucent, 24px rounded sidebar corners, 3x3 dock grid, editable active tab URLs, favicon fallback, 256px .ico & Split View fix.",
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",
-    "test": "node scripts/check-design-tokens.js && node tests/alpha-test.js && node tests/design-system-test.js && node tests/extensions-test.js && node tests/glass-pixel-test.js && node tests/contribution-test.js && node tests/cosmetic-css-test.js && node tests/onboarding-test.js && node tests/phase2-test.js && node tests/phase3-test.js && node tests/v093-regression-test.js && node tests/v094-regression-test.js",
+    "test": "node scripts/check-design-tokens.js && node tests/alpha-test.js && node tests/design-system-test.js && node tests/extensions-test.js && node tests/glass-pixel-test.js && node tests/contribution-test.js && node tests/cosmetic-css-test.js && node tests/onboarding-test.js && node tests/phase2-test.js && node tests/phase3-test.js && node tests/v093-regression-test.js && node tests/v094-regression-test.js && node tests/sidebar-url-test.js && node tests/extension-sessions-test.js && node tests/developer-gate-test.js && node tests/settings-copy-test.js && node tests/memory-guard-test.js && node tests/pdf-worker-test.js",
     "build:win": "electron-builder --win nsis --publish never",
     "lint:tokens": "node scripts/check-design-tokens.js",
     "sync:icons": "node scripts/sync-material-symbols.js",
@@ -19,7 +19,15 @@
   },
   "license": "MIT",
   "dependencies": {
-    "material-symbols": ">=0.23.0 <1.0.0"
+    "@fontsource/inter": "^5.2.5",
+    "@napi-rs/canvas": "^0.1.100",
+    "@tesseract.js-data/eng": "^1.0.0",
+    "@tesseract.js-data/guj": "^1.0.0",
+    "@tesseract.js-data/hin": "^1.0.0",
+    "docx": "^9.5.1",
+    "material-symbols": ">=0.23.0 <1.0.0",
+    "pdfjs-dist": "^4.10.38",
+    "tesseract.js": "^6.0.1"
   },
   "devDependencies": {
     "electron": "^35.0.0",
@@ -39,7 +47,8 @@
       "bundled-extensions/**/*",
       "!assets/brand/logo/png/approved-master-reference.png",
       "!assets/brand/guidelines/**",
-      "ICONS-LICENSE.txt"
+      "ICONS-LICENSE.txt",
+      "THIRD_PARTY_NOTICES.md"
     ],
     "nsis": {
       "oneClick": false,
@@ -55,7 +64,12 @@
       "assets/icon.ico",
       "assets/icon.png",
       "assets/favicon.ico",
-      "bundled-extensions/**/*"
+      "bundled-extensions/**/*",
+      "src/services/pdf-convert.cjs",
+      "node_modules/@napi-rs/**/*",
+      "node_modules/pdfjs-dist/**/*",
+      "node_modules/tesseract.js*/**/*",
+      "node_modules/@tesseract.js-data/**/*"
     ],
     "mac": {
       "icon": "assets/icon-1024.png"

@@ -294,8 +294,9 @@
           </div>
           <div class="pdf-mid">
             <div class="seg" id="pdfModeSeg">
-              <button class="active" data-m="native">Native PDF</button>
-              <button data-m="sanai">SAN AI Font</button>
+              <button class="active" data-m="native">Original PDF</button>
+              <button data-m="sanai">Reading view</button>
+
             </div>
             <button class="icon-btn sm" id="pdfZoomOut" aria-label="Zoom out" title="Zoom Out">&#x2212;</button>
             <span class="pdf-zoom-lbl" id="pdfZoomLbl">100%</span>
@@ -304,12 +305,19 @@
             <button class="icon-btn sm" id="pdfDark" aria-label="Invert PDF" title="Invert / Dark PDF"></button>
           </div>
           <div class="pdf-right">
-            <button class="chip-btn active" id="pdfExportBtn" title="Export clean SAN AI Font PDF">Export SAN AI PDF</button>
+            <button class="chip-btn" id="pdfWord" title="Ctrl+Shift+E">Save as Word (.docx)</button>
+            <button class="chip-btn active" id="pdfExportBtn">Convert to SAN AI font</button>
+            <progress hidden id="pdfProgress" aria-label="PDF conversion"></progress>
+            <button class="chip-btn" id="pdfCancel" hidden>Cancel</button>
+            <dialog id="pdfUnlock"><form method="dialog">
+              <label>PDF password <input id="pdfPassword" type="password" autocomplete="off"></label>
+              <button value="unlock">Unlock</button><button value="cancel">Cancel</button>
+            </form></dialog>
             <button class="icon-btn sm" id="pdfPrintBtn" aria-label="Print PDF" title="Print"></button>
           </div>
         </div>
         <div class="pdf-stage ds-scroll" id="pdfStage">
-          <iframe class="pdf-frame" id="pdfFrame"></iframe>
+          <iframe class="pdf-frame" title="PDF document" id="pdfFrame"></iframe>
           <div class="pdf-sanai ds-scroll" id="pdfSanAi" hidden>
             <div class="sanai-controls">
               <div class="seg" id="sanaiPaperSeg">

@@ -1321,43 +1321,6 @@ function parseChromeExtensionId(input) {
 }
 
 /* Pure-Node PDF Text Extractor for SAN AI Font Reader/Converter */
-function extractPdfText(buf) {
-  const raw = buf.toString("latin1");
-  const pages = [];
-  const streamRe = /stream\r?\n([\s\S]*?)\r?\nendstream/g;
-  let m;
-  const decodePdfTextChunk = (chunk) => {
-    const out = [];
-    const tjRe = /\(([^()\\]*(?:\\.[^()\\]*)*)\)\s*Tj|\[([\s\S]*?)\]\s*TJ/g;
-    let tm;
-    while ((tm = tjRe.exec(chunk))) {
-      if (tm[1] != null) {
-        out.push(tm[1].replace(/\\([()\\])/g, "$1").replace(/\\n/g, "\n"));
-      } else if (tm[2] != null) {
-        const inner = [];
-        const pRe = /\(([^()\\]*(?:\\.[^()\\]*)*)\)/g;
-        let pm;
-        while ((pm = pRe.exec(tm[2]))) inner.push(pm[1].replace(/\\([()\\])/g, "$1"));
-        if (inner.length) out.push(inner.join(""));
-      }
-    }
-    return out.join(" ").replace(/\s{2,}/g, " ").trim();
-  };
-
-  while ((m = streamRe.exec(raw))) {
-    const sBuf = Buffer.from(m[1], "latin1");
-    let text = "";
-    try {
-      const inflated = zlib.inflateSync(sBuf).toString("latin1");
-      text = decodePdfTextChunk(inflated);
-    } catch (e) {
-      text = decodePdfTextChunk(m[1]);
-    }
-    if (text && text.length > 6) pages.push(text);
-  }
-  return pages.length ? pages : ["This PDF uses scanned images or custom font encoding. Use the Native PDF view above to read or print it."];
-}
-
 function isAdOrTracker(urlStr) {
   try {
     const u = new URL(urlStr);
@@ -1865,7 +1828,7 @@ function attachShortcuts(wc, ctx) {
       if (mod && k === "k") { event.preventDefault(); mainWin.webContents.send("argon:command", "palette"); return; }
       if (mod && !input.shift && (k === "t" || k === "n")) { event.preventDefault(); createTab("argon://newtab", { active: true }); return; }
       if (mod && input.shift && k === "m") { event.preventDefault(); openWindowForProfile(currentProfileId); return; }
-      if (mod && !input.shift && k === "o") { event.preventDefault(); openPdfFileDialog(); return; }
+      if (mod && !input.shift && k === "o") { event.preventDefault(); openPdfFileDialog(state.tabs.find(t => t.id === state.activeTabId)?.url === "argon://pdf"); return; }
       if (mod && input.shift && k === "n") { event.preventDefault(); createTab("argon://newtab", { active: true, isPrivate: true }); return; }
       if ((mod && input.shift && k === "t") || (mod && !input.shift && k === "z" && wc === mainWin.webContents && !input.isAutoRepeat && !chromeEditing)) { event.preventDefault(); reopenClosedTab(); return; }
       if (mod && (k === "w" || k === "f4")) { event.preventDefault(); if (state.activeTabId) closeTab(state.activeTabId); return; }
@@ -1885,6 +1848,9 @@ function attachShortcuts(wc, ctx) {
         hoverExpanded = false;
         state.settings.layout = state.settings.layout === "icons" ? "sidebar" : "icons";
         savePersisted(); layoutViews(); broadcastState(true); return;
+      }
+      if (mod && input.shift && k === "e" && state.tabs.find(t => t.id === state.activeTabId)?.url === "argon://pdf") {
+        event.preventDefault(); mainWin.webContents.send("argon:command", "saveWord"); return;
       }
       if (mod && input.shift && k === "s") {
         event.preventDefault();
@@ -2397,14 +2363,15 @@ function promoteGlance() {
 }
 
 /* Built-in PDF Viewer + SAN AI Font Converter */
-async function openPdfFileDialog() {
+async function openPdfFileDialog(tools = false) {
+  const owner = activeCtx;
   const res = await dialog.showOpenDialog(mainWin, {
     title: "Open PDF in Argon PDF Viewer",
     properties: ["openFile"],
     filters: [{ name: "PDF Documents", extensions: ["pdf"] }]
   });
   if (res.canceled || !res.filePaths.length) return;
-  await loadPdfIntoViewer(res.filePaths[0]);
+  await withContext(owner, () => loadPdfIntoViewer(res.filePaths[0], {sanAiOnly:tools}));
 }
 
 async function loadPdfIntoViewer(fileOrUrl, opts = {}) {
@@ -2428,13 +2395,10 @@ async function loadPdfIntoViewer(fileOrUrl, opts = {}) {
     }
 
     if (opts.sanAiOnly) {
-      let buf;
-      if (/^https?:/i.test(raw)) buf = await httpGetBuffer(raw, 25000);
-      else buf = fs.readFileSync(raw.startsWith("file:") ? decodeURIComponent(new URL(raw).pathname.replace(/^\/([A-Za-z]:)/, "$1")) : raw);
-      const pages = extractPdfText(buf);
-      state.pdfTab = { title, srcUrl: targetUrl, pages, filePath: raw };
-      const existing = state.tabs.find(t => t.url === "argon://pdf" && t.spaceId === state.currentSpace);
-      if (existing) { existing.title = title; activateTab(existing.id); }
+      if (!path.isAbsolute(raw) || !/\.pdf$/i.test(raw)) return toast("Choose a local PDF file.");
+      state.pdfTab = { title, srcUrl: require("node:url").pathToFileURL(raw).href, pages:[], filePath:raw };
+      const existing = state.tabs.find(t => t.url === "argon://pdf");
+      if (existing) { existing.title = title; existing.spaceId = state.currentSpace; activateTab(existing.id); }
       else createTab("argon://pdf", { active: true, title });
       if (mainWin && !mainWin.isDestroyed()) mainWin.webContents.send("argon:pdfData", state.pdfTab);
       return;
@@ -2443,7 +2407,7 @@ async function loadPdfIntoViewer(fileOrUrl, opts = {}) {
     // Open natively inside a full Chromium WebContentsView tab (zoom, search, thumbnails, rotate, print, download, copy!)
     const created = createTab(targetUrl, { active: true, title });
     created.isPdf = true;
-    state.pdfTab = { title, srcUrl: targetUrl, pages: [], filePath: raw };
+    // Native tabs keep their own document. Never replace the converter source.
     state.lastPdfDownload = null;
     broadcastState(true);
   } catch (e) {
@@ -2460,13 +2424,16 @@ async function exportSanAiPdf(htmlBody, title) {
   if (res.canceled || !res.filePath) return;
   const win = new BrowserWindow({ show: false, webPreferences: { sandbox: true } });
   try {
+    const font = (await fs.promises.readFile(require.resolve("@fontsource/inter/files/inter-latin-400-normal.woff2"))).toString("base64");
     const fullHtml = `<!DOCTYPE html><html><head><meta charset="utf-8"><style>
-      body { font-family: "Inter", "Segoe UI Variable", -apple-system, BlinkMacSystemFont, sans-serif; color: #0B0B0F; line-height: 1.72; padding: 36px 48px; font-size: 13pt; letter-spacing: -0.005em; }
+      @font-face { font-family: "ArgonInter"; src: url(data:font/woff2;base64,${font}) format("woff2"); }
+      body { font-family: "ArgonInter", "Segoe UI Variable", -apple-system, BlinkMacSystemFont, sans-serif; color: #0B0B0F; line-height: 1.72; padding: 36px 48px; font-size: 13pt; letter-spacing: -0.005em; }
       h1 { font-family: "Sora", "Segoe UI Variable", "Inter", sans-serif; font-size: 20pt; font-weight: 600; color: #0B0B0F; margin-bottom: 18px; border-bottom: 2px solid #475E75; padding-bottom: 10px; }
-      p { margin-bottom: 12px; }
+      p { margin-bottom: 12px; white-space: pre-wrap; } p + p { break-before: page; }
       footer { margin-top: 28px; padding-top: 10px; border-top: 1px solid #E5E7EB; font-size: 9pt; color: #475E75; letter-spacing: 0.04em; }
     </style></head><body><h1>${String(title || "Document").replace(/</g, "&lt;")}</h1>${htmlBody}<footer>Argon Browser &middot; Browse with clarity.</footer></body></html>`;
     await win.loadURL("data:text/html;charset=utf-8," + encodeURIComponent(fullHtml));
+    await win.webContents.executeJavaScript("document.fonts.ready.then(() => true)");
     const pdfBuf = await win.webContents.printToPDF({ printBackground: true, pageSize: "A4" });
     fs.writeFileSync(res.filePath, pdfBuf);
     toast("Exported SAN AI Font PDF!");
@@ -3684,6 +3651,55 @@ ipcMain.handle("argon:togglePiP", (e) => withContext(contextForEvent(e), () => t
 ipcMain.handle("argon:openDevTools", (e) => withContext(contextForEvent(e), () => openDevTools()));
 ipcMain.handle("argon:findInPage", (e, text, opts) => withContext(contextForEvent(e), () => { const t = getTargetWebTab(); if (t && text) views.get(t.id).webContents.findInPage(text, opts || {}); }));
 ipcMain.handle("argon:stopFind", (e) => withContext(contextForEvent(e), () => { const t = getTargetWebTab(); if (t) views.get(t.id).webContents.stopFindInPage("clearSelection"); }));
+const pdfJobs = new Map();
+ipcMain.handle("argon:cancelPdf", (event) => {
+  const job = pdfJobs.get(event.sender.id);
+  if (job) job.cancel();
+});
+ipcMain.handle("argon:convertPdf", async (event, options = {}) => {
+  const ctx = contextForEvent(event);
+  const win = ctx?.mainWin;
+  if (!win || event.sender !== win.webContents) return {error:"INVALID"};
+  const id = event.sender.id;
+  if (pdfJobs.has(id)) return {error:"BUSY"};
+  const data = ctx.state.pdfTab;
+  if (!data?.filePath || !/\.pdf$/i.test(data.filePath) || !path.isAbsolute(data.filePath)) return {error:"LOCAL"};
+  const word = options.word === true;
+  const {Worker} = require("node:worker_threads");
+  const worker = new Worker(path.join(__dirname,"services","pdf-convert.cjs"), {
+    workerData:{file:data.filePath, word, password:options.password, ocr:options.ocr === true}
+  });
+  const result = await new Promise(resolve => {
+    const cancel = () => resolve({error:"CANCEL"});
+    pdfJobs.set(id,{cancel});
+    win.once("closed",cancel);
+    worker.on("message", msg => {
+      if (msg.page) {
+        if (!win.isDestroyed()) win.webContents.send("argon:pdfProgress",msg.page,msg.total);
+      } else resolve(msg);
+    });
+    worker.once("error", () => resolve({error:"INVALID"}));
+    worker.once("exit", () => resolve({error:"INVALID"}));
+    worker.once("exit", () => win.removeListener("closed",cancel));
+  }).finally(async () => {
+    pdfJobs.delete(id);
+    await worker.terminate();
+  });
+  if (result.error) return result;
+  if (win.isDestroyed() || ctx.state.pdfTab !== data) return {error:"CANCEL"};
+  if (!word) return {pages:result.pages};
+  const destination = await dialog.showSaveDialog(win, {
+    title:"Save as Word", filters:[{name:"Word document",extensions:["docx"]}],
+    defaultPath:path.join(ctx.pdfFolder || path.dirname(data.filePath),path.basename(data.filePath).replace(/\.pdf$/i,"-converted.docx"))
+  });
+  if (destination.canceled || !destination.filePath) return {error:"CANCEL"};
+  if (!/\.docx$/i.test(destination.filePath)) return {error:"WRITE"};
+  await fs.promises.writeFile(destination.filePath,result.bytes);
+  ctx.pdfFolder = path.dirname(destination.filePath);
+  return {ok:true};
+});
+
+ipcMain.handle("argon:openPdfTools", e => withContext(contextForEvent(e), () => openPdfFileDialog(true)));
 ipcMain.handle("argon:openPdfDialog", (e) => withContext(contextForEvent(e), () => openPdfFileDialog()));
 ipcMain.handle("argon:openPdfPath", (e, filePath) => withContext(contextForEvent(e), () => loadPdfIntoViewer(filePath)));
 ipcMain.handle("argon:openPdfSanAi", (e, urlOrPath) => withContext(contextForEvent(e), () => loadPdfIntoViewer(urlOrPath, { sanAiOnly: true })));

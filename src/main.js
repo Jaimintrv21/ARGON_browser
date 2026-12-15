@@ -151,9 +151,7 @@ function ensureSystemTray() {
 
 
 // --- Ultra-Low-RAM Chromium Engine Flags ---
-app.commandLine.appendSwitch("js-flags", "--max-old-space-size=192");
-app.commandLine.appendSwitch("process-per-site");
-app.commandLine.appendSwitch("renderer-process-limit", "4");
+// Use Chromium's adaptive heap and process limits instead of forcing four renderers.
 app.commandLine.appendSwitch("disk-cache-size", String(64 * 1024 * 1024));
 app.commandLine.appendSwitch("enable-features", "BackForwardCache,LazyImageLoading,LazyFrameLoading");
 app.commandLine.appendSwitch("force-webrtc-ip-handling-policy", "disable_non_proxied_udp");
@@ -1425,6 +1423,11 @@ function configureSession(ses, isPrivate = false) {
   ses.setPermissionRequestHandler((wc, perm, cb) => {
     const ctx = contextForWebContents(wc);
     const blockNotif = ctx ? ctx.state.settings.blockNotifications : state.settings.blockNotifications;
+    if (wc && (perm === "media" || perm === "display-capture")) {
+      // Conservatively retain the page until its next full navigation.
+      const {tab} = findTabAndContextByWcId(wc.id);
+      if (tab) tab.mediaActive = true;
+    }
     if (perm === "notifications" && blockNotif) return cb(false);
     cb(true);
   });
@@ -1621,7 +1624,7 @@ function isDomainKeptAwake(urlOrHost, domains = state.keepAwakeDomains) {
 
 function isTabKeptAwake(tab, st = state) {
   if (!tab) return false;
-  if (tab.neverSleep || tab.pipActive || tab.audible) return true;
+  if (tab.neverSleep || tab.pipActive || tab.audible || tab.formEdited || tab.mediaActive) return true;
   return isDomainKeptAwake(tab.url, st.keepAwakeDomains);
 }
 
@@ -2080,6 +2083,14 @@ function createViewForTab(tab) {
     return { action: "deny" };
   });
 
+  const resume = tab.sleeping && tab.savedPosition;
+  delete tab.savedPosition;
+  wc.once("did-finish-load", () => {
+    if (resume && wc.getURL() === resume.url) {
+      wc.setZoomFactor(resume.zoom);
+      wc.send("argon:restoreScroll", resume.x, resume.y);
+    }
+  });
   wc.on("dom-ready", () => withContext(ctx, () => {
     syncScrollbarCssForView(tab.id, wc);
     syncCustomCssForView(tab.id, wc, tab.url);
@@ -2105,6 +2116,9 @@ function createViewForTab(tab) {
     try { if (tab.url && /^https?:/i.test(tab.url)) prevOrigin = new URL(tab.url).origin; } catch (e) {}
     try { if (url && /^https?:/i.test(url)) nextOrigin = new URL(url).origin; } catch (e) {}
     if (prevOrigin !== nextOrigin) tab.favicon = "";
+    tab.formEdited = false;
+    tab.mediaActive = false;
+    delete tab.savedPosition;
     tab.url = url; tab.loadError = ""; tab.connection = /^https:/i.test(url) ? "HTTPS" : /^http:/i.test(url) ? "HTTP (not encrypted)" : ""; tab.progress = 0; tab.blockedCount = 0; tab.pipActive = false; tab.lastAccessed = Date.now(); tab.isPdf = /\.pdf(\?.*|#.*)?$/i.test(url); if (tab.isPdf) { try { tab.title = decodeURIComponent(url.split("/").pop().split("?")[0].split("#")[0] || "Document.pdf"); } catch (e) {} } if (ctx?.trackingTracker) ctx.trackingTracker.clearTab(tab.id);
     try { wc.setZoomFactor((!tab.isPrivate && state.zoomFactors[new URL(url).hostname]) || 1); } catch (e) {}
     syncCustomCssForView(tab.id, wc, url);
@@ -2276,6 +2290,7 @@ function reopenClosedTab(index = 0) {
 }
 
 function sleepTab(tab, force = false) {
+  if (tab.formEdited || tab.mediaActive || tab.pipActive || hasActiveDownloadForTab(tab.id)) return false;
   if (tab.sleeping || tab.audible || isInternalUrl(tab.url) || tab.id === state.activeTabId || tab.id === state.splitTabId) return;
   if (!force && isTabKeptAwake(tab, state)) return;
   const v = views.get(tab.id);
@@ -2286,17 +2301,17 @@ function sleepTab(tab, force = false) {
   }
   tab.sleeping = true;
   broadcastState();
+  return true;
 }
 
 async function freeRamNow() {
   let slept = 0;
   for (const t of state.tabs) {
     if (!t.sleeping && !isTabKeptAwake(t, state) && t.id !== state.activeTabId && t.id !== state.splitTabId && !isInternalUrl(t.url)) {
-      sleepTab(t, false); slept++;
+      if (sleepTab(t, false)) slept++;
     }
   }
-  try { await session.fromPartition(`persist:argon-p-${sanitizeProfileId(currentProfileId)}-shared`).clearCache(); } catch (e) {}
-  toast(slept ? `Slept ${slept} background tab${slept > 1 ? "s" : ""} & cleared cache` : "Cache cleared — protected & active tabs kept awake");
+  toast(slept ? `Paused ${slept} background tab${slept > 1 ? "s" : ""}` : "No tabs can be paused right now.");
   broadcastState(true);
 }
 
@@ -3379,10 +3394,13 @@ setInterval(() => {
     }
   }
   lastLifecycleTick = now;
+  const os = require("node:os");
+  const pressure = os.freemem() < Math.min(1024 ** 3, os.totalmem() * 0.08);
 
   for (const ctx of windowContexts.values()) {
     withContext(ctx, () => {
-      const mins = state.settings.lowRamMode ? Math.min(Number(state.settings.sleepMinutes) || 5, 3) : Number(state.settings.sleepMinutes);
+      const configured = Number(state.settings.sleepMinutes);
+      const mins = configured > 0 ? Math.min(configured, pressure ? 1 : state.settings.lowRamMode ? 3 : configured) : 0;
       const autoCloseMins = state.settings.autoCloseEnabled ? (Number(state.settings.autoCloseMinutes) || 0) : 0;
       const thresholdMs = autoCloseMins * 60000;
       let autoClosedCount = 0;
@@ -3393,7 +3411,7 @@ setInterval(() => {
           autoClosedCount++;
           continue;
         }
-        if (mins && !t.pinned && !t.sleeping && !isTabKeptAwake(t, state) && (now - t.lastAccessed) > mins * 60000) {
+        if (mins && now >= wakeGraceUntil && !t.pinned && !t.sleeping && !isTabKeptAwake(t, state) && (now - t.lastAccessed) > mins * 60000) {
           sleepTab(t, false);
         }
       }
@@ -3449,7 +3467,7 @@ ipcMain.handle("argon:reorderTabs", (e, fromId, toId) => withContext(contextForE
 }));
 ipcMain.handle("argon:sleepTabNow", (e, id) => withContext(contextForEvent(e), () => {
   const t = state.tabs.find(x => x.id === id);
-  if (t) { sleepTab(t, true); toast(`Slept "${t.title}"`); }
+  if (t) toast(sleepTab(t, true) ? "Tab paused" : "This tab is in use.");
 }));
 ipcMain.handle("argon:reopenClosed", (e, index) => withContext(contextForEvent(e), () => reopenClosedTab(index)));
 ipcMain.handle("argon:clearClosed", (e) => withContext(contextForEvent(e), () => { state.closedStack = []; savePersisted(true); broadcastState(true); }));
@@ -4074,6 +4092,16 @@ ipcMain.on("argon:progress", (event, pct) => withContext(contextForWebContents(e
     }
   }
 }));
+ipcMain.on("argon:formEdited", event => {
+  const {tab} = findTabAndContextByWcId(event.sender.id);
+  if (tab) tab.formEdited = true;
+});
+ipcMain.on("argon:scrollPosition", (event, x, y) => {
+  const {tab} = findTabAndContextByWcId(event.sender.id);
+  if (tab && Number.isFinite(x) && Number.isFinite(y)) {
+    tab.savedPosition = {url:tab.url, x, y, zoom:event.sender.getZoomFactor()};
+  }
+});
 ipcMain.on("argon:pipState", (event, active) => withContext(contextForWebContents(event.sender), () => {
   for (const [id, v] of views.entries()) {
     if (v.webContents === event.sender) {

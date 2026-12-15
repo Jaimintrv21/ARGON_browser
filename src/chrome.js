@@ -225,7 +225,7 @@ const COMMAND_REGISTRY = [
   { id: "capture", title: "Capture Page Screenshot", desc: "Save PNG capture to Pictures/Argon Captures", category: "Page Tools", shortcut: "Ctrl+Shift+C", keywords: "screenshot capture image png", isAvailable: hasActiveWebTab, run: () => window.argon.capturePage() },
   { id: "darken", title: "Darken Light Page", desc: "Toggle smart dark inversion on light-only websites", category: "Page Tools", shortcut: "", keywords: "darken dark mode invert", isAvailable: hasActiveWebTab, run: () => window.argon.toggleDarkenPage() },
   { id: "hide", title: "Hide Anything on Page", desc: "Click any page element to hide it permanently on this site", category: "Page Tools", shortcut: "Ctrl+Shift+H", keywords: "hide element zap blocker", isAvailable: hasActiveWebTab, run: () => window.argon.startHideElement() },
-  { id: "freeram", title: "Free RAM Now", desc: "Sleep eligible background tabs and clear HTTP cache", category: "Page Tools", shortcut: "", keywords: "free ram memory sleep cleanup", run: () => window.argon.freeRamNow() },
+  { id: "freeram", title: "Free memory", desc: "Pause unused tabs without closing them", category: "Page Tools", shortcut: "", keywords: "free ram memory sleep cleanup", run: () => window.argon.freeRamNow() },
   { id: "store", title: "Open Chrome Web Store", desc: "Browse and install Chrome extensions in Argon", category: "Page Tools", shortcut: "", keywords: "chrome web store extensions", run: () => window.argon.openChromeWebStore() },
   { id: "devtools", title: "Web Inspector (DevTools)", desc: "Open Chromium Developer Tools for active page", category: "Page Tools", shortcut: "F12", keywords: "devtools inspector console", isAvailable: hasActiveWebTab, run: () => window.argon.openDevTools() },
   { id: "security.privacy", title: "Open Privacy & Security Settings", desc: "Tracking Protection, Password Managers, Biometrics & Passkeys", category: "Privacy & Security", shortcut: "", keywords: "privacy tracking passkey password biometric bitwarden keepassxc", run: () => { activeSettingsSection = "Privacy & Security"; window.argon.createTab("argon://settings", { active: true }); } },
@@ -918,7 +918,7 @@ function openTabContextMenu(e, t) {
     entries.push({ label: "Unpin", run: () => window.argon.pinTab(t.id, false) });
   }
   entries.push({ label: "Duplicate Tab", run: () => window.argon.duplicateTab(t.id) });
-  entries.push({ label: "Sleep Tab Now (Free RAM)", run: () => window.argon.sleepTabNow(t.id) });
+  entries.push({ label: "Pause tab", run: () => window.argon.sleepTabNow(t.id) });
   entries.push({ label: "Split View with this Tab", run: () => window.argon.toggleSplit(t.id) });
   if (t.url && /^https?:/i.test(t.url)) {
     entries.push({ label: "Peek in Glance", run: () => window.argon.openGlance(t.url) });
@@ -1410,21 +1410,34 @@ function render() {
     spaceTabs.unshift(activeTabObj);
   }
   const spGroups = ST.tabGroups.filter(g => g.spaceId === ST.currentSpace);
-  const frag = document.createDocumentFragment();
-  let visualIdx = 0;
-  for (const g of spGroups) {
-    const gTabs = spaceTabs.filter(t => t.groupId === g.id);
-    const gh = mk("div", "group-head");
-    const dot = mk("span", "space-dot"); dot.style.background = g.color || "#a1a1aa";
-    gh.append(dot, document.createTextNode(`${g.collapsed ? "\u25B8" : "\u25BE"} ${g.name} (${gTabs.length})`));
-    gh.onclick = () => window.argon.toggleTabGroup(g.id);
-    frag.append(gh);
-    if (!g.collapsed) for (const t of gTabs) frag.append(renderTabRow(t, visualIdx++));
-  }
-  for (const t of spaceTabs.filter(x => !x.groupId || !spGroups.some(g => g.id === x.groupId))) frag.append(renderTabRow(t, visualIdx++));
-
   const tabsEl = $("tabs"), L = $("liquid");
-  refreshTabRows(tabsEl, L, frag);
+  // Ignore updates to unrelated windows, downloads and settings.
+  const signature = JSON.stringify([ST.activeTabId, ST.splitTabId, ST.settings.layout, ST.settings.tabDisplay,
+    ST.keepAwakeDomains, spGroups, spaceTabs.map(t => [t.id,t.url,t.title,t.favicon,t.sleeping,
+      t.groupId,t.neverSleep,t.isPrivate,t.muted,t.audible,t.unreadCount,t.pipActive,t.isPdf])]);
+  if (tabsEl.rowSignature !== signature) {
+    const frag = document.createDocumentFragment();
+    let visualIdx = 0;
+    for (const g of spGroups) {
+      const gTabs = spaceTabs.filter(t => t.groupId === g.id);
+      const gh = mk("div", "group-head");
+      const dot = mk("span", "space-dot"); dot.style.background = g.color || "#a1a1aa";
+      gh.append(dot, document.createTextNode(`${g.collapsed ? "\u25B8" : "\u25BE"} ${g.name} (${gTabs.length})`));
+      gh.onclick = () => window.argon.toggleTabGroup(g.id);
+      frag.append(gh);
+      if (!g.collapsed) for (const t of gTabs) frag.append(renderTabRow(t, visualIdx++));
+    }
+    for (const t of spaceTabs.filter(x => !x.groupId || !spGroups.some(g => g.id === x.groupId))) frag.append(renderTabRow(t, visualIdx++));
+
+    refreshTabRows(tabsEl, L, frag);
+    tabsEl.rowSignature = signature;
+  }
+  const progress = new Map(spaceTabs.map(t => [String(t.id), (t.progress || 0) + "%"]));
+  for (const row of tabsEl.querySelectorAll(".tab-item")) {
+    const bar = row.querySelector(".progress");
+    const width = progress.get(row.dataset.id);
+    if (bar && width && bar.style.width !== width) bar.style.width = width;
+  }
   if ($("topTabCount")) $("topTabCount").textContent = String(spaceTabs.length);
   const act = tabsEl.querySelector(".tab-item.active");
   L.style.display = act ? "" : "none";
@@ -2263,7 +2276,7 @@ const SETTINGS_SECTIONS = {
     ["tabNumbers", "Show tab numbers", "Show each tab’s position beside its name.", "toggle"],
     ["mediaBar", "Media player card", "Show swipeable player card when audio or video plays", "toggle"]
   ],
-  "Performance & RAM": [
+  "Memory": [
     ["ramLive", "Memory use", "See how much memory Argon is using.", "ramStat"],
     ["lowRamMode", "Save memory", "Pause idle tabs sooner to free memory.", "toggle"],
     ["killPageAnimations", "Stop page animations", "Reduce movement on websites.", "toggle"],
@@ -2275,7 +2288,7 @@ const SETTINGS_SECTIONS = {
     ["autoCloseMinutes", "Close tabs after", "Choose how long unused tabs stay open.", "seg", [[30, "30m"], [60, "1h"], [180, "3h"], [360, "6h"], [720, "12h"], [1440, "24h"]]],
     ["autoCloseCustom", "Custom inactivity duration (minutes)", "Enter any custom minute threshold (e.g. 45 or 90)", "autoCloseCustom"],
     ["closeInactiveBtn", "Close unused tabs", "Review unused tabs before closing them.", "closeInactiveBtn"],
-    ["freeRamBtn", "Free memory", "Pause unused tabs without closing them.", "btn", "Free RAM Now", () => window.argon.freeRamNow()]
+    ["freeRamBtn", "Free memory", "Pause unused tabs without closing them.", "btn", "Free memory", () => window.argon.freeRamNow()]
   ],
   "Profiles": [
     ["newProfileBtn", "Create profile", "Keep separate bookmarks and settings for work or personal use.", "btn", "New Profile", () => openProfileDialog(null)],
@@ -2647,7 +2660,7 @@ function openDockQuickMenu(e) {
     { label: "Custom CSS for this Site…", run: () => openCustomCssModal() },
     { label: "Install Active Site as App", run: () => window.argon.installSiteAsApp(ST?.activeTabId) },
     ...(ST?.installedApps || []).map(a => ({ label: `App: ${a.name}`, run: () => window.argon.launchWebApp(a.id) })),
-    { label: "Free RAM Now", run: () => window.argon.freeRamNow() },
+    { label: "Free memory", run: () => window.argon.freeRamNow() },
     { label: "Extensions", run: () => { activeSettingsSection = "Extensions"; window.argon.createTab("argon://settings", { active: true }); } },
     { label: "Settings (Ctrl+,)", run: () => window.argon.createTab("argon://settings", { active: true }) }
   ]);
@@ -3573,8 +3586,14 @@ function renderSettingsPage() {
       g.append(r);
     }
 
-    // Issue 3: List active Never Sleep tabs & Keep Awake domains in Performance & RAM
-    if (secName === "Performance & RAM") {
+    // Issue 3: List active Never Sleep tabs & Keep Awake domains in Memory
+    if (secName === "Memory") {
+      for (const tab of ST.tabs.filter(t => !t.url.startsWith("argon://"))) {
+        const active = tab.id === ST.activeTabId || tab.id === ST.splitTabId;
+        const status = tab.sleeping ? "Paused" : active ? "Active" : isTabProtectedClient(tab) || tab.audible || tab.formEdited || tab.mediaActive ? "In use" : "Background";
+        if (status === "Background") g.append(makeBtnRow(tab.title || tab.url, status, "Pause", () => window.argon.sleepTabNow(tab.id)));
+        else g.append(mk("div", "sdesc", (tab.title || tab.url) + " · " + status));
+      }
       for (const t of ST.tabs.filter(x => x.neverSleep)) {
         const r = mk("div", "srow");
         const left = mk("div"); left.append(mk("div", "stitle", t.title || t.url), mk("div", "sdesc", "Protected tab (Never Sleep)"));
@@ -4234,7 +4253,7 @@ document.addEventListener("keydown", e => {
 
 setInterval(async () => {
   const cur = ST?.tabs?.find(t => t.id === ST.activeTabId);
-  if (cur && cur.url === "argon://settings" && activeSettingsSection === "Performance & RAM") {
+  if (cur && cur.url === "argon://settings" && activeSettingsSection === "Memory") {
     currentRamMB = await window.argon.getRamUsage();
     renderSettingsPage();
   }

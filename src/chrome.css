@@ -1903,3 +1903,11 @@ body[data-resizing="true"] .chrome {
   font: var(--weight-normal) var(--text-11)/1.2 var(--font-active, var(--font-sans));
   outline: none;
 }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}

@@ -938,6 +938,24 @@ function openSpaceContextMenu(e, s) {
   showCtxMenu(e.clientX, e.clientY, entries);
 }
 
+// Moving a focused input through a fragment loses selection and IME composition.
+function refreshTabRows(list, indicator, rows) {
+  const editor = list.querySelector(".tab-url-edit");
+  const current = editor?.closest(".tab-item");
+  const fresh = current && rows.querySelector(".tab-item.active");
+  if (!fresh || fresh.dataset.id !== current.dataset.id) {
+    list.replaceChildren(indicator, rows);
+    return;
+  }
+  current.pendingRow = fresh;
+  for (const child of Array.from(list.children)) {
+    if (child !== current && child !== indicator) child.remove();
+  }
+  while (rows.firstChild !== fresh) list.insertBefore(rows.firstChild, current);
+  fresh.remove();
+  list.append(rows);
+}
+
 function renderTabRow(t, idx) {
   const keptAwake = isTabProtectedClient(t);
   const r = mk("div", "tab-item" + (t.id === ST.activeTabId ? " active" : "") + (t.sleeping ? " sleeping" : "") + (t.id === ST.splitTabId ? " split-peer" : "") + (t.isPrivate ? " private-tab" : "") + (keptAwake ? " never-sleep" : ""));
@@ -970,18 +988,18 @@ function renderTabRow(t, idx) {
       r.draggable = false;
       inp.setAttribute("aria-label", "Edit tab URL");
       let done = false;
-      const cancelEdit = () => {
+      const finishEdit = () => {
         if (done) return;
         done = true;
         r.draggable = true;
-        if (inp.parentNode) inp.replaceWith(urlSub);
+        if (r.pendingRow) r.replaceWith(r.pendingRow);
+        else if (inp.parentNode) inp.replaceWith(urlSub);
       };
+      const cancelEdit = finishEdit;
       const commitEdit = () => {
         if (done) return;
-        done = true;
         const nextUrl = inp.value.trim() === t.url ? null : resolveUrl(inp.value);
-        r.draggable = true;
-        if (inp.parentNode) inp.replaceWith(urlSub);
+        finishEdit();
         if (nextUrl && nextUrl !== t.url) {
           window.argon.navigateTab(t.id, nextUrl);
         }
@@ -1374,7 +1392,7 @@ function render() {
   for (const t of spaceTabs.filter(x => !x.groupId || !spGroups.some(g => g.id === x.groupId))) frag.append(renderTabRow(t, visualIdx++));
 
   const tabsEl = $("tabs"), L = $("liquid");
-  tabsEl.replaceChildren(L, frag);
+  refreshTabRows(tabsEl, L, frag);
   if ($("topTabCount")) $("topTabCount").textContent = String(spaceTabs.length);
   const act = tabsEl.querySelector(".tab-item.active");
   L.style.display = act ? "" : "none";

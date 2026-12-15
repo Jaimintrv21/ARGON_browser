@@ -23,14 +23,14 @@ assert.ok(psBlock.includes("preinstallStatus: currentPreinstallStatus"), "preins
 console.log("  [PASS] Bug 1: publicState() returns systemWallpaper, preinstallStatus, lastPdfDownload");
 
 // Bug 2: Real 0-40px blur sliders, refraction hidden when unsupported, --glass-* Onyx tokens, -webkit-backdrop-filter & a11y fallbacks
-assert.ok(chromeJs.includes("lgBlurPx: 0") && chromeJs.includes('dsSlider(0, 40, curFrPx, "px"'), "Liquid blur is fixed and translucent blur is adjustable");
+assert.ok(chromeJs.includes("lgBlurPx: 0") && chromeJs.includes("frPx = 10;") && !chromeJs.includes("renderTranslucentControls"), "Both blur presets are fixed");
 assert.ok(!chromeCss.includes("url(#liquid-glass);") && !chromeCss.includes("filter: url(#argon-frost-noise)") && chromeJs.includes('sbEl.dataset.refractFallback = "true"'), "Keep SVG filters off the persistent sidebar");
 assert.ok(chromeCss.includes("-webkit-backdrop-filter: blur(var(--glass-blur, var(--sidebar-blur)))"), "Missing -webkit-backdrop-filter bound to --glass-blur");
 assert.ok(chromeCss.includes("@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)))"), "Missing backdrop-filter unsupported fallback");
 assert.ok(tokens.includes("@media (prefers-reduced-transparency: reduce)") && tokens.includes("@media (prefers-contrast: more)"), "Missing accessibility fallbacks");
 assert.ok(tokens.includes("--glass-blur: var(--user-lg-blur, var(--lg-blur));") && tokens.includes("--glass-sat: 140%;") && tokens.includes("--glass-tint: #0a0c14;") && tokens.includes("--glass-opacity: var(--lg-opacity, 0.14);") && tokens.includes("--glass-radius: 24px;") && tokens.includes("--glass-highlight: 0.24;") && tokens.includes("--glass-border: 0.14;") && tokens.includes("--glass-shadow: 0.36;") && tokens.includes("--glass-text: #ffffff;") && tokens.includes("--glass-sheen: 0.55;"), "Onyx preset tokens mismatch");
 assert.ok(chromeJs.includes("Clean Translucent") && !chromeJs.includes('["translucent", "Translucent"'), "Sidebar mode must be named Clean Translucent");
-console.log("  [PASS] Bug 2: Onyx --glass-* tokens, translucent slider, refraction guard, -webkit-backdrop-filter & a11y");
+console.log("  [PASS] Bug 2: Onyx --glass-* tokens, fixed translucent blur, refraction guard, -webkit-backdrop-filter & a11y");
 
 // Bug 5: Deduped dock entries & hideable Customize Dock (still reachable from Settings)
 assert.ok(!chromeJs.includes('set.add("customize")') && !chromeJs.includes('current.add("customize")') && !chromeJs.includes('cb.disabled = item.id === "customize"'), "Customize Dock must be hideable");

@@ -112,5 +112,11 @@ test("F8 keep essential dock entries pinned", () => {
   assert(ui.includes("cb.disabled = true") && host.includes("...REQUIRED_DOCK"));
 });
 
+test("F4 fix Translucent at full transparency and 10px blur", () => {
+  const read = f => fs.readFileSync(path.join(ROOT, f), "utf8");
+  const ui = read("src/chrome.js"), css = read("src/chrome.css"), host = read("src/main.js");
+  assert(!ui.includes("renderTranslucentControls") && ui.includes("const tr = 100, frPx = 10;"));
+});
+
 console.log(`\nResults: ${passed} passed, ${failed} failed.\n`);
 if (failed > 0) process.exit(1);

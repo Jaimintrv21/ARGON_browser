@@ -681,17 +681,12 @@ function applyMaterialVarsLive(s, resolved) {
   if (sbEl) sbEl.dataset.refractFallback = "true";
 
   // Task 1: Clean Translucent defaults: transparency 100% (alpha 0), frost/blur 10px (25 on 0-100 scale), readability guard on
-  const trRaw = Number(s.translucentTransparency ?? 100);
-  const tr = Number.isFinite(trRaw) ? Math.max(0, Math.min(100, trRaw)) : 100;
-  const hasExplicitFrPx = s.translucentFrostPx !== null && s.translucentFrostPx !== undefined && Number.isFinite(Number(s.translucentFrostPx));
-  const frPx = hasExplicitFrPx
-    ? Math.max(0, Math.min(40, Math.round(Number(s.translucentFrostPx))))
-    : Math.max(0, Math.min(40, Math.round(((Number.isFinite(Number(s.translucentFrost)) ? Number(s.translucentFrost) : 25) / 100) * 40)));
+  const tr = 100, frPx = 10;
   const alpha = ((100 - tr) / 100).toFixed(3);
   const blurPx = frPx + "px";
   const satPct = Math.round(100 + (frPx / 40) * 110) + "%";
   const noiseOp = ((frPx / 40) * 0.036).toFixed(4);
-  const guardOn = s.translucentReadability !== false;
+  const guardOn = true;
   const guardAlpha = guardOn && tr > 75 ? (((tr - 75) / 25) * 0.22).toFixed(3) : "0";
 
   bs.setProperty("--user-fr-blur", blurPx);
@@ -2449,7 +2444,7 @@ function buildMaterialPreviewCards(activeGlass, onPick) {
   const grid = dsEl("div", "ds-preview-grid");
   for (const [val, title, sub] of [
     ["liquid", "Liquid Glass", "Refraction, specular rim, adaptive tint & diffuse shadow"],
-    ["translucent", "Clean Translucent", "Adjustable transparency & 0–40px frost blur"],
+    ["translucent", "Clean Translucent", "100% transparency, 10px blur and readability protection"],
     ["solid", "Solid Color", "Zero blur — pastel presets, picker & HEX"]
   ]) {
     const card = dsEl("button", "ds-preview-card" + (activeGlass === val ? " is-selected" : ""));
@@ -2513,43 +2508,6 @@ function renderSolidColorControls(container, onUpdated) {
   container.append(g);
 }
 
-function renderTranslucentControls(container, onUpdated) {
-  const S = ST.settings;
-  const resolved = resolveThemeClient(S.theme);
-  const g = dsEl("div", "sgroup");
-
-  const tRow = dsEl("div", "srow srow-stack");
-  tRow.append(dsEl("div", "stitle", "Transparency"));
-  tRow.append(dsEl("div", "sdesc", "0% = opaque tinted glass · 100% = completely transparent fill (shows background/desktop behind it)"));
-  const tSl = dsSlider(0, 100, Number(S.translucentTransparency ?? 65), "%",
-    (val) => { ST.settings.translucentTransparency = val; applyMaterialVarsLive(ST.settings, resolved); },
-    (val) => { window.argon.saveSetting("translucentTransparency", val); },
-    "Transparency percentage"
-  );
-  tRow.append(tSl.wrap);
-  g.append(tRow);
-
-  const curFrPx = (S.translucentFrostPx !== null && S.translucentFrostPx !== undefined && Number.isFinite(Number(S.translucentFrostPx)))
-    ? clampBlurPx(S.translucentFrostPx, 12)
-    : clampBlurPx(((Number.isFinite(Number(S.translucentFrost)) ? Number(S.translucentFrost) : 30) / 100) * 40, 12);
-  const fRow = dsEl("div", "srow srow-stack");
-  fRow.append(dsEl("div", "stitle", "Frost / Blur Radius"));
-  fRow.append(dsEl("div", "sdesc", "Backdrop blur radius in pixels (0–40px), independent of transparency"));
-  const fSl = dsSlider(0, 40, curFrPx, "px",
-    (val) => { const px = clampBlurPx(val, 12); ST.settings.translucentFrostPx = px; applyMaterialVarsLive(ST.settings, resolved); },
-    (val) => { const px = clampBlurPx(val, 12); window.argon.saveSettingsBatch({ translucentFrostPx: px, translucentFrost: Math.round((px / 40) * 100) }); },
-    "Frost blur radius in pixels"
-  );
-  fRow.append(fSl.wrap);
-  g.append(fRow);
-
-  g.append(makeToggleRow("Ensure readability", "Adds a minimal contrast-preserving tint and subtle text shadow when transparency is high", S.translucentReadability !== false, (v) => {
-    window.argon.saveSetting("translucentReadability", v);
-    if (onUpdated) onUpdated();
-  }));
-  container.append(g);
-}
-
 function renderLiquidGlassControls(container) {
   const g = dsEl("div", "sgroup");
   const infoRow = dsEl("div", "srow");
@@ -2607,8 +2565,7 @@ function renderAppearanceControls(sec) {
   sec.append(buildMaterialPreviewCards(activeGlass, (mat) => window.argon.saveSetting("glass", mat)));
 
   if (activeGlass === "liquid") renderLiquidGlassControls(sec);
-  else if (activeGlass === "translucent") renderTranslucentControls(sec, () => renderSettingsPage());
-  else renderSolidColorControls(sec, () => renderSettingsPage());
+  else if (activeGlass === "solid") renderSolidColorControls(sec, () => renderSettingsPage());
 
   const rstRow = dsEl("div", "p3-actions");
   rstRow.style.marginTop = "var(--space-2)";
@@ -2751,8 +2708,7 @@ function openCustomizeDockModal() {
     }));
 
     if (activeGlass === "liquid") renderLiquidGlassControls(body);
-    else if (activeGlass === "translucent") renderTranslucentControls(body, () => openCustomizeDockModal());
-    else renderSolidColorControls(body, () => openCustomizeDockModal());
+    else if (activeGlass === "solid") renderSolidColorControls(body, () => openCustomizeDockModal());
 
     body.append(dsSectionHeader("Extensions Dock Items"));
     const dGrid = dsEl("div", "p3-perm-grid");

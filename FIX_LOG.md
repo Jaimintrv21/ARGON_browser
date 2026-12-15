@@ -7,7 +7,7 @@ Baseline f6801f0 had 20 alpha passes and one missing README hero. F9 points it t
 |F1|TODO|—|—|0|—|
 |F2|TODO|—|—|0|—|
 |F3|TODO|—|—|0|—|
-|F4|TODO|—|—|0|—|
+|F4|BLOCKED|FIX_LOG.md, src/chrome.js, tests/alpha-test.js, tests/v093-regression-test.js|Red alpha assertion, syntax and npm test passed after fix|1|Old saved keys retained but ignored.|
 |F5|TODO|—|—|0|—|
 |F6|TODO|—|—|0|—|
 |F7|TODO|—|—|0|—|
@@ -22,3 +22,7 @@ A watermark bypassed the empty-text scan check.
 ### F8 keep essential dock entries pinned
 Empty saved lists hid every item.  
 Customization allowed removal of critical actions.
+
+### F4 fix Translucent at full transparency and 10px blur
+Legacy overrides changed blur and contrast.  
+Two views exposed the same outdated sliders.

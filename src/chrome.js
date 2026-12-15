@@ -460,7 +460,6 @@ function renderInstalledExtensionsDock() {
       if (ext.optionsPage) entries.push({ label: "Extension Options", run: () => window.argon.openExtensionOptions(ext.id) });
       entries.push({ label: "Details & Permissions", run: () => openExtDetailsModal(ext) });
       entries.push({ label: "Unpin from Dock", run: () => window.argon.toggleExtensionPinned(ext.id, false) });
-      entries.push({ label: ext.allowInPrivate ? "Disallow in Private Tabs" : "Allow in Private Tabs", run: () => window.argon.toggleExtensionPrivate(ext.id, !ext.allowInPrivate) });
       entries.push({ label: "Disable Extension", run: () => window.argon.toggleExtensionEnabled(ext.id, false) });
       entries.push({ label: "Remove Extension", run: () => window.argon.removeExtension(ext.id) });
       showCtxMenu(ev.clientX, Math.max(12, ev.clientY - 210), entries);
@@ -552,7 +551,7 @@ function openExtDetailsModal(ext) {
   const g = dsEl("div", "sgroup");
   g.append(makeToggleRow("Enabled", "Load this extension into browsing sessions", ext.enabled !== false, (v) => window.argon.toggleExtensionEnabled(ext.id, v)));
   g.append(makeToggleRow("Pinned to Extensions Dock", "Show this extension's icon inside the sidebar dock", ext.pinnedToDock !== false, (v) => window.argon.toggleExtensionPinned(ext.id, v)));
-  g.append(makeToggleRow("Allow in Private Tabs", "Best-effort preference (Electron 35 blocks extensions in in-memory private partitions)", Boolean(ext.allowInPrivate), (v) => window.argon.toggleExtensionPrivate(ext.id, v)));
+  g.append(dsEl("p", "p3-note", "Extensions are unavailable in private tabs because their storage is temporary."));
   body.append(g);
 
   body.append(dsEl("div", "p3-subhead", "Permissions"));
@@ -823,7 +822,7 @@ function applySettings(s) {
   const resolved = resolveThemeClient(s.theme);
 
   for (const [k, v] of Object.entries(s)) {
-    if (typeof v !== "object" && k !== "newTabWallImage") document.body.dataset[k] = String(v);
+    if (typeof v !== "object" && k !== "newTabWallImage" && k !== "ambientImage" && document.body.dataset[k] !== String(v)) document.body.dataset[k] = String(v);
   }
   document.body.dataset.glass = safeGlass;
   document.body.dataset.sidebarStyle = safeGlass;
@@ -1316,9 +1315,19 @@ function openProfileMenu(e) {
   showCtxMenu(rect.left, rect.bottom + 6, entries);
 }
 
+let previousUi = null;
 function render() {
   if (!ST) return;
-  applySettings(ST.settings);
+  const s = ST.settings;
+  // Large image strings are compared directly rather than serialized into every key.
+  const {ambientImage, newTabWallImage, ...options} = s;
+  const themeKey = JSON.stringify([options, ST.isFullscreen, ST.isMaximized, ST.resolvedTheme,
+    window.innerWidth, document.body.dataset.hoverExpanded]);
+  if (!previousUi || previousUi.themeKey !== themeKey || previousUi.ambientImage !== ambientImage ||
+      previousUi.newTabWallImage !== newTabWallImage || previousUi.wallpaper !== ST.systemWallpaper) {
+    applySettings(s);
+    previousUi = {themeKey, ambientImage, newTabWallImage, wallpaper:ST.systemWallpaper};
+  }
   renderProfileButtons();
 
   if (!ST.settings.onboarded && !$("onboardBack").classList.contains("open") && !$("profileStartupBack").classList.contains("open")) {
@@ -1416,7 +1425,7 @@ function render() {
   const spGroups = ST.tabGroups.filter(g => g.spaceId === ST.currentSpace);
   const tabsEl = $("tabs"), L = $("liquid");
   // Ignore updates to unrelated windows, downloads and settings.
-  const signature = JSON.stringify([ST.activeTabId, ST.splitTabId, ST.settings.layout, ST.settings.tabDisplay,
+  const signature = JSON.stringify([ST.activeTabId, ST.splitTabId, ST.settings.layout, ST.settings.tabDisplay, ST.settings.iconStyle,
     ST.keepAwakeDomains, spGroups, spaceTabs.map(t => [t.id,t.url,t.title,t.favicon,t.sleeping,
       t.groupId,t.neverSleep,t.isPrivate,t.muted,t.audible,t.unreadCount,t.pipActive,t.isPdf])]);
   if (tabsEl.rowSignature !== signature) {
@@ -2321,7 +2330,7 @@ const OLD_SETTING_NAMES = {
   "ghIssue": "Report a Bug or Request a Feature",
   "reOnboard": "First-run onboarding",
   "ghRepo": "GitHub Repository",
-  "": "Argon Browser v0.9.4"
+  "": "Argon Browser v0.9.5 preview"
 };
 const SETTINGS_SECTIONS = {
   "Appearance": [
@@ -2404,7 +2413,7 @@ const SETTINGS_SECTIONS = {
     ["ghRel", "Releases & Updates", "Check for the latest Argon installer on GitHub", "btn", "View Releases", () => window.argon.createTab("https://github.com/Jaimintrv21/ARGON_browser/releases", { active: true })],
     ["ghIssue", "Report a problem", "Report a bug or suggest a feature on GitHub.", "btn", "Open Issues", () => window.argon.createTab("https://github.com/Jaimintrv21/ARGON_browser/issues", { active: true })],
     ["reOnboard", "Run setup again", "Review the choices you made when starting Argon.", "btn", "Run Onboarding", () => openOnboarding()],
-    ["", "Argon Browser v0.9.4", "Built with Electron and shared under the MIT licence.", "info"]
+    ["", "Argon Browser v0.9.5 preview", "Built with Electron and shared under the MIT licence.", "info"]
   ]
 };
 
@@ -3536,6 +3545,7 @@ function renderSettingsPage() {
 
       for (const [al, cid] of Object.entries(S.commandAliases || {})) {
         const target = getAllCommands().find(c => c.id === cid);
+        if (!target && ["devtools", "dev.mcp"].includes(cid)) continue;
         const r = mk("div", "srow");
         const t = mk("div"); t.append(mk("div", "stitle", `>${al}`), mk("div", "sdesc", target ? `${target.category} · ${target.title}` : cid));
         const rem = mk("button", "chip-btn", "Remove");
@@ -3729,7 +3739,7 @@ function renderSettingsPage() {
       const lk = mk("div", "about-brand-lockup");
       lk.innerHTML = '<svg class="argon-logo-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 986 611" width="52" role="img" aria-label="Argon Browser logo"><path class="ag-main" d="M 663 414 L 672 434 L 746 570 L 750 572 L 882 572 L 830 500 L 743 366 Z M 548 54 L 520 36 L 500 31 L 482 31 L 450 42 L 429 60 L 171 484 L 220 481 L 281 469 L 390 272 L 402 259 L 419 250 L 566 251 L 580 259 L 593 273 L 626 337 L 699 298 L 561 71 Z" fill-rule="evenodd"/><path class="ag-orbit" d="M 546 278 L 541 280 L 537 284 L 534 291 L 534 297 L 536 302 L 542 308 L 544 308 L 547 310 L 553 310 L 560 307 L 565 301 L 566 298 L 566 289 L 564 285 L 559 280 L 555 278 Z M 482 280 L 478 284 L 475 291 L 475 297 L 477 302 L 482 307 L 488 310 L 498 309 L 504 304 L 507 299 L 507 289 L 504 283 L 496 278 L 487 278 Z M 428 278 L 425 279 L 419 284 L 416 293 L 417 300 L 424 308 L 429 310 L 435 310 L 442 307 L 446 303 L 448 299 L 449 292 L 447 286 L 443 281 L 437 278 Z M 801 298 L 781 277 L 680 337 L 561 395 L 418 452 L 327 481 L 204 506 L 154 506 L 120 496 L 104 481 L 98 462 L 100 443 L 115 410 L 139 378 L 170 347 L 252 285 L 160 341 L 85 410 L 53 453 L 39 480 L 31 509 L 32 533 L 41 552 L 56 566 L 79 576 L 111 581 L 199 574 L 302 549 L 441 499 L 584 432 L 697 368 Z M 833 204 L 817 209 L 811 213 L 802 222 L 795 236 L 795 240 L 794 241 L 794 255 L 796 262 L 801 272 L 809 281 L 823 289 L 826 289 L 831 291 L 846 291 L 856 288 L 862 285 L 869 280 L 876 272 L 879 267 L 883 255 L 883 240 L 881 233 L 877 225 L 871 217 L 866 213 L 853 206 L 844 205 L 843 204 Z M 956 124 L 956 106 L 953 96 L 947 85 L 936 74 L 923 66 L 901 58 L 865 52 L 811 53 L 751 63 L 695 79 L 663 91 L 623 109 L 689 90 L 756 79 L 814 79 L 836 83 L 852 88 L 873 100 L 885 113 L 891 125 L 893 141 L 890 159 L 879 184 L 872 194 L 888 208 L 893 216 L 913 197 L 934 172 L 949 147 Z" fill-rule="evenodd"/></svg>';
       const meta = mk("div");
-      meta.append(mk("div", "about-brand-title", "ARGON"), mk("div", "about-brand-sub", "Version 0.9.4 · Electron 35 · MIT License"));
+      meta.append(mk("div", "about-brand-title", "ARGON"), mk("div", "about-brand-sub", "Version 0.9.5 preview · Electron 35 · MIT License"));
       lk.append(meta);
       top.append(lk);
       bc.append(top);
@@ -4208,7 +4218,6 @@ function renderIconPickerGrid(query) {
  ["cogIcon", "settings", null],
  ["extDockIcon", "extension", null],
  ["customizeDockIcon", "tune", null],
- ["tPasswords", "password", () => { activeSettingsSection = "Privacy & Security"; window.argon.createTab("argon://settings", { active: true }); }],
  ["tCustomize", "tune", openCustomizeDockModal],
  ["gBack", "back", () => window.argon.glanceNav("back")],
  ["gFwd", "forward", () => window.argon.glanceNav("forward")],
@@ -4325,7 +4334,7 @@ document.addEventListener("keydown", e => {
 
 setInterval(async () => {
   const cur = ST?.tabs?.find(t => t.id === ST.activeTabId);
-  if (cur && cur.url === "argon://settings" && activeSettingsSection === "Memory") {
+  if (cur && cur.url === "argon://settings" && activeSettingsSection === "Memory" && !document.hidden && !$("smain").contains(document.activeElement)) {
     currentRamMB = await window.argon.getRamUsage();
     renderSettingsPage();
   }

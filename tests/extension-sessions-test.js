@@ -18,7 +18,7 @@ assert.deepEqual([...ctx.isolatedExtensionSessions()].map(x=>x.key), ["persist:a
 assert.deepEqual([...ctx.migrateDockItems(["vpn","shield","adblock","dock","passwords"])],["ublock","dock","bitwarden"]);
 assert.equal(ctx.migrateDockItems([]).length,0);
 const html = fs.readFileSync(require.resolve("../src/chrome.html"), "utf8");
-assert.doesNotMatch(html,/id="(vpnBtn|shieldBtn|passwordsBtn|tShield)"/);
+assert.doesNotMatch(html,/id="(vpnBtn|shieldBtn|passwordsBtn|tPasswords|tShield)"/);
 for (const id of ["bitwardenBtn","ublockBtn"]) assert.ok(html.includes('id="'+id+'"'));
 const hook = fs.readFileSync(require.resolve("../src/preload-page.js"),"utf8").split("// Chrome Web Store compatibility helper")[1];
 const location={hostname:"chromewebstore.google.com",pathname:"/detail/one/"+"a".repeat(32)};
@@ -31,3 +31,8 @@ vm.runInNewContext(hook.slice(hook.indexOf("(function"),hook.indexOf("})();")+5)
 location.pathname="/detail/two/"+"b".repeat(32);
 btn.click({preventDefault(){}, stopImmediatePropagation(){}});
 assert.deepEqual(sent,["b".repeat(32)]);
+ctx.path = require("node:path");
+vm.runInNewContext(source.match(/async function loadExtensionIntoSession\([\s\S]*?\n}/)[0],ctx);
+const existing = {path:"example", id:"registered"};
+ctx.loadExtensionIntoSession({getAllExtensions:()=>[existing]}, "example")
+  .then(result=>assert.equal(result,existing)).catch(err=>{console.error(err);process.exitCode=1;});

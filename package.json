@@ -1,7 +1,7 @@
 {
   "name": "argon-browser",
-  "version": "0.9.4",
-  "description": "Argon v0.9.4 — PC wallpaper glass defaults, 0px blur / 100% refraction Liquid Glass, 100% transparency / 10px frost Clean Translucent, 24px rounded sidebar corners, 3x3 dock grid, editable active tab URLs, favicon fallback, 256px .ico & Split View fix.",
+  "version": "0.9.5-dev.1",
+  "description": "Argon development preview with PDF conversion, sidebar address editing and workspace extension support.",
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",
@@ -39,7 +39,16 @@
     "win": {
       "target": "nsis",
       "icon": "assets/icon.ico",
-      "artifactName": "Argon-Setup-${version}.exe"
+      "artifactName": "Argon-Setup-${version}.exe",
+      "extraResources": [
+        {
+          "from": "node_modules/@napi-rs/canvas-win32-x64-msvc",
+          "to": "node_modules/@napi-rs/canvas-win32-x64-msvc",
+          "filter": [
+            "**/*"
+          ]
+        }
+      ]
     },
     "files": [
       "src/**/*",

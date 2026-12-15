@@ -2703,7 +2703,7 @@ function isolatedExtensionSessions() {
 }
 
 async function loadExtensionIntoSession(ses, dir) {
-  const loaded = ses.extensions?.getAllExtensions?.().find(ext => ext.path && path.resolve(ext.path) === path.resolve(dir));
+  const loaded = (ses.extensions?.getAllExtensions?.() ?? ses.getAllExtensions?.() ?? []).find(ext => ext.path && path.resolve(ext.path) === path.resolve(dir));
   if (loaded) return loaded;
   if (ses.extensions?.loadExtension) return await ses.extensions.loadExtension(dir, { allowFileAccess: false });
   return await ses.loadExtension(dir, { allowFileAccess: false });
@@ -2820,27 +2820,44 @@ async function stageLocalCrxFile() {
 
 async function confirmStagedExtension(stageId) {
   const stg = stagedExtensions.get(stageId);
-  if (!stg || !fs.existsSync(stg.dir)) return { ok: false, error: "Staged package expired" };
+  if (!stg || path.dirname(stg.dir) !== path.join(EXT_DIR, ".staging") || !fs.existsSync(stg.dir)) return { ok: false, error: "Staged package expired" };
   stagedExtensions.delete(stageId);
   const folderName = stg.storeId || ("local_" + Date.now());
   const dest = path.join(EXT_DIR, folderName);
+  const backup = stg.dir + ".previous";
+  const ctx = activeCtx, profile = state;
+  const previous = Object.values(profile.extensionMeta).find(x => x.path === dest);
+  const shared = session.fromPartition(`persist:argon-p-${sanitizeProfileId(currentProfileId)}-shared`);
+  const targets = [shared, ...isolatedExtensionSessions()];
+  let moved = false, replaced = false;
   try {
     fs.mkdirSync(EXT_DIR, { recursive: true });
-    if (fs.existsSync(dest)) fs.rmSync(dest, { recursive: true, force: true });
+    if (previous) await Promise.all(targets.map(s => unloadExtensionFromSession(s, previous.id)));
+    if (fs.existsSync(dest)) {
+      fs.renameSync(dest, backup);
+      replaced = true;
+    }
     fs.renameSync(stg.dir, dest);
-    const ses = session.fromPartition(`persist:argon-p-${sanitizeProfileId(currentProfileId)}-shared`);
-    const ext = await loadExtensionIntoSession(ses, dest);
-    if (!state.extensionPaths.includes(dest)) state.extensionPaths.push(dest);
-    const rec = buildExtRecord(ext, dest, stg.info, { id: ext.id, source: stg.source, storeId: stg.storeId, pinnedToDock: true, enabled: true });
-    state.extensionMeta[ext.id] = rec;
-    if (!state.settings.extDockOrder.includes(ext.id)) state.settings.extDockOrder.push(ext.id);
-    savePersisted();
-    await loadAllSavedExtensions();
-    toast(`Installed ${rec.name}`);
+    moved = true;
+    const ext = await loadExtensionIntoSession(shared, dest);
+    const rec = buildExtRecord(ext, dest, stg.info, {
+      ...previous, id: ext.id, source: stg.source, storeId: stg.storeId, enabled: true
+    });
+    if (!profile.extensionPaths.includes(dest)) profile.extensionPaths.push(dest);
+    if (previous && previous.id !== ext.id) delete profile.extensionMeta[previous.id];
+    profile.extensionMeta[ext.id] = rec;
+    if (!profile.settings.extDockOrder.includes(ext.id)) profile.settings.extDockOrder.push(ext.id);
+    await withContext(ctx, () => loadAllSavedExtensions());
+    if (replaced) fs.promises.rm(backup,{recursive:true,force:true}).catch(err => console.warn(err.message));
+    withContext(ctx, () => toast(`Installed ${rec.name}`));
     return { ok: true, extension: rec };
   } catch (e) {
-    try { if (fs.existsSync(stg.dir)) fs.rmSync(stg.dir, { recursive: true, force: true }); } catch (_) {}
-    toast(`Install failed: ${e.message}`);
+    try {
+      if (moved) fs.renameSync(dest, stg.dir);
+      if (replaced) fs.renameSync(backup, dest);
+      if (previous?.enabled) await withContext(ctx, () => loadAllSavedExtensions());
+    } catch (err) { console.warn("Could not restore extension", err.message); }
+    withContext(ctx, () => toast("Could not install the extension."));
     return { ok: false, error: e.message };
   }
 }
@@ -2899,16 +2916,16 @@ async function ensurePreinstalledExtensions(attempt = 0) {
         fs.mkdirSync(EXT_DIR, { recursive: true });
         if (fs.existsSync(dest)) fs.rmSync(dest, { recursive: true, force: true });
         copyDirRecursive(bundledSrc, dest);
-        if (!state.extensionPaths.includes(dest)) state.extensionPaths.push(dest);
         const info = extMgr.inspectExtensionManifest(dest);
         if (info.ok) {
           const ses = session.fromPartition(`persist:argon-p-${sanitizeProfileId(currentProfileId)}-shared`);
           const ext = await loadExtensionIntoSession(ses, dest);
+          if (!state.extensionPaths.includes(dest)) state.extensionPaths.push(dest);
           state.extensionMeta[ext.id] = buildExtRecord(ext, dest, info, { id: ext.id, source: "bundled", storeId: item.id, pinnedToDock: true, enabled: true });
           if (!state.settings.extDockOrder.includes(ext.id)) state.settings.extDockOrder.push(ext.id);
           continue;
         }
-      } catch (e) {}
+      } catch (e) { console.warn("Bundled extension failed", item.name, e.message); }
     }
 
     const res = await installChromeStoreExtension(item.id);
@@ -3794,25 +3811,12 @@ ipcMain.handle("argon:toggleExtensionEnabled", (e, extId, enabled) => withContex
 ipcMain.handle("argon:toggleExtensionPrivate", (e, extId, allow) => withContext(contextForEvent(e), async () => {
   const rec = state.extensionMeta[extId];
   if (!rec) return { ok: false };
-  rec.allowInPrivate = Boolean(allow);
-  if (privatePartition && rec.enabled) {
-    const pSes = session.fromPartition(privatePartition);
-    if (rec.allowInPrivate) {
-      try {
-        await loadExtensionIntoSession(pSes, rec.path);
-      } catch (err) {
-        rec.allowInPrivate = false;
-        savePersisted();
-        broadcastState(true);
-        toast("Electron 35 blocks loading extensions in in-memory private sessions");
-        return { ok: false, error: "Electron 35 requires persistent sessions for loadExtension; private in-memory partitions are unsupported." };
-      }
-    } else {
-      await unloadExtensionFromSession(pSes, extId);
-    }
-  } else if (rec.allowInPrivate) {
-    toast("Saved preference (note: Electron 35 may block extensions in in-memory private partitions)");
+  if (allow) {
+    toast("Extensions cannot run in private tabs in this version.");
+    return {ok:false,error:"Private tabs use temporary storage."};
   }
+  rec.allowInPrivate = false;
+  if (privatePartition) await unloadExtensionFromSession(session.fromPartition(privatePartition), extId);
   savePersisted();
   broadcastState(true);
   return { ok: true };

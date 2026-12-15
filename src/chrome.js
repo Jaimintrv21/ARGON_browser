@@ -42,7 +42,7 @@ let editingProfileId = null;
 let profileChosenColor = "#475E75";
 let profileChosenAvatar = "";
 let rafQueued = false;
-let activeSettingsSection = "Customization";
+let activeSettingsSection = "Appearance";
 let authRetryFn = null;
 let cachedAuthOsInfo = null;
 let authOsCheckInFlight = false;
@@ -2173,89 +2173,129 @@ const SHORTCUT_CATEGORIES = [
 ];
 
 /* Full Settings Page */
+const OLD_SETTING_NAMES = {
+  "fontFamily": "Interface font",
+  "uiDensity": "UI density",
+  "cornerRadius": "Page frame corner radius",
+  "iconStyle": "Icon style (Material Symbols)",
+  "iconWeight": "Icon weight",
+  "iconFill": "Filled icons",
+  "cardPadding": "Page frame padding",
+  "customScrollbar": "Minimal scrollbar",
+  "pressGive": "Tactile spring press",
+  "reduceMotion": "Reduce motion",
+  "sidebarAutoHide": "Hover auto-reveal on Compact Rail",
+  "tabNumbers": "Tab index badges",
+  "ramLive": "Current browser RAM usage",
+  "lowRamMode": "Aggressive Low-RAM Mode",
+  "killPageAnimations": "Kill webpage animations",
+  "lazyLoadMedia": "Lazy-load webpage images & iframes",
+  "keepAwakeInput": "Never Sleep / Keep Awake websites",
+  "autoCloseMinutes": "Inactivity duration before closing",
+  "closeInactiveBtn": "Manual inactive tab cleanup",
+  "freeRamBtn": "Free RAM now",
+  "newProfileBtn": "Create a new Browser Profile",
+  "askProfileStartup": "Ask which profile to use at startup",
+  "glanceTrigger": "Peek at a link (Glance)",
+  "newSpaceBtn": "Create a new Workspace Tag",
+  "addPinFolderBtn": "Pin folders & Live folders",
+  "tipSpaces": "Tag controls",
+  "customProviders": "Manage search providers and shortcuts",
+  "darkenLightPages": "Darken pages that stay light",
+  "toolPdf": "Built-in PDF Viewer & SAN AI Font",
+  "toolReader": "Reading Mode & Site Markdown",
+  "toolDevTools": "Web Inspector (DevTools)",
+  "openCws": "Browse Chrome Web Store",
+  "cwsInstallInput": "Install by Chrome Web Store URL or ID",
+  "installCrx": "Install local .crx or .zip extension",
+  "loadExt": "Load unpacked extension (Developer Mode)",
+  "ghIssue": "Report a Bug or Request a Feature",
+  "reOnboard": "First-run onboarding",
+  "ghRepo": "GitHub Repository",
+  "": "Argon Browser v0.9.4"
+};
 const SETTINGS_SECTIONS = {
-  "Customization": [],
   "Appearance": [
-    ["fontFamily", "Interface font", "System font stack (SF Pro / Inter), Serif, or Monospace", "seg", [["system", "System"], ["serif", "Serif"], ["mono", "Mono"]]],
-    ["uiDensity", "UI density", "Compact, Default, or Comfortable spacing across tabs and controls", "seg", [["compact", "Compact"], ["default", "Default"], ["comfortable", "Comfy"]]],
-    ["cornerRadius", "Page frame corner radius", "Rounded outer frame corners (0, 6, 10, 14, 20px)", "seg", [[0, "0px"], [6, "6px"], [10, "10px"], [14, "14px"], [20, "20px"]]],
-    ["iconStyle", "Icon style (Material Symbols)", "Rounded (default), Outlined, or Sharp — self-hosted offline fonts", "seg", [["rounded", "Rounded"], ["outlined", "Outlined"], ["sharp", "Sharp"]]],
-    ["iconWeight", "Icon weight", "Stroke weight (100–700) for Google Material Symbols", "seg", [[200, "200"], [300, "300"], [400, "400"], [500, "500"], [600, "600"]]],
-    ["iconFill", "Filled icons", "Toggle Material Symbols filled style on/off", "toggle"],
-    ["cardPadding", "Page frame padding", "4px-grid outer margin around the active web page", "seg", [[0, "0px"], [4, "4px"], [8, "8px"], [12, "12px"], [16, "16px"]]],
-    ["customScrollbar", "Minimal scrollbar", "Thin token-styled scrollbars inside Argon and webpages", "toggle"],
-    ["pressGive", "Tactile spring press", "Subtle fluid scale feedback on interactive controls", "toggle"],
-    ["reduceMotion", "Reduce motion", "Shortens or disables UI transitions and spring motion", "toggle"]
+    ["fontFamily", "Interface font", "Choose the typeface for menus and controls.", "seg", [["system", "System"], ["serif", "Serif"], ["mono", "Mono"]]],
+    ["uiDensity", "Control spacing", "Choose how much space sits between tabs and buttons.", "seg", [["compact", "Compact"], ["default", "Default"], ["comfortable", "Comfy"]]],
+    ["cornerRadius", "Page corners", "Adjust how rounded the page corners look.", "seg", [[0, "0px"], [6, "6px"], [10, "10px"], [14, "14px"], [20, "20px"]]],
+    ["iconStyle", "Icon style", "Choose rounded, outlined or sharp icons.", "seg", [["rounded", "Rounded"], ["outlined", "Outlined"], ["sharp", "Sharp"]]],
+    ["iconWeight", "Icon thickness", "Choose how thick icon lines look.", "seg", [[200, "200"], [300, "300"], [400, "400"], [500, "500"], [600, "600"]]],
+    ["iconFill", "Solid icons", "Fill in icons instead of showing outlines.", "toggle"],
+    ["cardPadding", "Page margin", "Set the space around each page.", "seg", [[0, "0px"], [4, "4px"], [8, "8px"], [12, "12px"], [16, "16px"]]],
+    ["customScrollbar", "Thin scrollbars", "Use slimmer scrollbars on pages and in menus.", "toggle"],
+    ["pressGive", "Button feedback", "Buttons shrink slightly when pressed.", "toggle"],
+    ["reduceMotion", "Reduce motion", "Limit movement when menus open and buttons change.", "toggle"]
   ],
   "Layout": [
     ["layout", "Sidebar layout", "Switch between Compact Rail, Full Vertical Sidebar, or optional Top Tabs", "seg", [["icons", "Compact Rail"], ["sidebar", "Full Sidebar"], ["top", "Top Tabs"]]],
     ["customizeDock", "Customize Dock & Sidebar Style", "Toggle visible Extensions Dock items and preview materials live", "btn", "Customize", () => openCustomizeDockModal()],
     ["sidebarSide", "Sidebar position", "Dock the vertical sidebar on the left or right edge", "seg", [["left", "Left"], ["right", "Right"]]],
-    ["sidebarAutoHide", "Hover auto-reveal on Compact Rail", "Temporarily expands the 64px rail on hover (debounced)", "toggle"],
+    ["sidebarAutoHide", "Expand on hover", "Move over the narrow sidebar to see tab names.", "toggle"],
     ["roundedCard", "Rounded page frame", "Float web content inside a rounded surface card", "toggle"],
     ["tabDisplay", "Tab label style", "Icon + title, icon only, or monogram letter", "seg", [["both", "Icon + title"], ["favicon", "Icons"], ["letter", "Letters"]]],
     ["bookmarksMode", "Bookmarks bar", "Show bookmarks in Top Bar, inside Sidebar, or Hidden", "seg", [["off", "Hidden"], ["bar", "Top Bar"], ["sidebar", "Sidebar"]]],
     ["readProgress", "Reading progress fill", "Subtly fills the active tab as you scroll down a page", "toggle"],
-    ["tabNumbers", "Tab index badges", "Tabular-numeral badges (1–9) for Ctrl+1..9 switching", "toggle"],
+    ["tabNumbers", "Show tab numbers", "Show each tab’s position beside its name.", "toggle"],
     ["mediaBar", "Media player card", "Show swipeable player card when audio or video plays", "toggle"]
   ],
   "Performance & RAM": [
-    ["ramLive", "Current browser RAM usage", "Total working set across Argon and open Chromium renderers", "ramStat"],
-    ["lowRamMode", "Aggressive Low-RAM Mode", "Max 4 renderer processes, 192 MB V8 heap cap, and faster tab sleeping", "toggle"],
-    ["killPageAnimations", "Kill webpage animations", "Disables CSS animations & transitions on webpages to save RAM/CPU", "toggle"],
-    ["lazyLoadMedia", "Lazy-load webpage images & iframes", "Defers offscreen images and embeds until scrolled", "toggle"],
+    ["ramLive", "Memory use", "See how much memory Argon is using.", "ramStat"],
+    ["lowRamMode", "Save memory", "Pause idle tabs sooner to free memory.", "toggle"],
+    ["killPageAnimations", "Stop page animations", "Reduce movement on websites.", "toggle"],
+    ["lazyLoadMedia", "Load images when needed", "Delay loading images and embedded pages until they come into view.", "toggle"],
     ["sleepMinutes", "Sleep idle tabs", "Unload unused background tabs to free memory", "seg", [[2, "2 min"], [5, "5 min"], [15, "15 min"], [30, "30 min"], [0, "Never"]]],
     ["dimSleep", "Dim sleeping tabs", "Visually soften unloaded tabs in the tab list", "toggle"],
-    ["keepAwakeInput", "Never Sleep / Keep Awake websites", "Protected websites and tabs stay active in memory", "keepAwakeInput"],
+    ["keepAwakeInput", "Always keep sites active", "Keep selected websites running in the background.", "keepAwakeInput"],
     ["autoCloseEnabled", "Automatic tab closing", "Close eligible inactive tabs (protects Pinned, Never Sleep, Audio, PiP & Downloads)", "toggle"],
-    ["autoCloseMinutes", "Inactivity duration before closing", "Close eligible untouched tabs after this duration", "seg", [[30, "30m"], [60, "1h"], [180, "3h"], [360, "6h"], [720, "12h"], [1440, "24h"]]],
+    ["autoCloseMinutes", "Close tabs after", "Choose how long unused tabs stay open.", "seg", [[30, "30m"], [60, "1h"], [180, "3h"], [360, "6h"], [720, "12h"], [1440, "24h"]]],
     ["autoCloseCustom", "Custom inactivity duration (minutes)", "Enter any custom minute threshold (e.g. 45 or 90)", "autoCloseCustom"],
-    ["closeInactiveBtn", "Manual inactive tab cleanup", "Close eligible inactive tabs immediately (undo via Ctrl+Shift+T)", "closeInactiveBtn"],
-    ["freeRamBtn", "Free RAM now", "Sleep eligible background tabs and clear HTTP cache", "btn", "Free RAM Now", () => window.argon.freeRamNow()]
+    ["closeInactiveBtn", "Close unused tabs", "Review unused tabs before closing them.", "closeInactiveBtn"],
+    ["freeRamBtn", "Free memory", "Pause unused tabs without closing them.", "btn", "Free RAM Now", () => window.argon.freeRamNow()]
   ],
   "Profiles": [
-    ["newProfileBtn", "Create a new Browser Profile", "Separate cookies, workspace tags, history, bookmarks, extensions, Custom CSS, and settings", "btn", "New Profile", () => openProfileDialog(null)],
-    ["askProfileStartup", "Ask which profile to use at startup", "Show the profile picker when launching with 2+ profiles", "askProfileToggle"]
+    ["newProfileBtn", "Create profile", "Keep separate bookmarks and settings for work or personal use.", "btn", "New Profile", () => openProfileDialog(null)],
+    ["askProfileStartup", "Choose profile on startup", "Ask which profile to open when Argon starts.", "askProfileToggle"]
   ],
   "Tabs & Spaces": [
-    ["glanceTrigger", "Peek at a link (Glance)", "Open a link in a floating in-window panel over the page", "seg", [["shift", "Shift+Click"], ["alt", "Alt+Click"], ["off", "Off"]]],
-    ["newSpaceBtn", "Create a new Workspace Tag", "Add a per-profile pill tag with optional cookie isolation", "btn", "New Tag", () => openSpaceDialog(null)],
-    ["addPinFolderBtn", "Pin folders & Live folders", "Group pins into collapsible folders or subscribe to an RSS/Atom feed", "btn", "New Folder", () => openFolderDialog("pinFolder")],
+    ["glanceTrigger", "Preview links", "Choose how to preview links without leaving your page.", "seg", [["shift", "Shift+Click"], ["alt", "Alt+Click"], ["off", "Off"]]],
+    ["newSpaceBtn", "Create workspace tag", "Group related tabs under a name and colour.", "btn", "New Tag", () => openSpaceDialog(null)],
+    ["addPinFolderBtn", "Create pinned folder", "Group pinned links or follow a feed.", "btn", "New Folder", () => openFolderDialog("pinFolder")],
     ["addTabGroupBtn", "Tab groups", "Create a named, collapsible tab group in the current tag", "btn", "New Group", () => openFolderDialog("tabGroup")],
-    ["tipSpaces", "Tag controls", "Drag Workspace Tags to reorder. Right-click any tag to rename, recolor, toggle cookie isolation, or delete.", "info"]
+    ["tipSpaces", "Manage tags", "Drag tags to reorder them or right-click for more options.", "info"]
   ],
   "Browsing & Page Tools": [
     ["searchEngine", "Default search engine", "Used by New Tab and Ctrl+K / Ctrl+L Command Bar", "seg", [["duckduckgo", "DuckDuckGo"], ["google", "Google"], ["brave", "Brave"], ["bing", "Bing"], ["kagi", "Kagi"]]],
-    ["customProviders", "Manage search providers and shortcuts", "Add, edit, or remove search URL templates", "btn", "Manage", () => openDrawer("searchConfig")],
+    ["customProviders", "Search shortcuts", "Add or change shortcuts for searching specific sites.", "btn", "Manage", () => openDrawer("searchConfig")],
     ["searchSuggestions", "Live search suggestions", "Show autocomplete suggestions while typing", "toggle"],
     ["customCssTool", "Custom CSS per website", "Write, live-preview, and persist custom CSS scoped to domains", "btn", "Open Editor", () => openCustomCssModal()],
-    ["darkenLightPages", "Darken pages that stay light", "Force dark appearance on light-only sites", "toggle"],
+    ["darkenLightPages", "Darken bright pages", "Use darker colours on sites without a dark theme.", "toggle"],
     ["translateLang", "Translate target language", "Target language for page translation", "seg", [["en", "English"], ["hi", "Hindi"], ["es", "Spanish"], ["fr", "French"], ["de", "German"]]],
-    ["toolPdf", "Built-in PDF Viewer & SAN AI Font", "Open PDFs, zoom, rotate, invert, or export clean typography (Ctrl+O)", "btn", "Open PDF", () => window.argon.openPdfDialog()],
-    ["toolReader", "Reading Mode & Site Markdown", "Extract clean article text or Markdown (Alt+R)", "btn", "Open Reader", () => window.argon.toggleReader()],
+    ["toolPdf", "PDF viewer", "Open a PDF to read it or change the font.", "btn", "Open PDF", () => window.argon.openPdfDialog()],
+    ["toolReader", "Reading mode", "Read the main article without distractions.", "btn", "Open Reader", () => window.argon.toggleReader()],
     ["toolHide", "Hide anything on page", "Click any page element to hide permanently (Ctrl+Shift+H)", "btn", "Pick Element", () => window.argon.startHideElement()],
     ["toolUndoHide", "Undo hidden element", "Restore the last hidden element on your active page", "btn", "Undo Hide", () => window.argon.undoHideElement()],
     ["toolCapture", "Capture page screenshot", "Save a PNG snapshot to Pictures/Argon Captures (Ctrl+Shift+C)", "btn", "Capture", () => window.argon.capturePage()],
-    ["toolDevTools", "Web Inspector (DevTools)", "Inspect DOM, network, and console (F12)", "btn", "Inspect", () => window.argon.openDevTools()]
+    ["toolDevTools", "Inspect page", "Open developer tools for the current page.", "btn", "Inspect", () => window.argon.openDevTools()]
   ],
   "Privacy & Security": [],
   "Sync & Devices": [],
   "Developer Tools": [],
   "Extensions": [
-    ["openCws", "Browse Chrome Web Store", "Chrome Web Store runs with Chromium User-Agent & client hints; clicking Add to Chrome opens Argon's permission prompt", "btn", "Open Store", () => window.argon.openChromeWebStore()],
-    ["cwsInstallInput", "Install by Chrome Web Store URL or ID", "Paste a Chrome Web Store link or 32-char ID to inspect permissions and install", "cwsInstaller"],
-    ["installCrx", "Install local .crx or .zip extension", "Inspect manifest permissions and install a local CRX/ZIP archive", "btn", "Install .crx", () => startCrxInstallWithPrompt()],
-    ["loadExt", "Load unpacked extension (Developer Mode)", "Load an unpacked Chrome extension folder from your PC", "btn", "Load Unpacked", () => window.argon.loadExtension()],
+    ["openCws", "Find extensions", "Browse the Chrome Web Store and review permissions before installing.", "btn", "Open Store", () => window.argon.openChromeWebStore()],
+    ["cwsInstallInput", "Install from the store", "Paste an extension link or ID to review its permissions.", "cwsInstaller"],
+    ["installCrx", "Install extension file", "Choose a .crx or .zip file from your computer.", "btn", "Install .crx", () => startCrxInstallWithPrompt()],
+    ["loadExt", "Load extension folder", "Choose a folder containing an unpacked extension.", "btn", "Load Unpacked", () => window.argon.loadExtension()],
     ["checkExtUpdates", "Check extension updates", "Compare installed Chrome Web Store versions against upstream releases", "btn", "Check Updates", () => window.argon.checkExtensionUpdates()]
   ],
   "Shortcuts": [],
   "About": [
     ["developerTools", "Developer Tools", "Show page inspection and controls for connecting local tools.", "toggle"],
-    ["ghRepo", "GitHub Repository", "https://github.com/Jaimintrv21/ARGON_browser — Source code, releases & roadmap", "btn", "Open GitHub", () => window.argon.createTab("https://github.com/Jaimintrv21/ARGON_browser", { active: true })],
+    ["ghRepo", "Source code", "View the project on GitHub.", "btn", "Open GitHub", () => window.argon.createTab("https://github.com/Jaimintrv21/ARGON_browser", { active: true })],
     ["ghRel", "Releases & Updates", "Check for the latest Argon installer on GitHub", "btn", "View Releases", () => window.argon.createTab("https://github.com/Jaimintrv21/ARGON_browser/releases", { active: true })],
-    ["ghIssue", "Report a Bug or Request a Feature", "Open an issue on GitHub", "btn", "Open Issues", () => window.argon.createTab("https://github.com/Jaimintrv21/ARGON_browser/issues", { active: true })],
-    ["reOnboard", "First-run onboarding", "Run the Argon welcome and setup wizard again", "btn", "Run Onboarding", () => openOnboarding()],
-    ["", "Argon Browser v0.9.4", "Neutral macOS-inspired Liquid Glass Chromium browser with 5-section sidebar, Liquid Glass / Translucent / Solid Color materials, Chrome Extension manager, Phase 2 Productivity, and Phase 3 Security/Sync/MCP/Handoff. MIT License.", "info"]
+    ["ghIssue", "Report a problem", "Report a bug or suggest a feature on GitHub.", "btn", "Open Issues", () => window.argon.createTab("https://github.com/Jaimintrv21/ARGON_browser/issues", { active: true })],
+    ["reOnboard", "Run setup again", "Review the choices you made when starting Argon.", "btn", "Run Onboarding", () => openOnboarding()],
+    ["", "Argon Browser v0.9.4", "Built with Electron and shared under the MIT licence.", "info"]
   ]
 };
 
@@ -2416,10 +2456,10 @@ function renderLiquidGlassControls(container) {
   container.append(g);
 }
 
-function renderCustomizationSection(sec) {
+function renderAppearanceControls(sec) {
   const S = ST.settings;
   const resolved = resolveThemeClient(S.theme);
-  sec.append(dsEl("h3", "shead", "Customization"));
+
   sec.append(dsEl("p", "shead-desc", "Configure theme, accent, sidebar layout, materials, and New Tab wallpaper. Every change applies live and persists."));
 
   // 1. Theme, Accent & Sidebar Layout
@@ -2724,9 +2764,9 @@ function openCustomizeDockModal() {
         });
         openCustomizeDockModal();
       }),
-      dsButton("Open Full Customization", "primary", () => {
+      dsButton("Open Appearance", "primary", () => {
         closeModals();
-        activeSettingsSection = "Customization";
+        activeSettingsSection = "Appearance";
         window.argon.createTab("argon://settings", { active: true });
       })
     );
@@ -3324,7 +3364,7 @@ function renderDeveloperToolsSection(sec) {
 
 function renderSettingsPage() {
   if (!Object.prototype.hasOwnProperty.call(SETTINGS_SECTIONS, activeSettingsSection)) {
-    activeSettingsSection = "Customization";
+    activeSettingsSection = "Appearance";
   }
   const S = ST.settings;
   const q = ($("sfilter").value || "").trim().toLowerCase();
@@ -3351,15 +3391,6 @@ function renderSettingsPage() {
 
   const frag = document.createDocumentFragment();
   for (const [secName, rows] of Object.entries(SETTINGS_SECTIONS)) {
-    if (secName === "Customization") {
-      if (q && !"customization theme light dark system accent blue-gray sidebar material liquid glass translucent transparency frost solid color pastel hex new tab background wallpaper".includes(q)) continue;
-      if (!q && activeSettingsSection !== "Customization") continue;
-      const sec = mk("section", "ssec");
-      renderCustomizationSection(sec);
-      frag.append(sec);
-      continue;
-    }
-
     if (secName === "Privacy & Security") {
       if (q && !"privacy security tracking tracker ublock cookies fingerprinting password bitwarden keepassxc auth biometric windows hello touch id passphrase lock passkey webauthn ad block filter".includes(q)) continue;
       if (!q && activeSettingsSection !== "Privacy & Security") continue;
@@ -3452,12 +3483,14 @@ function renderSettingsPage() {
       continue;
     }
 
-    const matching = rows.filter(([key]) => S.developerTools || !["toolDevTools", "loadExt"].includes(key)).filter(([, title, desc]) => !q || (title + " " + desc + " " + secName).toLowerCase().includes(q));
-    if (!matching.length) continue;
+    const matching = rows.filter(([key]) => S.developerTools || !["toolDevTools", "loadExt"].includes(key)).filter(([key, title, desc]) => !q || ((OLD_SETTING_NAMES[key] || "") + " " + title + " " + desc + " " + secName).toLowerCase().includes(q));
+    const showAppearance = secName === "Appearance" && (!q || "appearance customization theme light dark system accent sidebar glass translucent transparency frost solid color wallpaper background".includes(q));
+    if (!matching.length && !showAppearance) continue;
     if (!q && secName !== activeSettingsSection) continue;
 
     const sec = mk("section", "ssec");
     sec.append(mk("h3", "shead", secName));
+    if (showAppearance) renderAppearanceControls(sec);
     const g = mk("div", "sgroup");
     for (const [key, title, desc, type, opts, fn] of matching) {
       const r = mk("div", "srow");

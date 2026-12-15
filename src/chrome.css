@@ -327,16 +327,7 @@ body[data-glass="liquid"] .chrome {
   -webkit-backdrop-filter: blur(0px) saturate(var(--glass-sat, var(--sidebar-saturate)));
   backdrop-filter: blur(0px) saturate(var(--glass-sat, var(--sidebar-saturate)));
 }
-@supports (backdrop-filter: url(#liquid-glass)) {
-  body[data-glass="liquid"] .chrome.lg-refract:not([data-refract-fallback="true"]) {
-    -webkit-backdrop-filter: blur(0px) saturate(var(--glass-sat, var(--sidebar-saturate)));
-    backdrop-filter: blur(0px) saturate(var(--glass-sat, var(--sidebar-saturate))) url(#liquid-glass);
-  }
-  body[data-glass="liquid"] .chrome.lg-refract[data-refract-fallback="true"] {
-    -webkit-backdrop-filter: blur(0px) saturate(var(--glass-sat, var(--sidebar-saturate)));
-    backdrop-filter: blur(0px) saturate(var(--glass-sat, var(--sidebar-saturate)));
-  }
-}
+/* Keep the large sidebar on the inexpensive saturation fallback. */
 body[data-sidebar-style="solid"] .chrome,
 body[data-glass="solid"] .chrome {
   background-color: var(--sidebar-bg);
@@ -392,16 +383,6 @@ body[data-glass="liquid"] .chrome::before {
 }
 
 /* Fine Frosted Noise/Grain Overlay for Translucent & Liquid Glass */
-.chrome::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  opacity: var(--sidebar-noise-opacity);
-  filter: url(#argon-frost-noise);
-  background: var(--n-0);
-  z-index: 0;
-}
 .chrome > * { position: relative; z-index: 1; }
 
 /* Graceful fallback when backdrop-filter is unsupported altogether */

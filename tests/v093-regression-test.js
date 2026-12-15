@@ -24,7 +24,7 @@ console.log("  [PASS] Bug 1: publicState() returns systemWallpaper, preinstallSt
 
 // Bug 2: Real 0-40px blur sliders, refraction hidden when unsupported, --glass-* Onyx tokens, -webkit-backdrop-filter & a11y fallbacks
 assert.ok(chromeJs.includes("lgBlurPx: 0") && chromeJs.includes('dsSlider(0, 40, curFrPx, "px"'), "Liquid blur is fixed and translucent blur is adjustable");
-assert.ok(chromeJs.includes("supportsSvgBackdropRefraction()") && chromeJs.includes("lgLensStrength: 100"), "Refraction must be clamped 0-100% and feature-gated");
+assert.ok(!chromeCss.includes("url(#liquid-glass);") && !chromeCss.includes("filter: url(#argon-frost-noise)") && chromeJs.includes('sbEl.dataset.refractFallback = "true"'), "Keep SVG filters off the persistent sidebar");
 assert.ok(chromeCss.includes("-webkit-backdrop-filter: blur(var(--glass-blur, var(--sidebar-blur)))"), "Missing -webkit-backdrop-filter bound to --glass-blur");
 assert.ok(chromeCss.includes("@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)))"), "Missing backdrop-filter unsupported fallback");
 assert.ok(tokens.includes("@media (prefers-reduced-transparency: reduce)") && tokens.includes("@media (prefers-contrast: more)"), "Missing accessibility fallbacks");

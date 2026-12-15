@@ -665,17 +665,6 @@ function clampBlurPx(val, fallback = 0) {
   return Number.isFinite(n) ? Math.max(0, Math.min(40, Math.round(n))) : fallback;
 }
 
-function supportsSvgBackdropRefraction() {
-  try {
-    return typeof CSS !== "undefined"
-      && typeof CSS.supports === "function"
-      && CSS.supports("backdrop-filter", "url(#liquid-glass)")
-      && Boolean(document.getElementById("liquid-glass"));
-  } catch (e) {
-    return false;
-  }
-}
-
 function applyMaterialVarsLive(s, resolved) {
   // Write dynamic sidebar vars to document.body.style so body[data-glass] never shadows :root!
   const bs = document.body.style;
@@ -686,15 +675,9 @@ function applyMaterialVarsLive(s, resolved) {
   bs.setProperty("--user-lg-blur", "0px");
   bs.setProperty("--lg-blur", "0px");
   bs.setProperty("--lg-lens-strength", "100");
-  const refractSupported = supportsSvgBackdropRefraction();
-  const disp = document.getElementById("lgDispMap");
-  if (disp) disp.setAttribute("scale", String(refractSupported ? 12 : 0));
+  // Avoid continuous SVG displacement on a full-height surface.
   const sbEl = $("sidebar");
-  if (sbEl) {
-    sbEl.classList.toggle("lg-refract", refractSupported && safeGlass === "liquid");
-    if (!refractSupported) sbEl.dataset.refractFallback = "true";
-    else delete sbEl.dataset.refractFallback;
-  }
+  if (sbEl) sbEl.dataset.refractFallback = "true";
 
   // Task 1: Clean Translucent defaults: transparency 100% (alpha 0), frost/blur 10px (25 on 0-100 scale), readability guard on
   const trRaw = Number(s.translucentTransparency ?? 100);
@@ -2569,7 +2552,7 @@ function renderTranslucentControls(container, onUpdated) {
 function renderLiquidGlassControls(container) {
   const g = dsEl("div", "sgroup");
   const infoRow = dsEl("div", "srow");
-  infoRow.append(dsEl("div", "sdesc", "Liquid Glass uses 0px blur and 100% edge refraction over your PC wallpaper (with automatic fallback if refraction is unsupported or dark)."));
+  infoRow.append(dsEl("div", "sdesc", "Liquid Glass uses your wallpaper with a light tint for smoother scrolling."));
   g.append(infoRow);
   container.append(g);
 }

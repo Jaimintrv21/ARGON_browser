@@ -11,7 +11,8 @@
     "sync:icons": "node scripts/sync-material-symbols.js",
     "fetch:extensions": "node scripts/fetch-bundled-extensions.js",
     "postinstall": "node scripts/sync-material-symbols.js",
-    "prebuild:win": "node scripts/sync-material-symbols.js"
+    "prebuild:win": "node scripts/sync-material-symbols.js",
+    "build:win:offline": "npm run fetch:extensions && node scripts/check-bundles.cjs && npm run build:win"
   },
   "repository": {
     "type": "git",

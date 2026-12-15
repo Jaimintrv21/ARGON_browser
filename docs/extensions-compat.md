@@ -36,3 +36,5 @@ Installation, popup and core features are **NOT VERIFIED** for every item below.
 | Honey | Check a supported product page without purchasing |
 
 Reference: [Electron extension API](https://www.electronjs.org/docs/latest/api/extensions).
+
+The build-time fetch helper retrieved uBlock Origin Lite, Bitwarden and KeePassXC-Browser. The unpacked x64 directory contained all three manifests. Runtime installation, login, blocking and extension scripts remain unverified. Use npm run build:win:offline for the checked offline build.

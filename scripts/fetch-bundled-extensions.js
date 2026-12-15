@@ -15,18 +15,24 @@ const OUT = path.join(ROOT, "bundled-extensions");
 function httpGetBuffer(url, redirects = 0) {
   return new Promise((resolve, reject) => {
     if (redirects > 6) return reject(new Error("Too many redirects"));
-    https.get(url, {
+    const request = https.get(url, {
       headers: { "User-Agent": extMgr.buildChromeUserAgent() },
       timeout: 30000
     }, (res) => {
       if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
+        res.resume();
         return httpGetBuffer(new URL(res.headers.location, url).toString(), redirects + 1).then(resolve, reject);
       }
-      if (res.statusCode !== 200) return reject(new Error(`HTTP ${res.statusCode}`));
+      if (res.statusCode !== 200) {
+        res.resume();
+        return reject(new Error(`HTTP ${res.statusCode}`));
+      }
+      res.on("error",reject);
       const chunks = [];
       res.on("data", c => chunks.push(c));
       res.on("end", () => resolve(Buffer.concat(chunks)));
     }).on("error", reject);
+    request.on("timeout", () => request.destroy(new Error("Extension download timed out")));
   });
 }
 
@@ -55,6 +61,7 @@ function httpGetBuffer(url, redirects = 0) {
       if (fs.existsSync(dest)) fs.rmSync(dest, { recursive: true, force: true });
       extractFn(buf, dest);
       const info = extMgr.inspectExtensionManifest(dest);
+      if (!info.ok) throw new Error(info.error || "Could not verify extension manifest");
       console.log(`[ok] Bundled ${info.name} v${info.version} (${info.manifestVersion === 3 ? "MV3" : "MV2"})`);
     } catch (e) {
       console.warn(`[warn] Could not bundle ${item.name}: ${e.message} (will download at first run)`);

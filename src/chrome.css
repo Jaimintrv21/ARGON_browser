@@ -324,6 +324,7 @@ body[data-layout="top"] .resizer { display: none !important; }
               background-color var(--duration-fast) var(--ease-standard);
 }
 body[data-glass="liquid"] .chrome {
+  background-image: linear-gradient(var(--desktop-tint,transparent),var(--desktop-tint,transparent));
   -webkit-backdrop-filter: blur(0px) saturate(var(--glass-sat, var(--sidebar-saturate)));
   backdrop-filter: blur(0px) saturate(var(--glass-sat, var(--sidebar-saturate)));
 }

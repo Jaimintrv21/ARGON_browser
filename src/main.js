@@ -71,6 +71,23 @@ function detectImageMime(buf) {
   return "";
 }
 
+let desktopFit = "fill";
+function readDesktopFit(changed) {
+  if (process.platform !== "win32") return;
+  require("node:child_process").execFile("reg.exe", ["query", "HKCU\\Control Panel\\Desktop"], {windowsHide:true, timeout:2500}, (error,out) => {
+    if (error) return;
+    const style = out.match(/WallpaperStyle\s+REG_SZ\s+(\d+)/i)?.[1];
+    desktopFit = /TileWallpaper\s+REG_SZ\s+1\b/i.test(out) ? "tile" :
+      ({"0":"center","2":"stretch","6":"fit","10":"fill"}[style] || "fill");
+    changed();
+  });
+}
+function wallpaperGeometry(win) {
+  const content = win.getContentBounds();
+  const display = screen.getDisplayMatching(content);
+  const {x,y,width,height} = display.bounds;
+  return {left:x-content.x, top:y-content.y,width,height,scale:display.scaleFactor,fit:desktopFit};
+}
 function readSystemWallpaperDataUrl(force = false) {
   if (process.platform !== "win32") return "";
   try {
@@ -1654,6 +1671,7 @@ function publicState() {
     isMaximized: mainWin && !mainWin.isDestroyed() ? mainWin.isMaximized() : false,
     preinstallStatus: currentPreinstallStatus,
     lastPdfDownload: state.lastPdfDownload,
+    wallpaperGeometry: mainWin && !mainWin.isDestroyed() ? wallpaperGeometry(mainWin) : null,
     systemWallpaper: readSystemWallpaperDataUrl(false),
     pdfTab: state.pdfTab,
     glance: glanceView ? { open: true, url: glanceUrl, title: glanceTitle } : { open: false, url: "", title: "" },
@@ -3381,6 +3399,12 @@ function openWindowForProfile(profileId = profileRegistry.activeProfileId, opts 
     });
     win.on("resize", () => withContext(ctx, () => { closeActiveExtPopup(); layoutViews(); }));
     win.on("move", () => closeActiveExtPopup());
+    const reposition = () => {
+      if (!win.isDestroyed()) win.webContents.send("argon:wallpaperBounds",wallpaperGeometry(win));
+    };
+    for (const event of ["move","resize","maximize","unmaximize"]) win.on(event,reposition);
+    readDesktopFit(reposition);
+    win.on("focus", () => readDesktopFit(reposition));
     win.on("focus", () => withContext(ctx, () => { const prev = cachedSysWall.mtimeMs; readSystemWallpaperDataUrl(false); if (cachedSysWall.mtimeMs !== prev) broadcastState(true); }));
     win.on("hide", () => closeActiveExtPopup());
     win.on("maximize", () => withContext(ctx, () => { layoutViews(); broadcastState(true); }));

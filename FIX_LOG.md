@@ -6,7 +6,7 @@ Baseline f6801f0 had 20 alpha passes and one missing README hero. F9 points it t
 |---|---|---|---|---|---|
 |F1|BLOCKED|FIX_LOG.md, src/main.js, tests/alpha-test.js|Red alpha assertion, syntax and npm test passed after fix|1|Real extension warm start and first paint timings require Electron.|
 |F2|TODO|—|—|0|—|
-|F3|TODO|—|—|0|—|
+|F3|BLOCKED|FIX_LOG.md, src/chrome.css, src/chrome.js, src/main.js, src/preload-chrome.js, tests/alpha-test.js|Red alpha assertion, syntax and npm test passed after fix|1|Uses the existing Windows wallpaper source. Native multi-display and 150% alignment pending.|
 |F4|BLOCKED|FIX_LOG.md, src/chrome.js, tests/alpha-test.js, tests/v093-regression-test.js|Red alpha assertion, syntax and npm test passed after fix|1|Old saved keys retained but ignored.|
 |F5|BLOCKED|FIX_LOG.md, src/chrome.css, tests/alpha-test.js|Red alpha assertion, syntax and npm test passed after fix|1|Windows display scaling pending.|
 |F6|BLOCKED|FIX_LOG.md, src/chrome.css, src/chrome.js, src/main.js, tests/alpha-test.js|Red alpha assertion, syntax and npm test passed after fix|1|Check compact bounds against actual window.|
@@ -42,3 +42,7 @@ The old popup waited for measurement and did not time out on a perpetual spinner
 ### F7 schedule signed built-in extension updates per profile
 Manual version checks only modified display records.  
 Background installation needs a verified publisher and a permission check.
+
+### F3 anchor wallpaper and sidebar tint to display coordinates
+The full wallpaper was cropped per window by object-fit.  
+Move events did not update the desktop origin or tint.

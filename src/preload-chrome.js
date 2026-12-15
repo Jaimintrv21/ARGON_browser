@@ -1,6 +1,7 @@
 const { contextBridge, ipcRenderer, webUtils } = require("electron");
 
 contextBridge.exposeInMainWorld("argon", {
+  onWallpaperBounds: cb => ipcRenderer.on("argon:wallpaperBounds", (_,bounds) => cb(bounds)),
   getState: () => ipcRenderer.invoke("argon:getState"),
   getRamUsage: () => ipcRenderer.invoke("argon:getRamUsage"),
   freeRamNow: () => ipcRenderer.invoke("argon:freeRamNow"),

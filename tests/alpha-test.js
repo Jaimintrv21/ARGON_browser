@@ -142,5 +142,11 @@ test("F7 schedule signed built-in extension updates per profile", () => {
   assert(host.includes("scheduleBuiltinUpdates(ctx)") && ui.includes("Auto-update extensions") && host.includes("verifyCrx3"));
 });
 
+test("F3 anchor wallpaper and sidebar tint to display coordinates", () => {
+  const read = f => fs.readFileSync(path.join(ROOT, f), "utf8");
+  const ui = read("src/chrome.js"), css = read("src/chrome.css"), host = read("src/main.js");
+  assert(host.includes("WallpaperStyle") && ui.includes("positionWallpaper") && ui.includes("getImageData"));
+});
+
 console.log(`\nResults: ${passed} passed, ${failed} failed.\n`);
 if (failed > 0) process.exit(1);

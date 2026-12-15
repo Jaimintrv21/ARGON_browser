@@ -612,6 +612,40 @@ function deriveSolidCardHex(bgHex, isLightBg) {
   return dsRgbToHex(r, g, b);
 }
 
+let desktopBounds, wallpaperFrame;
+function positionWallpaper() {
+  const img = $("ambientWallImg"), layer = $("ambientBackdrop"), sidebar = $("sidebar");
+  const g = desktopBounds || ST?.wallpaperGeometry;
+  if (!img || !g || !img.naturalWidth || !ST?.systemWallpaper || img.hidden) return;
+  const iw = img.naturalWidth, ih = img.naturalHeight;
+  const factor = g.fit === "fit" ? Math.min(g.width/iw,g.height/ih) :
+    g.fit === "fill" ? Math.max(g.width/iw,g.height/ih) : 1/g.scale;
+  const w = g.fit === "stretch" ? g.width : iw*factor;
+  const h = g.fit === "stretch" ? g.height : ih*factor;
+  const tiled = g.fit === "tile";
+  const x = g.left + (tiled ? 0 : (g.width-w)/2);
+  const y = g.top + (tiled ? 0 : (g.height-h)/2);
+  Object.assign(layer.style,{backgroundImage:'url("' + img.src + '")',backgroundSize:w+"px "+h+"px",
+    backgroundPosition:x+"px "+y+"px",backgroundRepeat:tiled ? "repeat" : "no-repeat",backgroundColor:"#000"});
+  img.style.opacity = "0";
+  const rect = sidebar.getBoundingClientRect();
+  const sample = document.createElement("canvas");
+  sample.width = sample.height = 4;
+  const ctx = sample.getContext("2d");
+  for (let a=0;a<4;a++) for (let b=0;b<4;b++) {
+    let u=(rect.x+rect.width*(a+.5)/4-x)/w, v=(rect.y+rect.height*(b+.5)/4-y)/h;
+    if (tiled) { u-=Math.floor(u); v-=Math.floor(v); }
+    if (u>=0 && v>=0 && u<1 && v<1) ctx.drawImage(img,u*iw,v*ih,1,1,a,b,1,1);
+  }
+  const pixels = ctx.getImageData(0,0,4,4).data;
+  const rgb = [0,1,2].map(k=>Math.round(pixels.reduce((s,n,i)=>s+(i%4===k?n:0),0)/16));
+  sidebar.style.setProperty("--desktop-tint","rgba("+rgb.join(",")+",0.12)");
+}
+function queueWallpaper() {
+  cancelAnimationFrame(wallpaperFrame);
+  wallpaperFrame=requestAnimationFrame(positionWallpaper);
+}
+window.argon.onWallpaperBounds?.(bounds=>{desktopBounds=bounds;queueWallpaper();});
 function applyAmbientBackdropLive(s) {
   const el = $("ambientBackdrop");
   const img = $("ambientWallImg");
@@ -643,6 +677,10 @@ function applyAmbientBackdropLive(s) {
   el.style.filter = "";
   el.style.transform = "";
 
+  img.style.opacity = "";
+  el.style.backgroundColor = "";
+  img.onload = queueWallpaper;
+  queueWallpaper();
   const chosenSrc = ST?.systemWallpaper || s?.ambientImage || s?.newTabWallImage || "";
   if (chosenSrc) {
     el.dataset.ambient = "pc-wallpaper";

@@ -22,7 +22,8 @@ const DOCK_CATALOG = [
   { id: "extensions", label: "Extensions", el: "extDockBtn" },
   { id: "settings", label: "Settings", el: "cog" }
 ];
-const DEFAULT_DOCK_ITEMS = ["ublock", "dock", "split", "bitwarden", "customize"];
+const REQUIRED_DOCK = ["ublock", "bitwarden", "settings"];
+const DEFAULT_DOCK_ITEMS = ["ublock", "dock", "split", "bitwarden", "customize", "settings"];
 let draggedSpaceId = null;
 let cachedNetStatus = null;
 let pendingStagedExt = null;
@@ -574,7 +575,7 @@ function renderDockVisibility() {
   const raw = Array.isArray(ST?.settings?.dockItems)
     ? ST.settings.dockItems
     : DEFAULT_DOCK_ITEMS;
-  const set = new Set(raw);
+  const set = new Set([...raw, ...REQUIRED_DOCK]);
   for (const item of DOCK_CATALOG) {
     const el = $(item.el);
     if (el) el.hidden = !set.has(item.id);
@@ -2756,11 +2757,17 @@ function openCustomizeDockModal() {
     body.append(dsSectionHeader("Extensions Dock Items"));
     const dGrid = dsEl("div", "p3-perm-grid");
     const current = new Set(Array.isArray(S.dockItems) ? S.dockItems : DEFAULT_DOCK_ITEMS);
+    REQUIRED_DOCK.forEach(id => current.add(id));
     for (const item of DOCK_CATALOG) {
       const lbl = dsEl("label", "p3-perm-item");
       const cb = document.createElement("input");
       cb.type = "checkbox";
       cb.checked = current.has(item.id);
+      if (REQUIRED_DOCK.includes(item.id)) {
+        cb.disabled = true;
+        lbl.title = "Always pinned";
+        lbl.append(icon("lock"));
+      }
       cb.onchange = () => {
         if (cb.checked) current.add(item.id); else current.delete(item.id);
         window.argon.saveSetting("dockItems", [...current]);

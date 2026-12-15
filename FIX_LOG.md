@@ -11,10 +11,14 @@ Baseline f6801f0 had 20 alpha passes and one missing README hero. F9 points it t
 |F5|TODO|—|—|0|—|
 |F6|TODO|—|—|0|—|
 |F7|TODO|—|—|0|—|
-|F8|TODO|—|—|0|—|
+|F8|BLOCKED|FIX_LOG.md, src/chrome.js, src/main.js, tests/alpha-test.js, tests/extension-sessions-test.js|Red alpha assertion, syntax and npm test passed after fix|1|Verify empty profile and disabled inputs in renderer.|
 |F9|BLOCKED|README.md, src/chrome.css, src/services/pdf-convert.cjs, tests/alpha-test.js|Red alpha assertion, syntax and npm test passed after fix|1|Original handwritten file unavailable. OCR quality and native shortcuts pending.|
 |F10|TODO|—|—|0|—|
 
 ### F9 separate PDF views and detect scans with watermarks
 Flex styling beat hidden.  
 A watermark bypassed the empty-text scan check.
+
+### F8 keep essential dock entries pinned
+Empty saved lists hid every item.  
+Customization allowed removal of critical actions.

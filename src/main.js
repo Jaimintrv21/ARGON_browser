@@ -177,6 +177,7 @@ const DEFAULT_SHORTCUTS = [
   { kw: "amz", name: "Amazon", url: "https://www.amazon.com/s?k=%s" }
 ];
 
+const REQUIRED_DOCK = ["ublock", "bitwarden", "settings"];
 const DEFAULT_SETTINGS = {
   onboarded: false,
   theme: "system",          // "light" | "dark" | "system"
@@ -215,7 +216,7 @@ const DEFAULT_SETTINGS = {
   layout: "sidebar",        // "sidebar" | "icons" | "top"
   sidebarSide: "left",
   sidebarWidth: 268,
-  dockItems: ["ublock", "dock", "split", "bitwarden", "customize"],
+  dockItems: ["ublock", "dock", "split", "bitwarden", "customize", "settings"],
   extraDockOpen: false,
   sidebarAutoHide: false,
   roundedCard: true,
@@ -1544,7 +1545,7 @@ function configureSession(ses, isPrivate = false) {
 // Profile-scoped session partitioning (Issue 5)
 function migrateDockItems(items) {
   const renamed = new Map([["adblock","ublock"], ["shield","ublock"], ["passwords","bitwarden"]]);
-  return [...new Set(items.filter(x => x !== "vpn").map(x => renamed.get(x) || x))];
+  return [...new Set([...items.filter(x => x !== "vpn").map(x => renamed.get(x) || x), ...REQUIRED_DOCK])];
 }
 
 function getPartition(spaceId, isPrivate = false, tabId = 0, profileId = currentProfileId) {

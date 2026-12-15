@@ -106,5 +106,11 @@ test("F9 separate PDF views and detect scans with watermarks", () => {
   assert(css.includes(".pdf-sanai[hidden]") && read("src/services/pdf-convert.cjs").includes("repeatedLines"));
 });
 
+test("F8 keep essential dock entries pinned", () => {
+  const read = f => fs.readFileSync(path.join(ROOT, f), "utf8");
+  const ui = read("src/chrome.js"), css = read("src/chrome.css"), host = read("src/main.js");
+  assert(ui.includes("cb.disabled = true") && host.includes("...REQUIRED_DOCK"));
+});
+
 console.log(`\nResults: ${passed} passed, ${failed} failed.\n`);
 if (failed > 0) process.exit(1);

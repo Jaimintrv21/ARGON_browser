@@ -822,11 +822,12 @@ function applySettings(s) {
   applyCustomAccentLive(s, resolved);
   applyMaterialVarsLive(s, resolved);
   applyNewTabBackgroundLive(s, resolved);
+  document.body.dataset.tabDisplay = s.tabDisplay || "both";
 
   if (s.layout === "sidebar") {
     const raw = Math.max(180, Math.min(420, Number(s.sidebarWidth) || 268));
     const maxAllowed = Math.max(180, Math.min(420, window.innerWidth - 480));
-    $("sidebar").style.width = Math.min(raw, maxAllowed) + "px";
+    $("sidebar").style.width = ["letter","favicon"].includes(s.tabDisplay) ? "80px" : Math.min(raw, maxAllowed) + "px";
   } else if (s.layout === "icons" && document.body.dataset.hoverExpanded !== "true") {
     $("sidebar").style.width = "64px";
   }
@@ -849,13 +850,17 @@ window.addEventListener("resize", () => {
 
 function visual(t) {
   const v = mk("span", "visual");
+  if (ST.settings.tabDisplay === "letter") {
+    v.classList.add("letter");
+    v.textContent = Array.from((t.title || "?").trim())[0]?.toUpperCase() || "?";
+    if (t.isPrivate) v.title = "Private tab";
+    return v;
+  }
   if (t.isPrivate) { v.replaceChildren(icon("lock")); return v; }
   if (t.url === "argon://newtab") { const im = new Image(); im.src = "../assets/argon-favicon.svg"; im.alt = ""; im.onerror = () => v.replaceChildren(icon("globe")); v.append(im); return v; }
   if (t.url === "argon://settings") { v.replaceChildren(icon("settings")); return v; }
   if (t.url === "argon://pdf" || t.isPdf || /\.pdf(\?.*|#.*)?$/i.test(t.url || "")) { v.replaceChildren(icon("pdf")); return v; }
-  if (ST.settings.tabDisplay === "letter") {
-    v.classList.add("letter"); v.textContent = (t.title || "?")[0].toUpperCase();
-  } else if (t.favicon && /^(https?|data):/.test(t.favicon)) {
+  if (t.favicon && /^(https?|data):/.test(t.favicon)) {
     const i = new Image(); i.alt = ""; i.src = t.favicon; i.onload = () => { if (!i.naturalWidth) v.replaceChildren(icon("globe", { size: 16 })); }; i.onerror = () => v.replaceChildren(icon("globe", { size: 16 })); v.append(i);
   } else {
     v.replaceChildren(icon("globe"));
@@ -2104,7 +2109,7 @@ $("ntInput").onkeydown = e => {
   };
 
   $("resizer").onmousedown = (e) => {
-    if (e.button !== 0 || ST?.settings?.layout !== "sidebar") return;
+    if (e.button !== 0 || ST?.settings?.layout !== "sidebar" || ["letter","favicon"].includes(ST.settings.tabDisplay)) return;
     e.preventDefault();
     dragging = true;
     pendingX = e.clientX;

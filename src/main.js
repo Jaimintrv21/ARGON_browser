@@ -1705,6 +1705,7 @@ function computeEffectiveSidebarWidth(winW, S = state.settings) {
   const isFolded = S.layout === "icons" && !hoverExpanded;
   if (isFullscreen || isTop) return 0;
   if (isFolded) return 64;
+  if (S.layout === "sidebar" && ["letter","favicon"].includes(S.tabDisplay)) return 80;
   const raw = Math.max(180, Math.min(420, Number(S.sidebarWidth) || 244));
   const maxAllowed = Math.max(180, Math.min(420, Number(winW || 1340) - 480));
   return Math.min(raw, maxAllowed);

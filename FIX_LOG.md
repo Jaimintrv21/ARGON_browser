@@ -9,7 +9,7 @@ Baseline f6801f0 had 20 alpha passes and one missing README hero. F9 points it t
 |F3|TODO|—|—|0|—|
 |F4|BLOCKED|FIX_LOG.md, src/chrome.js, tests/alpha-test.js, tests/v093-regression-test.js|Red alpha assertion, syntax and npm test passed after fix|1|Old saved keys retained but ignored.|
 |F5|TODO|—|—|0|—|
-|F6|TODO|—|—|0|—|
+|F6|BLOCKED|FIX_LOG.md, src/chrome.css, src/chrome.js, src/main.js, tests/alpha-test.js|Red alpha assertion, syntax and npm test passed after fix|1|Check compact bounds against actual window.|
 |F7|TODO|—|—|0|—|
 |F8|BLOCKED|FIX_LOG.md, src/chrome.js, src/main.js, tests/alpha-test.js, tests/extension-sessions-test.js|Red alpha assertion, syntax and npm test passed after fix|1|Verify empty profile and disabled inputs in renderer.|
 |F9|BLOCKED|README.md, src/chrome.css, src/services/pdf-convert.cjs, tests/alpha-test.js|Red alpha assertion, syntax and npm test passed after fix|1|Original handwritten file unavailable. OCR quality and native shortcuts pending.|
@@ -26,3 +26,7 @@ Customization allowed removal of critical actions.
 ### F4 fix Translucent at full transparency and 10px blur
 Legacy overrides changed blur and contrast.  
 Two views exposed the same outdated sliders.
+
+### F6 synchronize compact labels and native sidebar bounds
+Internal icons returned before letter handling.  
+Native view bounds ignored the tab style.

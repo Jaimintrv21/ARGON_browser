@@ -180,7 +180,7 @@ function runBarCommand(cmdId) {
   else if (cmdId === "freeram") window.argon.freeRamNow();
   else if (cmdId === "store") window.argon.openChromeWebStore();
   else if (cmdId === "private") window.argon.createTab("argon://newtab", { active: true, isPrivate: true });
-  else if (cmdId === "devtools") window.argon.openDevTools();
+  else if (cmdId === "devtools" && ST?.settings?.developerTools === true) window.argon.openDevTools();
   else if (cmdId === "settings") window.argon.createTab("argon://settings", { active: true });
 }
 
@@ -234,7 +234,7 @@ const COMMAND_REGISTRY = [
 ];
 
 function getAllCommands() {
-  const list = [...COMMAND_REGISTRY];
+  const list = COMMAND_REGISTRY.filter(cmd => ST?.settings?.developerTools === true || !["devtools", "dev.mcp"].includes(cmd.id));
   if (ST?.spaces) {
     for (const sp of ST.spaces) {
       list.push({
@@ -1497,7 +1497,7 @@ function render() {
   }
 
   // Active AI Coding Agent (MCP) Indicator Banner (Feature 6)
-  const activeMcp = ST.mcpStatus?.activeSessions || [];
+  const activeMcp = ST.settings.developerTools ? ST.mcpStatus?.activeSessions || [] : [];
   if (activeMcp.length > 0) {
     currentMcpBannerClientId = activeMcp[0].clientId;
     $("mcpBannerText").textContent = `MCP: ${activeMcp[0].name} · ${activeMcp[0].action.replace(/^argon_/, "")}`;
@@ -1889,7 +1889,7 @@ $("toolsBtn").onclick = e => {
     { label: "History (Ctrl+H)", run: () => openDrawer("history") },
     { label: "Downloads (Ctrl+J)", run: () => openDrawer("downloads") },
     { label: "Fullscreen (F11)", run: () => window.argon.winControl("fullscreen") },
-    { label: "Web Inspector (F12)", run: () => window.argon.openDevTools() }
+    ...(ST.settings.developerTools ? [{ label: "Web Inspector (F12)", run: () => window.argon.openDevTools() }] : [])
   ]);
 };
 
@@ -2158,7 +2158,7 @@ const SHORTCUT_CATEGORIES = [
     ]
   },
   {
-    name: "Layout & Developer",
+    name: "Layout and shortcuts",
     items: [
       ["Fold Sidebar", ["Ctrl", "B"]],
       ["Side / Top Tabs", ["Ctrl", "Shift", "S"]],
@@ -2250,6 +2250,7 @@ const SETTINGS_SECTIONS = {
   ],
   "Shortcuts": [],
   "About": [
+    ["developerTools", "Developer Tools", "Show page inspection and controls for connecting local tools.", "toggle"],
     ["ghRepo", "GitHub Repository", "https://github.com/Jaimintrv21/ARGON_browser — Source code, releases & roadmap", "btn", "Open GitHub", () => window.argon.createTab("https://github.com/Jaimintrv21/ARGON_browser", { active: true })],
     ["ghRel", "Releases & Updates", "Check for the latest Argon installer on GitHub", "btn", "View Releases", () => window.argon.createTab("https://github.com/Jaimintrv21/ARGON_browser/releases", { active: true })],
     ["ghIssue", "Report a Bug or Request a Feature", "Open an issue on GitHub", "btn", "Open Issues", () => window.argon.createTab("https://github.com/Jaimintrv21/ARGON_browser/issues", { active: true })],
@@ -3062,6 +3063,7 @@ function renderPrivacySecuritySection(sec) {
     ["mcpWritePermissions", "MCP Write Permissions", "Granting navigate, click, form-fill, tab, or download scopes to AI agents"],
     ["passwordManagerConfig", "Password Manager Toggle", "Enabling or disabling Bitwarden / KeePassXC integrations"]
   ]) {
+    if (opKey === "mcpWritePermissions" && !ST.settings.developerTools) continue;
     opsG.append(makeToggleRow(label, desc, ops[opKey], async (v) => {
       const nextOps = { ...ops, [opKey]: v };
       const r = await window.argon.saveAuthSettings({ protectedOperations: nextOps });
@@ -3326,7 +3328,8 @@ function renderSettingsPage() {
   }
   const S = ST.settings;
   const q = ($("sfilter").value || "").trim().toLowerCase();
-  const secNames = Object.keys(SETTINGS_SECTIONS);
+  const secNames = Object.keys(SETTINGS_SECTIONS).filter(name => name !== "Developer Tools" || S.developerTools === true);
+  if (!secNames.includes(activeSettingsSection)) activeSettingsSection = "Appearance";
   $("snavBtns").replaceChildren(...secNames.map(name => {
     const b = mk("button", (!q && name === activeSettingsSection) ? "active" : "", name);
     b.onclick = () => { activeSettingsSection = name; $("sfilter").value = ""; renderSettingsPage(); };
@@ -3374,6 +3377,7 @@ function renderSettingsPage() {
       continue;
     }
     if (secName === "Developer Tools") {
+      if (S.developerTools !== true) continue;
       if (q && !"developer tools mcp ai agent coding playwright cursor claude token permissions audit cdp devtools".includes(q)) continue;
       if (!q && activeSettingsSection !== "Developer Tools") continue;
       const sec = mk("section", "ssec");
@@ -3388,7 +3392,7 @@ function renderSettingsPage() {
       const grid = mk("div", "sc-grid");
       let anyMatch = false;
       for (const cat of SHORTCUT_CATEGORIES) {
-        const list = cat.items.filter(([lbl, ks]) => !q || (lbl + " " + ks.join(" ") + " " + cat.name).toLowerCase().includes(q));
+        const list = cat.items.filter(([lbl]) => S.developerTools || lbl !== "Web Inspector").filter(([lbl, ks]) => !q || (lbl + " " + ks.join(" ") + " " + cat.name).toLowerCase().includes(q));
         if (!list.length) continue;
         anyMatch = true;
         const card = mk("div", "sc-card");
@@ -3414,7 +3418,7 @@ function renderSettingsPage() {
       const aRight = mk("div", ""); aRight.style.cssText = "display:flex;gap:6px;flex-wrap:wrap;min-width:290px;";
       const aliasInp = mk("input", "field"); aliasInp.placeholder = "alias (e.g. vt)"; aliasInp.style.width = "100px";
       const cmdSel = mk("select", "field"); cmdSel.style.flex = "1";
-      cmdSel.replaceChildren(...COMMAND_REGISTRY.map(c => {
+      cmdSel.replaceChildren(...getAllCommands().map(c => {
         const o = mk("option", "", `${c.category}: ${c.title}`); o.value = c.id; return o;
       }));
       const addAliasBtn = mk("button", "chip-btn active", "Add");
@@ -3431,7 +3435,7 @@ function renderSettingsPage() {
       ag.append(addRow);
 
       for (const [al, cid] of Object.entries(S.commandAliases || {})) {
-        const target = COMMAND_REGISTRY.find(c => c.id === cid);
+        const target = getAllCommands().find(c => c.id === cid);
         const r = mk("div", "srow");
         const t = mk("div"); t.append(mk("div", "stitle", `>${al}`), mk("div", "sdesc", target ? `${target.category} · ${target.title}` : cid));
         const rem = mk("button", "chip-btn", "Remove");
@@ -3448,7 +3452,7 @@ function renderSettingsPage() {
       continue;
     }
 
-    const matching = rows.filter(([, title, desc]) => !q || (title + " " + desc + " " + secName).toLowerCase().includes(q));
+    const matching = rows.filter(([key]) => S.developerTools || !["toolDevTools", "loadExt"].includes(key)).filter(([, title, desc]) => !q || (title + " " + desc + " " + secName).toLowerCase().includes(q));
     if (!matching.length) continue;
     if (!q && secName !== activeSettingsSection) continue;
 
@@ -3468,7 +3472,15 @@ function renderSettingsPage() {
 
       if (type === "toggle") {
         const l = mk("label", "switch"), i = mk("input"); i.type = "checkbox"; i.checked = !!S[key];
-        i.onchange = () => window.argon.saveSetting(key, i.checked);
+        i.setAttribute("aria-label", title);
+        i.onchange = async () => {
+          if (key === "developerTools" && i.checked && !window.confirm("Show advanced tools? Only connect apps you trust. They may read or control your tabs.")) {
+            i.checked = false;
+            return;
+          }
+          try { await window.argon.saveSetting(key, i.checked); }
+          catch { i.checked = !i.checked; showToast("Could not save this change."); }
+        };
         l.append(i, mk("span", "slider")); r.append(l);
       } else if (type === "askProfileToggle") {
         const l = mk("label", "switch"), i = mk("input"); i.type = "checkbox"; i.checked = !!ST.askProfileOnStartup;

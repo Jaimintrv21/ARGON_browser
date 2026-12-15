@@ -164,7 +164,7 @@ try {
     : LEGACY_DATA_FILE;
   if (fs.existsSync(preFile)) {
     const pre = JSON.parse(fs.readFileSync(preFile, "utf8"));
-    if (pre?.settings?.codingAgents) app.commandLine.appendSwitch("remote-debugging-port", "9222");
+    if (pre?.settings?.developerTools === true && pre.settings.codingAgents === true) app.commandLine.appendSwitch("remote-debugging-port", "9222");
   }
 } catch (e) {}
 
@@ -261,6 +261,7 @@ const DEFAULT_SETTINGS = {
   syncFolder: "",
   syncCustomCss: false,
   lastSyncAt: 0,
+  developerTools: false,
   codingAgents: false,
   commandAliases: {},
   // Phase 3 secure defaults
@@ -2568,6 +2569,7 @@ function togglePiP() {
 }
 
 function openDevTools() {
+  if (state.settings.developerTools !== true) return;
   const tab = getTargetWebTab();
   if (tab) views.get(tab.id).webContents.openDevTools({ mode: "detach" });
   else toast("Open a web page first");
@@ -3311,7 +3313,7 @@ function openWindowForProfile(profileId = profileRegistry.activeProfileId, opts 
     } catch (e) {}
     ensureSystemTray();
       startSyncWatcher();
-      if (state.settings.mcpEnabled) ensureMcpServer(ctx).start(state.settings.mcpPort).then(() => withContext(ctx, () => broadcastState(true)));
+      if (state.settings.developerTools === true && state.settings.mcpEnabled) ensureMcpServer(ctx).start(state.settings.mcpPort).then(() => withContext(ctx, () => broadcastState(true)));
       if (state.settings.handoffEnabled) ensureHandoffService(ctx).startListener(state.settings.handoffPort, state.settings.handoffAllowLan).then(() => withContext(ctx, () => broadcastState(true)));
       ensureHandoffService(ctx).refreshKdeConnect().then(() => withContext(ctx, () => broadcastState(true)));
       const showStartupPicker = !!opts.askProfileOnStartup;
@@ -3704,6 +3706,7 @@ ipcMain.handle("argon:showDownload", (_, p) => { if (p) shell.showItemInFolder(p
 ipcMain.handle("argon:openChromeWebStore", (e) => withContext(contextForEvent(e), () => createTab("https://chromewebstore.google.com/", { active: true })));
 ipcMain.handle("argon:installStoreExtension", (e, input) => withContext(contextForEvent(e), () => installChromeStoreExtension(input)));
 ipcMain.handle("argon:loadExtension", (e) => withContext(contextForEvent(e), async () => {
+  if (state.settings.developerTools !== true) return { ok: false, error: "Enable Developer Tools in About first." };
   const res = await dialog.showOpenDialog(mainWin, { properties: ["openDirectory"], title: "Select unpacked Chrome extension folder" });
   if (res.canceled || !res.filePaths.length) return;
   const dir = res.filePaths[0];
@@ -3959,6 +3962,18 @@ ipcMain.handle("argon:setAskProfileOnStartup", (_, val) => {
 });
 
 function applySettingEffects(k, v) {
+  if (k === "developerTools" && v !== true) {
+    state.settings.codingAgents = false;
+    state.settings.mcpEnabled = false;
+    const ctx = activeCtx;
+    if (ctx?.mcpServer) ctx.mcpServer.stop().catch(err => console.warn("Could not stop local server", err.message));
+    for (const view of views.values()) {
+      const wc = view.webContents;
+      if (!wc.isDestroyed() && wc.isDevToolsOpened()) wc.closeDevTools();
+    }
+    if (app.commandLine.hasSwitch("remote-debugging-port")) toast("Restart Argon to finish turning off remote debugging.");
+    savePersisted(true);
+  }
   if (["glass", "theme", "solidColor", "solidColorLight", "solidColorDark", "solidColorSameInBoth"].includes(k)) applyWindowMaterial();
   if (k === "layout") hoverExpanded = false;
   if (k === "glanceTrigger") { for (const view of views.values()) view.webContents.send("argon:glanceTrigger", v); }
@@ -4237,6 +4252,7 @@ ipcMain.handle("argon:resolveSyncConflict", (e, conflictId, choice) => withConte
 
 // Feature 6: Coding Agent Integration (Argon MCP Server)
 ipcMain.handle("argon:toggleMcpServer", (e, enabled, port) => withContext(contextForEvent(e), async () => {
+  if (state.settings.developerTools !== true) return { ok: false, error: "Enable Developer Tools in About first." };
   const srv = ensureMcpServer(activeCtx);
   const nextPort = Number(port) || Number(state.settings.mcpPort) || mcpSvc.DEFAULT_MCP_PORT;
   state.settings.mcpPort = nextPort;
@@ -4255,6 +4271,7 @@ ipcMain.handle("argon:toggleMcpServer", (e, enabled, port) => withContext(contex
   }
 }));
 ipcMain.handle("argon:createMcpClient", (e, name, permissions) => withContext(contextForEvent(e), () => {
+  if (state.settings.developerTools !== true) return { ok: false, error: "Enable Developer Tools in About first." };
   const hasWrite = permissions && (permissions.navigate || permissions.interact || permissions.fill_forms || permissions.manage_tabs || permissions.downloads);
   if (hasWrite) {
     const gate = enforceAuthGate(activeCtx, "mcpWritePermissions");
@@ -4266,6 +4283,7 @@ ipcMain.handle("argon:createMcpClient", (e, name, permissions) => withContext(co
   return { ok: true, clientId: client.id, name: client.name, plainToken, tokenPreview: client.tokenPreview };
 }));
 ipcMain.handle("argon:updateMcpClientPerms", (e, clientId, permissions) => withContext(contextForEvent(e), () => {
+  if (state.settings.developerTools !== true) return { ok: false, error: "Enable Developer Tools in About first." };
   const hasWrite = permissions && (permissions.navigate || permissions.interact || permissions.fill_forms || permissions.manage_tabs || permissions.downloads);
   if (hasWrite) {
     const gate = enforceAuthGate(activeCtx, "mcpWritePermissions");

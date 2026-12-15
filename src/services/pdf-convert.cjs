@@ -64,14 +64,41 @@ async function convert({file,password,ocr,word}) {
   try {
     const pdf = await task.promise;
     if (pdf.numPages > 500) throw Error("SIZE");
+    // Count once per page, retaining only the strings needed for frequency checks.
+    const repeatedLines = new Map();
+    const key = str => str.trim().replace(/\s+/g, " ").toLowerCase();
+    let scannedChars = 0;
+    if (pdf.numPages > 1) for (let n=1; n<=pdf.numPages; n++) {
+      const page = await pdf.getPage(n);
+      try {
+        const unique = new Set();
+        for (const row of lines((await page.getTextContent()).items)) {
+          const label = key(row.cells.join(" "));
+          scannedChars += label.length + 1;
+          if (scannedChars > 4000000) throw Error("SIZE");
+          if (label) unique.add(label);
+        }
+        for (const label of unique) repeatedLines.set(label, (repeatedLines.get(label)||0)+1);
+      } finally { page.cleanup(); }
+    }
+    const repeated = str => (repeatedLines.get(key(str)) || 0) >= Math.max(2, pdf.numPages / 2);
     for (let n=1;n<=pdf.numPages;n++) {
       parentPort.postMessage({page:n,total:pdf.numPages});
       const page = await pdf.getPage(n);
       try {
         const rows = lines((await page.getTextContent()).items);
         let text = rows.map(r=>r.cells.join("\t")).join("\n");
-        const pictures = word && (await page.getOperatorList()).fnArray.some(op =>
-          op === pdfjs.OPS.paintImageXObject || op === pdfjs.OPS.paintInlineImageXObject);
+        const body = rows.filter(row => !repeated(row.cells.join(" "))).map(row => row.cells.join(" ")).join(" ");
+        const sparse = body.trim().length < 40;
+        const ops = (word || sparse) && await page.getOperatorList();
+        const imageOp = op => op === pdfjs.OPS.paintImageXObject || op === pdfjs.OPS.paintInlineImageXObject;
+        const pictures = word && ops.fnArray.some(imageOp);
+        const scan = sparse && ops.fnArray.some((op,i) => {
+          if (!imageOp(op)) return false;
+          const [obj,w,h] = ops.argsArray[i];
+          return (w || obj.width) * (h || obj.height) >= 200000;
+        });
+        if (scan) text = "";
         if (!text && !ocr) throw Error("SCAN");
         if (word && n>1) children.push(new Paragraph({pageBreakBefore:true}));
         if (word && text) children.push(...paragraphs(rows));
@@ -93,7 +120,7 @@ async function convert({file,password,ocr,word}) {
                 reader = await require("tesseract.js").createWorker(languages,1,{langPath:dataDir,cacheMethod:"none"});
               } finally { fs.rmSync(dataDir,{recursive:true,force:true}); }
             }
-            text = (await reader.recognize(surface.toBuffer("image/png"))).data.text.trim();
+            text = (await reader.recognize(surface.toBuffer("image/png"))).data.text.split(/\r?\n/).filter(line => !repeated(line)).join("\n").trim();
             if (word) children.push(...text.split("\n").map(line=>new Paragraph(line)));
           }
           // Keep a visual reference for artwork and scans, separate from editable text.

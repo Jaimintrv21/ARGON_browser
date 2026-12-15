@@ -28,7 +28,7 @@
 
 <br/>
 
-<img src="docs/screenshots/hero.png" alt="Argon Browser: monochrome Liquid Glass UI with vertical tabs and the minimal new tab" width="92%" />
+<img src="docs/screenshots/argon-v0.6.0-main.png" alt="Argon Browser: monochrome Liquid Glass UI with vertical tabs and the minimal new tab" width="92%" />
 
 </div>
 

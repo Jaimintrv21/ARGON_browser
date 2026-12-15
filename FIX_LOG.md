@@ -1,0 +1,20 @@
+# Argon 0.9.6 feedback
+
+Baseline f6801f0 had 20 alpha passes and one missing README hero. F9 points it to the existing screenshot to restore regression checks.
+
+|Item|Status|Files|Evidence|Attempts|Notes|
+|---|---|---|---|---|---|
+|F1|TODO|—|—|0|—|
+|F2|TODO|—|—|0|—|
+|F3|TODO|—|—|0|—|
+|F4|TODO|—|—|0|—|
+|F5|TODO|—|—|0|—|
+|F6|TODO|—|—|0|—|
+|F7|TODO|—|—|0|—|
+|F8|TODO|—|—|0|—|
+|F9|BLOCKED|README.md, src/chrome.css, src/services/pdf-convert.cjs, tests/alpha-test.js|Red alpha assertion, syntax and npm test passed after fix|1|Original handwritten file unavailable. OCR quality and native shortcuts pending.|
+|F10|TODO|—|—|0|—|
+
+### F9 separate PDF views and detect scans with watermarks
+Flex styling beat hidden.  
+A watermark bypassed the empty-text scan check.

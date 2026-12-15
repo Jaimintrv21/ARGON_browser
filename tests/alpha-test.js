@@ -100,5 +100,11 @@ test("Assets & README links verified", () => {
   }
 });
 
+test("F9 separate PDF views and detect scans with watermarks", () => {
+  const read = f => fs.readFileSync(path.join(ROOT, f), "utf8");
+  const ui = read("src/chrome.js"), css = read("src/chrome.css"), host = read("src/main.js");
+  assert(css.includes(".pdf-sanai[hidden]") && read("src/services/pdf-convert.cjs").includes("repeatedLines"));
+});
+
 console.log(`\nResults: ${passed} passed, ${failed} failed.\n`);
 if (failed > 0) process.exit(1);

@@ -85,10 +85,7 @@
     </div>
     <div class="top-right">
       <div class="top-dock-pill">
-        <button class="icon-btn sm shield-btn" id="tShield" aria-label="Adblock and Tracking Protection" title="Adblock & Tracking Protection">
-          <span id="tShieldIcon"></span>
-          <span class="shield-badge" id="tShieldCount" hidden>0</span>
-        </button>
+        
         <button class="icon-btn sm" id="tSplit" aria-label="Split View" title="Split View (Alt+S)"></button>
         <button class="icon-btn sm" id="tPasswords" aria-label="Password Manager" title="Password Managers"></button>
         <button class="icon-btn sm" id="tCmd" aria-label="Command Bar" title="Command Bar (Ctrl+K)"></button>
@@ -225,19 +222,12 @@
         <div class="player-dots" id="mediaDots" hidden></div>
       </div>
 
-      <!-- SECTION 5 — Extensions Dock (VPN, Adblock, Dock, Split View, Password Manager, Customize Dock) -->
+      <!-- SECTION 5 — Extensions Dock (uBlock Origin Lite, Dock, Split View, Bitwarden, Customize Dock) -->
       <section class="sb-card ext-dock-card" id="extDockCard" aria-label="Extensions dock">
         <div class="ext-dock-label">EXTENSIONS</div>
         <div class="foot-dock" id="extDockGrid">
-          <button class="dock-btn ds-tooltip" id="vpnBtn" data-dock="vpn" data-tooltip="VPN & Proxy" aria-label="VPN and network privacy" title="VPN & Network Privacy">
-            <span class="dock-ic" id="vpnIcon"></span>
-            <span class="dock-txt">VPN</span>
-          </button>
-          <button class="dock-btn shield-btn ds-tooltip" id="shieldBtn" data-dock="adblock" data-tooltip="Adblock" aria-label="Adblock and tracking protection" title="Adblock & Tracking Protection">
-            <span class="dock-ic" id="shieldIcon"></span>
-            <span class="dock-txt">Adblock</span>
-            <span class="shield-badge" id="shieldCount" hidden>0</span>
-          </button>
+          
+          <button class="dock-btn ds-tooltip" id="ublockBtn" data-dock="ublock" aria-label="uBlock Origin Lite" data-tooltip="uBlock Origin Lite"><span class="dock-ic"></span><span class="dock-txt">uBlock Origin Lite</span></button>
           <button class="dock-btn ds-tooltip" id="dockMenuBtn" data-dock="dock" data-tooltip="Dock" aria-label="Quick dock tools" title="Dock — Quick Tools & Bookmarks">
             <span class="dock-ic" id="dockMenuIcon"></span>
             <span class="dock-txt">Dock</span>
@@ -246,10 +236,7 @@
             <span class="dock-ic" id="splitIcon"></span>
             <span class="dock-txt">Split View</span>
           </button>
-          <button class="dock-btn ds-tooltip" id="passwordsBtn" data-dock="passwords" data-tooltip="Password Manager" aria-label="Password Manager" title="Password Managers">
-            <span class="dock-ic" id="passwordsIcon"></span>
-            <span class="dock-txt">Passwords</span>
-          </button>
+          <button class="dock-btn ds-tooltip" id="bitwardenBtn" data-dock="bitwarden" aria-label="Bitwarden" data-tooltip="Bitwarden"><span class="dock-ic"></span><span class="dock-txt">Bitwarden</span></button>
           <button class="dock-btn ds-tooltip" id="customizeDockBtn" data-dock="customize" data-tooltip="Customize Dock" aria-label="Customize Dock and Sidebar Style" title="Customize Dock & Sidebar Style">
             <span class="dock-ic" id="customizeDockIcon"></span>
             <span class="dock-txt">Customize Dock</span>
@@ -368,17 +355,6 @@
         <button class="icon-btn sm" id="gClose" aria-label="Close peek" title="Close (Esc)">&#x2715;</button>
       </div>
     </div>
-  </div>
-</div>
-
-<!-- VPN & Network Privacy Modal (Honest network status + reputable VPN extensions) -->
-<div class="backdrop" id="vpnBack">
-  <div class="card" style="max-width:460px;padding:var(--space-5);display:flex;flex-direction:column;gap:var(--space-3)">
-    <div style="display:flex;justify-content:space-between;align-items:center">
-      <h3 style="font-size:var(--text-15);font-weight:var(--weight-semibold)">VPN &amp; Network Privacy</h3>
-      <button class="icon-btn sm" id="vpnClose" aria-label="Close VPN panel">&#x2715;</button>
-    </div>
-    <div id="vpnBody" style="display:flex;flex-direction:column;gap:var(--space-3)"></div>
   </div>
 </div>
 

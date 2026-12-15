@@ -6,12 +6,14 @@ const STATUS_META = {
   away: { label: "Away" },
   busy: { label: "Do Not Disturb" }
 };
+const STORE_BUTTONS = [
+  { id: "ublock", label: "uBlock Origin Lite", el: "ublockBtn", storeId: "ddkjiahejlhfcafbddmgiahcphecmpfh", fallback: "shield" },
+  { id: "bitwarden", label: "Bitwarden", el: "bitwardenBtn", storeId: "nngceckbapebfimnlniiiahkandclblb", fallback: "password" }
+];
 const DOCK_CATALOG = [
-  { id: "vpn", label: "VPN", el: "vpnBtn" },
-  { id: "adblock", label: "Adblock", el: "shieldBtn" },
+  ...STORE_BUTTONS,
   { id: "dock", label: "Dock", el: "dockMenuBtn" },
   { id: "split", label: "Split View", el: "splitBtn" },
-  { id: "passwords", label: "Passwords", el: "passwordsBtn" },
   { id: "customize", label: "Customize Dock", el: "customizeDockBtn" },
   { id: "ram", label: "Free RAM", el: "ramBtn" },
   { id: "pdf", label: "PDF Viewer", el: "pdfBtn" },
@@ -20,7 +22,7 @@ const DOCK_CATALOG = [
   { id: "extensions", label: "Extensions", el: "extDockBtn" },
   { id: "settings", label: "Settings", el: "cog" }
 ];
-const DEFAULT_DOCK_ITEMS = ["vpn", "adblock", "dock", "split", "passwords", "customize"];
+const DEFAULT_DOCK_ITEMS = ["ublock", "dock", "split", "bitwarden", "customize"];
 let draggedSpaceId = null;
 let cachedNetStatus = null;
 let pendingStagedExt = null;
@@ -369,7 +371,32 @@ function renderInstalledExtensionsDock() {
 
   const MAX_DOCK_BUTTONS = 9;
   const visibleBuiltins = [...grid.querySelectorAll(".dock-btn:not(.ext-dyn-btn)")].filter(el => !el.hidden);
-  const pinned = getOrderedInstalledExtensions().filter(e => e.enabled !== false && e.pinnedToDock !== false);
+  const all = getOrderedInstalledExtensions();
+  const reserved = new Set();
+  for (const item of STORE_BUTTONS) {
+    const button = $(item.el);
+    const ext = all.find(e => e.storeId === item.storeId || e.id === item.storeId);
+    if (ext) reserved.add(ext.id);
+    const name = ext ? item.label : "Install " + item.label;
+    button.dataset.tooltip = name;
+    button.setAttribute("aria-label", name);
+    const src = ext && pickExtIconForDpr(ext);
+    const holder = button.querySelector(".dock-ic");
+    if (src) {
+      const img = new Image(20, 20);
+      img.src = src;
+      img.alt = "";
+      holder.replaceChildren(img);
+    } else holder.replaceChildren(icon(item.fallback, {size:20}));
+    button.onclick = async () => {
+      if (!ext) return startStoreInstallWithPrompt(item.storeId);
+      if (!ext.enabled || !ext.popup) return openExtDetailsModal(ext);
+      const {left, top, width, height} = button.getBoundingClientRect();
+      const result = await window.argon.openExtensionPopup(ext.id, {left, top, width, height});
+      if (result?.error) showToast(result.error);
+    };
+  }
+  const pinned = all.filter(e => !reserved.has(e.id) && e.enabled !== false && e.pinnedToDock !== false);
   if (!pinned.length) return;
 
   const remainingSlots = Math.max(0, MAX_DOCK_BUTTONS - visibleBuiltins.length);
@@ -485,6 +512,10 @@ function openExtPermissionPrompt(staged) {
   meta.append(dsEl("div", "stitle", `${staged.name} (v${staged.version})`), dsEl("div", "sdesc", `Manifest V${staged.manifestVersion} · Source: ${staged.source === "store" ? "Chrome Web Store" : "Local CRX/ZIP"}`));
   top.append(ic, meta);
   body.append(top);
+  const limited = (staged.rawPermissions || []).filter(x => ["proxy", "nativeMessaging", "declarativeNetRequest", "webRequestBlocking", "identity"].includes(x));
+  body.append(dsEl("p", "p3-note", limited.length
+    ? "Some requested features may not work in Argon: " + limited.join(", ")
+    : "Argon supports some Chrome features. Check that this extension works after installing."));
   if (staged.description) body.append(dsEl("p", "p3-note", staged.description));
 
   body.append(dsEl("div", "p3-subhead", "Requested Permissions"));
@@ -514,6 +545,7 @@ function openExtDetailsModal(ext) {
   );
   top.append(ic, meta);
   body.append(top);
+  body.append(dsEl("p", "p3-note", ext.enabled === false ? "Disabled" : ext.health || "Checking availability…"));
   if (ext.description) body.append(dsEl("p", "p3-note", ext.description));
 
   const g = dsEl("div", "sgroup");
@@ -540,7 +572,7 @@ function openExtDetailsModal(ext) {
 
 function renderDockVisibility() {
   const raw = Array.isArray(ST?.settings?.dockItems)
-    ? ST.settings.dockItems.map(x => x === "shield" ? "adblock" : x)
+    ? ST.settings.dockItems
     : DEFAULT_DOCK_ITEMS;
   const set = new Set(raw);
   for (const item of DOCK_CATALOG) {
@@ -1462,14 +1494,6 @@ function render() {
   renderPlayer();
 
   const cur = ST.tabs.find(t => t.id === ST.activeTabId);
-  const bc = cur?.blockedCount || 0;
-  $("shieldCount").hidden = bc === 0;
-  $("shieldCount").textContent = bc > 99 ? "99+" : String(bc);
-  if ($("tShieldCount")) {
-    $("tShieldCount").hidden = bc === 0;
-    $("tShieldCount").textContent = bc > 99 ? "99+" : String(bc);
-  }
-
   const cwsMatch = cur?.url && cur.url.match(/chromewebstore\.google\.com\/detail\/[^/]+\/([a-p]{32})/i);
   detectedCwsId = cwsMatch ? cwsMatch[1].toLowerCase() : null;
   $("cwsBanner").hidden = !detectedCwsId;
@@ -1532,7 +1556,7 @@ function render() {
 
   if (isNewTab) {
     $("ntPrivateBadge").hidden = !cur.isPrivate;
-    const anyModalOpen = ["paletteBack", "onboardBack", "customCssBack", "profileBack", "profileStartupBack", "authModalBack", "p3DialogBack", "customizeDockBack", "vpnBack", "extPermBack", "extDetailBack", "iconPickerBack"].some(id => $(id)?.classList.contains("open"));
+    const anyModalOpen = ["paletteBack", "onboardBack", "customCssBack", "profileBack", "profileStartupBack", "authModalBack", "p3DialogBack", "customizeDockBack", "extPermBack", "extDetailBack", "iconPickerBack"].some(id => $(id)?.classList.contains("open"));
     if (document.activeElement !== $("ntInput") && !anyModalOpen) {
       $("ntInput").value = ""; $("ntSuggest").hidden = true;
       setTimeout(() => $("ntInput").focus(), 20);
@@ -2610,46 +2634,6 @@ function renderAppearanceControls(sec) {
   sec.append(ntg);
 }
 
-async function openVpnPanel() {
-  openModal("vpnBack", async () => {
-    const body = $("vpnBody");
-    body.replaceChildren(dsEl("p", "p3-note", "Checking network & proxy configuration…"));
-    let info = { webrtcPolicy: "disable_non_proxied_udp", httpsFirst: Boolean(ST?.settings?.httpsFirst), proxyInfo: "DIRECT", proxyActive: false, vpnExtensions: [] };
-    try { info = await window.argon.getNetworkPrivacyStatus(); cachedNetStatus = info; } catch (e) {}
-
-    body.replaceChildren();
-    const g = dsEl("div", "sgroup");
-    const statusRow = dsEl("div", "srow");
-    const sl = dsEl("div");
-    sl.append(dsEl("div", "stitle", "Connection / Proxy"), dsEl("div", "sdesc", info.proxyActive ? `Active proxy: ${info.proxyInfo}` : "Direct connection (no system VPN/proxy detected by Chromium)"));
-    statusRow.append(sl, dsEl("span", `ds-badge ${info.proxyActive ? "is-ok" : ""}`, info.proxyActive ? "Proxied" : "Direct"));
-    g.append(statusRow);
-
-    const rtcRow = dsEl("div", "srow");
-    const rl = dsEl("div"); rl.append(dsEl("div", "stitle", "WebRTC IP Leak Protection"), dsEl("div", "sdesc", `Policy: ${info.webrtcPolicy}`));
-    rtcRow.append(rl, dsEl("span", "ds-badge is-ok", "Active"));
-    g.append(rtcRow);
-
-    g.append(makeToggleRow("HTTPS-First Upgrades", "Automatically upgrades insecure HTTP navigations to HTTPS", info.httpsFirst, (v) => window.argon.saveSetting("httpsFirst", v)));
-    body.append(g);
-
-    body.append(dsEl("p", "p3-note", "Argon does not bundle a fake built-in VPN. Use a trusted OS-level VPN (e.g., WireGuard, Proton VPN, Mullvad) or install a verified VPN browser extension below."));
-    const extsBox = dsEl("div", "p3-actions");
-    extsBox.append(
-      dsButton("Search VPN Extensions in Store", "primary", () => {
-        closeModals();
-        window.argon.createTab("https://chromewebstore.google.com/search/vpn", { active: true });
-      }),
-      dsButton("Manage Extensions", "secondary", () => {
-        closeModals();
-        activeSettingsSection = "Extensions";
-        window.argon.createTab("argon://settings", { active: true });
-      })
-    );
-    body.append(extsBox);
-  });
-}
-
 function openDockQuickMenu(e) {
   e.preventDefault(); e.stopPropagation();
   const rect = e.currentTarget.getBoundingClientRect();
@@ -2694,7 +2678,7 @@ function openCustomizeDockModal() {
 
     body.append(dsSectionHeader("Extensions Dock Items"));
     const dGrid = dsEl("div", "p3-perm-grid");
-    const current = new Set(Array.isArray(S.dockItems) ? S.dockItems.map(x => x === "shield" ? "adblock" : x) : DEFAULT_DOCK_ITEMS);
+    const current = new Set(Array.isArray(S.dockItems) ? S.dockItems : DEFAULT_DOCK_ITEMS);
     for (const item of DOCK_CATALOG) {
       const lbl = dsEl("label", "p3-perm-item");
       const cb = document.createElement("input");
@@ -3949,7 +3933,7 @@ function editActiveAddress() {
 }
 function closeModals() {
   addressTarget = null;
-  ["paletteBack", "spaceBack", "panelBack", "readerBack", "folderBack", "onboardBack", "shieldBack", "customCssBack", "profileBack", "profileStartupBack", "authModalBack", "p3DialogBack", "customizeDockBack", "vpnBack", "extPermBack", "extDetailBack", "iconPickerBack"].forEach(id => {
+  ["paletteBack", "spaceBack", "panelBack", "readerBack", "folderBack", "onboardBack", "shieldBack", "customCssBack", "profileBack", "profileStartupBack", "authModalBack", "p3DialogBack", "customizeDockBack", "extPermBack", "extDetailBack", "iconPickerBack"].forEach(id => {
     if ($(id)) $(id).classList.remove("open");
   });
   window.argon.setOverlayOpen(false);
@@ -4127,16 +4111,12 @@ function renderIconPickerGrid(query) {
  ["ramIcon", "bolt", null], 
  ["pdfIcon", "pdf", null],
  ["toolsIcon", "tools", null],
- ["vpnIcon", "vpn", null],
  ["dockMenuIcon", "dock", null],
  ["splitIcon", "split", null],
  ["searchIcon", "search", null],
  ["cogIcon", "settings", null],
- ["shieldIcon", "shield", null],
- ["passwordsIcon", "password", null],
  ["extDockIcon", "extension", null],
  ["customizeDockIcon", "tune", null],
- ["tShieldIcon", "shield", null],
  ["tPasswords", "password", () => { activeSettingsSection = "Privacy & Security"; window.argon.createTab("argon://settings", { active: true }); }],
  ["tCustomize", "tune", openCustomizeDockModal],
  ["gBack", "back", () => window.argon.glanceNav("back")],
@@ -4147,7 +4127,7 @@ function renderIconPickerGrid(query) {
  ["pdfRotate", "rotate", () => { pdfRot = (pdfRot + 90) % 360; renderPdfViewer(); }],
  ["pdfDark", "dark", () => { pdfInverted = !pdfInverted; renderPdfViewer(); }],
  ["pdfPrintBtn", "print", () => window.print()]
-].forEach(([id, ic, fn]) => { if (!$(id)) return; const isDock = /Icon$/.test(id) && id !== "tShieldIcon"; $(id).replaceChildren(icon(ic, { size: isDock ? 20 : 16 })); if (typeof fn === "function") $(id).onclick = fn; });
+].forEach(([id, ic, fn]) => { if (!$(id)) return; const isDock = /Icon$/.test(id); $(id).replaceChildren(icon(ic, { size: isDock ? 20 : 16 })); if (typeof fn === "function") $(id).onclick = fn; });
 
 $("profileBtn").onclick = openProfileMenu;
 $("topProfileBtn").onclick = openProfileMenu;
@@ -4164,15 +4144,11 @@ $("foldedSpacePill").oncontextmenu = e => {
   if (sp) openSpaceContextMenu(e, sp);
 };
 
-$("vpnBtn").onclick = openVpnPanel;
-$("vpnClose").onclick = closeModals;
+
 $("dockMenuBtn").onclick = openDockQuickMenu;
-$("shieldBtn").onclick = openShieldModal;
-$("tShield").onclick = openShieldModal;
 $("ramBtn").onclick = () => window.argon.freeRamNow();
 $("pdfBtn").onclick = () => window.argon.openPdfDialog();
 $("splitBtn").onclick = () => window.argon.toggleSplit();
-$("passwordsBtn").onclick = () => { activeSettingsSection = "Privacy & Security"; window.argon.createTab("argon://settings", { active: true }); };
 $("extDockBtn").onclick = () => { activeSettingsSection = "Extensions"; window.argon.createTab("argon://settings", { active: true }); };
 $("pill").onclick = openPalette;
 $("cog").onclick = () => window.argon.createTab("argon://settings", { active: true });
@@ -4238,7 +4214,7 @@ $("authPassInput").onkeydown = e => { if (e.key === "Enter") $("authPassBtn").cl
 
 $("readerClose").onclick = closeModals;
 
-["paletteBack", "spaceBack", "panelBack", "readerBack", "folderBack", "shieldBack", "customCssBack", "profileBack", "authModalBack", "p3DialogBack", "customizeDockBack", "vpnBack", "extPermBack", "extDetailBack", "iconPickerBack"].forEach(id => {
+["paletteBack", "spaceBack", "panelBack", "readerBack", "folderBack", "shieldBack", "customCssBack", "profileBack", "authModalBack", "p3DialogBack", "customizeDockBack", "extPermBack", "extDetailBack", "iconPickerBack"].forEach(id => {
   $(id).onclick = e => {
     if (e.target === $(id)) {
       if (id === "customCssBack" && ccCurrentHost) window.argon.clearPreviewCustomCss(ccCurrentHost);

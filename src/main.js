@@ -217,7 +217,7 @@ const DEFAULT_SETTINGS = {
   layout: "sidebar",        // "sidebar" | "icons" | "top"
   sidebarSide: "left",
   sidebarWidth: 268,
-  dockItems: ["vpn", "adblock", "dock", "split", "passwords", "customize"],
+  dockItems: ["ublock", "dock", "split", "bitwarden", "customize"],
   extraDockOpen: false,
   sidebarAutoHide: false,
   roundedCard: true,
@@ -1027,8 +1027,8 @@ function loadPersisted() {
         if (!Array.isArray(state.settings.dockItems)) {
           state.settings.dockItems = [...DEFAULT_SETTINGS.dockItems];
         } else {
-          // Migrate legacy "shield" id -> "adblock" and deduplicate entries
-          state.settings.dockItems = [...new Set(state.settings.dockItems.map(x => x === "shield" ? "adblock" : x))];
+          // Preserve custom ordering while replacing retired buttons.
+          state.settings.dockItems = migrateDockItems(state.settings.dockItems);
         }
         if (raw.settings.solidColor && !raw.settings.solidColorLight && !raw.settings.solidColorDark) {
           state.settings.solidColorLight = raw.settings.solidColor;
@@ -1576,6 +1576,11 @@ function configureSession(ses, isPrivate = false) {
 }
 
 // Profile-scoped session partitioning (Issue 5)
+function migrateDockItems(items) {
+  const renamed = new Map([["adblock","ublock"], ["shield","ublock"], ["passwords","bitwarden"]]);
+  return [...new Set(items.filter(x => x !== "vpn").map(x => renamed.get(x) || x))];
+}
+
 function getPartition(spaceId, isPrivate = false, tabId = 0, profileId = currentProfileId) {
   const pid = sanitizeProfileId(profileId);
   if (isPrivate) {
@@ -2703,47 +2708,57 @@ async function unloadExtensionFromSession(ses, extId) {
   try {
     if (ses.extensions?.removeExtension) await ses.extensions.removeExtension(extId);
     else if (typeof ses.removeExtension === "function") ses.removeExtension(extId);
-  } catch (e) {}
+  } catch (e) { console.warn("Extension could not be unloaded", extId, e.message); }
+}
+
+function isolatedExtensionSessions() {
+  const prefix = "persist:argon-p-" + sanitizeProfileId(currentProfileId) + "-space-";
+  return [...new Set([
+    ...state.spaces.filter(sp => sp.isolated).map(sp => session.fromPartition(prefix + sp.id)),
+    ...Array.from(views.values()).filter(v => !v.webContents.isDestroyed())
+      .map(v => v.webContents.session).filter(ses => ses.isPersistent())
+  ])].filter(ses => ses !== session.fromPartition("persist:argon-p-" + sanitizeProfileId(currentProfileId) + "-shared"));
 }
 
 async function loadExtensionIntoSession(ses, dir) {
-  if (ses.extensions?.loadExtension) return await ses.extensions.loadExtension(dir, { allowFileAccess: true });
-  return await ses.loadExtension(dir, { allowFileAccess: true });
+  const loaded = ses.extensions?.getAllExtensions?.().find(ext => ext.path && path.resolve(ext.path) === path.resolve(dir));
+  if (loaded) return loaded;
+  if (ses.extensions?.loadExtension) return await ses.extensions.loadExtension(dir, { allowFileAccess: false });
+  return await ses.loadExtension(dir, { allowFileAccess: false });
 }
 
 async function loadAllSavedExtensions() {
-  const ses = session.fromPartition(`persist:argon-p-${sanitizeProfileId(currentProfileId)}-shared`);
-  const privSes = privatePartition ? session.fromPartition(privatePartition) : null;
-  state.loadedExtensions = [];
-
-  for (const dir of state.extensionPaths) {
-    if (!fs.existsSync(dir)) continue;
-    const info = extMgr.inspectExtensionManifest(dir);
-    if (!info.ok) continue;
-
-    const prevKey = Object.keys(state.extensionMeta).find(k => state.extensionMeta[k]?.path === dir);
-    const prevMeta = prevKey ? state.extensionMeta[prevKey] : {};
-    const shouldEnable = prevMeta.enabled !== false;
-
-    if (!shouldEnable) {
-      const rec = buildExtRecord(null, dir, info, prevMeta);
-      state.extensionMeta[rec.id] = rec;
-      continue;
-    }
+  const ctx = activeCtx, profile = state;
+  const shared = session.fromPartition(`persist:argon-p-${sanitizeProfileId(currentProfileId)}-shared`);
+  const spaces = isolatedExtensionSessions();
+  const loaded = [];
+  for (const dir of [...profile.extensionPaths]) {
+    const prev = Object.values(profile.extensionMeta).find(x => x.path === dir);
+    if (prev?.enabled === false) continue;
     try {
-      const ext = await loadExtensionIntoSession(ses, dir);
-      const rec = buildExtRecord(ext, dir, info, { ...prevMeta, id: ext.id });
-      if (prevKey && prevKey !== ext.id) delete state.extensionMeta[prevKey];
-      state.extensionMeta[ext.id] = rec;
-      state.loadedExtensions.push(rec);
-      if (privSes && rec.allowInPrivate) {
-        // Electron 35 requires persistent partitions for loadExtension; catch cleanly on in-memory private sessions
-        try { await loadExtensionIntoSession(privSes, dir); } catch (e) {}
+      const info = extMgr.inspectExtensionManifest(dir);
+      if (!info.ok) throw new Error(info.error || "Missing extension files");
+      const ext = await loadExtensionIntoSession(shared, dir);
+      const rec = buildExtRecord(ext, dir, info, { ...prev, id: ext.id });
+      if (prev && prev.id !== ext.id) delete profile.extensionMeta[prev.id];
+      profile.extensionMeta[ext.id] = rec;
+      rec.health = "Loaded";
+      if (rec.allowInPrivate) rec.health += " · Private tabs unavailable";
+      for (const ses of spaces) {
+        try { await loadExtensionIntoSession(ses, dir); }
+        catch (err) {
+          rec.health = "Could not load in one or more workspaces";
+          console.warn(rec.name, err.message);
+        }
       }
-    } catch (e) {}
+      loaded.push(rec);
+    } catch (err) {
+      if (prev) prev.health = "Could not load. Check the extension files.";
+      console.warn("Extension load failed", path.basename(dir), err.message);
+    }
   }
-  savePersisted(true);
-  broadcastState(true);
+  profile.loadedExtensions = loaded;
+  withContext(ctx, () => { savePersisted(true); broadcastState(true); });
 }
 
 async function stageCrxFromStore(input) {
@@ -2831,10 +2846,9 @@ async function confirmStagedExtension(stageId) {
     fs.mkdirSync(EXT_DIR, { recursive: true });
     if (fs.existsSync(dest)) fs.rmSync(dest, { recursive: true, force: true });
     fs.renameSync(stg.dir, dest);
-    if (!state.extensionPaths.includes(dest)) state.extensionPaths.push(dest);
-
     const ses = session.fromPartition(`persist:argon-p-${sanitizeProfileId(currentProfileId)}-shared`);
     const ext = await loadExtensionIntoSession(ses, dest);
+    if (!state.extensionPaths.includes(dest)) state.extensionPaths.push(dest);
     const rec = buildExtRecord(ext, dest, stg.info, { id: ext.id, source: stg.source, storeId: stg.storeId, pinnedToDock: true, enabled: true });
     state.extensionMeta[ext.id] = rec;
     if (!state.settings.extDockOrder.includes(ext.id)) state.settings.extDockOrder.push(ext.id);
@@ -2991,6 +3005,11 @@ function closeActiveExtPopup() {
 }
 
 function openExtensionPopupWindow(extId, anchor = null) {
+  const active = state.tabs.find(t => t.id === state.activeTabId);
+  if (active?.isPrivate) {
+    toast("Extensions are unavailable in private tabs.");
+    return {ok:false, error:"Private tab"};
+  }
   const rec = state.extensionMeta[extId];
   if (!rec || !rec.enabled) { toast("Extension is still loading or disabled"); return { ok: false, error: "Extension is disabled or not found" }; }
   if (!rec.popup) return { ok: false, error: "This extension has no popup UI" };
@@ -3041,7 +3060,7 @@ function openExtensionPopupWindow(extId, anchor = null) {
     parent: mainWin || undefined,
     backgroundColor: isLight ? "#FFFFFF" : "#14171B",
     webPreferences: {
-      partition: getPartition(state.currentSpace, false, 0, currentProfileId),
+      session: views.get(active?.id)?.webContents.session || session.fromPartition(getPartition(state.currentSpace, false, 0, currentProfileId)),
       contextIsolation: true,
       sandbox: true
     }
@@ -3103,7 +3122,10 @@ function openExtensionPopupWindow(extId, anchor = null) {
   popupWin.loadURL(popupUrl).then(() => {
     setTimeout(measureAndPosition, 90);
     setTimeout(() => { if (!popupWin.isDestroyed()) measureAndPosition(); }, 420);
-  }).catch(() => closeActiveExtPopup());
+  }).catch(error => {
+    console.warn("Extension popup failed", rec.name, error.message);
+    if (activeExtPopupWin === popupWin) { closeActiveExtPopup(); toast("This extension could not open its panel."); }
+  });
 
   popupWin.on("blur", () => closeActiveExtPopup());
   popupWin.on("closed", () => { if (activeExtPopupWin === popupWin) activeExtPopupWin = null; });
@@ -3470,7 +3492,7 @@ ipcMain.handle("argon:toggleMedia", (e, id) => withContext(contextForEvent(e), (
 ipcMain.handle("argon:switchSpace", (e, id) => withContext(contextForEvent(e), () => switchSpace(id)));
 ipcMain.handle("argon:addSpace", (e, name, color, emoji, isolated) => withContext(contextForEvent(e), () => {
   const sp = { id: "s" + Date.now(), name: String(name || "Space").slice(0, 24), color: color || "#e4e4e7", emoji: String(emoji || "").slice(0, 4), isolated: !!isolated };
-  state.spaces.push(sp); savePersisted(); switchSpace(sp.id);
+  state.spaces.push(sp); savePersisted(); switchSpace(sp.id); if (sp.isolated) return loadAllSavedExtensions();
 }));
 ipcMain.handle("argon:updateSpace", (e, id, patch) => withContext(contextForEvent(e), () => {
   const sp = state.spaces.find(s => s.id === id);
@@ -3478,7 +3500,7 @@ ipcMain.handle("argon:updateSpace", (e, id, patch) => withContext(contextForEven
   if (patch.name) sp.name = String(patch.name).slice(0, 24);
   if (patch.color) sp.color = patch.color;
   if (patch.emoji !== undefined) sp.emoji = String(patch.emoji).slice(0, 4);
-  if (typeof patch.isolated === "boolean") sp.isolated = patch.isolated;
+  if (typeof patch.isolated === "boolean") { sp.isolated = patch.isolated; if (sp.isolated) return loadAllSavedExtensions(); }
   savePersisted(); broadcastState(true);
 }));
 ipcMain.handle("argon:deleteSpace", (e, id) => withContext(contextForEvent(e), () => {
@@ -3711,7 +3733,7 @@ ipcMain.handle("argon:loadExtension", (e) => withContext(contextForEvent(e), asy
   if (res.canceled || !res.filePaths.length) return;
   const dir = res.filePaths[0];
   if (!state.extensionPaths.includes(dir)) state.extensionPaths.push(dir);
-  savePersisted(); await loadAllSavedExtensions(); toast("Loaded extension");
+  savePersisted(); await loadAllSavedExtensions(); toast(state.loadedExtensions.some(x => x.path === res.filePaths[0]) ? "Loaded extension" : "Extension could not load. Check its files.");
 }));
 ipcMain.handle("argon:stageStoreExtension", (e, input) => withContext(contextForEvent(e), () => stageCrxFromStore(input)));
 ipcMain.handle("argon:stageCrxFile", (e) => withContext(contextForEvent(e), () => stageLocalCrxFile()));
@@ -3723,11 +3745,15 @@ ipcMain.handle("argon:toggleExtensionEnabled", (e, extId, enabled) => withContex
   rec.enabled = Boolean(enabled);
   const ses = session.fromPartition(`persist:argon-p-${sanitizeProfileId(currentProfileId)}-shared`);
   if (!rec.enabled) {
-    await unloadExtensionFromSession(ses, extId);
+    await Promise.all([ses, ...isolatedExtensionSessions()].map(target => unloadExtensionFromSession(target, extId)));
     if (privatePartition) await unloadExtensionFromSession(session.fromPartition(privatePartition), extId);
   }
   savePersisted();
   await loadAllSavedExtensions();
+  if (rec.enabled && !state.loadedExtensions.some(x => x.id === extId)) {
+    toast("Could not enable " + rec.name);
+    return { ok: false, error: "Extension failed to load" };
+  }
   toast(`${rec.enabled ? "Enabled" : "Disabled"} ${rec.name}`);
   return { ok: true };
 }));
@@ -3783,7 +3809,7 @@ ipcMain.handle("argon:removeExtension", (e, id) => withContext(contextForEvent(e
   const rec = state.extensionMeta[id] || state.loadedExtensions.find(x => x.id === id);
   if (!rec) return { ok: false };
   const ses = session.fromPartition(`persist:argon-p-${sanitizeProfileId(currentProfileId)}-shared`);
-  await unloadExtensionFromSession(ses, id);
+  await Promise.all([ses, ...isolatedExtensionSessions()].map(target => unloadExtensionFromSession(target, id)));
   if (privatePartition) await unloadExtensionFromSession(session.fromPartition(privatePartition), id);
   const sid = rec.storeId || (/^[a-p]{32}$/.test(rec.id) ? rec.id : "");
   if (sid && !state.preinstalledRemoved.includes(sid)) state.preinstalledRemoved.push(sid);
@@ -3821,6 +3847,9 @@ ipcMain.handle("argon:removeWebApp", (e, appId) => withContext(contextForEvent(e
 }));
 ipcMain.on("argon:cwsRequestInstall", (event, extId) => withContext(contextForWebContents(event.sender), () => {
   if (!extId || !/^[a-p]{32}$/i.test(String(extId))) return;
+  const current = event.sender.getURL();
+  if (!current.startsWith("https://chromewebstore.google.com/detail/") ||
+      parseChromeExtensionId(current) !== String(extId).toLowerCase()) return;
   if (mainWin && !mainWin.isDestroyed()) {
     mainWin.webContents.send("argon:command", "cwsInstall", String(extId).toLowerCase());
   }

@@ -1,39 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="900" height="300" viewBox="0 0 900 300" role="img" aria-label="Terminal showing how to install and run Argon from source">
-  <defs>
-    <clipPath id="c1"><rect x="40" y="70" width="0" height="26"><animate attributeName="width" values="0;760;760;760" keyTimes="0;0.10;0.9;1" dur="14s" repeatCount="indefinite"/></rect></clipPath>
-    <clipPath id="c2"><rect x="40" y="104" width="0" height="26"><animate attributeName="width" values="0;0;760;760;760" keyTimes="0;0.12;0.18;0.9;1" dur="14s" repeatCount="indefinite"/></rect></clipPath>
-    <clipPath id="c3"><rect x="40" y="138" width="0" height="26"><animate attributeName="width" values="0;0;760;760;760" keyTimes="0;0.22;0.30;0.9;1" dur="14s" repeatCount="indefinite"/></rect></clipPath>
-    <clipPath id="c4"><rect x="40" y="172" width="0" height="26"><animate attributeName="width" values="0;0;760;760;760" keyTimes="0;0.34;0.40;0.9;1" dur="14s" repeatCount="indefinite"/></rect></clipPath>
-    <style>
-      .m { font-family: 'Cascadia Code', 'Consolas', 'SF Mono', monospace; font-size: 18px; }
-      .p { fill: #8a8a92; }
-      .c { fill: #f4f4f5; }
-      .ok { fill: #a1e3a1; }
-      .dim { fill: #6f6f76; }
-      .fadein { opacity: 0; }
-    </style>
-  </defs>
-
-  <rect width="900" height="300" rx="14" fill="#0b0b0d" stroke="#2a2a30"/>
-  <rect width="900" height="40" rx="14" fill="#17171a"/>
-  <rect y="26" width="900" height="14" fill="#17171a"/>
-  <circle cx="26" cy="20" r="6" fill="#ff5f57"/>
-  <circle cx="48" cy="20" r="6" fill="#febc2e"/>
-  <circle cx="70" cy="20" r="6" fill="#28c840"/>
-  <text x="450" y="25" text-anchor="middle" class="m dim" style="font-size:13px">argon - powershell</text>
-
-  <g clip-path="url(#c1)"><text x="40" y="90" class="m"><tspan class="p">$ </tspan><tspan class="c">git clone github.com/Jaimintrv21/ARGON_browser</tspan></text></g>
-  <g clip-path="url(#c2)"><text x="40" y="124" class="m"><tspan class="p">$ </tspan><tspan class="c">npm install</tspan></text></g>
-  <g clip-path="url(#c3)"><text x="40" y="158" class="m"><tspan class="p">$ </tspan><tspan class="c">npm test</tspan></text></g>
-  <g clip-path="url(#c4)"><text x="40" y="192" class="m"><tspan class="p">$ </tspan><tspan class="c">npm start</tspan></text></g>
-
-  <g class="fadein">
-    <animate attributeName="opacity" values="0;0;1;1;0" keyTimes="0;0.46;0.5;0.92;1" dur="14s" repeatCount="indefinite"/>
-    <text x="40" y="232" class="m"><tspan class="ok">&#10003;</tspan><tspan class="c"> Argon is running</tspan><tspan class="dim">  -  less noise, more web</tspan></text>
-  </g>
-
-  <!-- blinking cursor -->
-  <rect x="40" y="252" width="10" height="20" fill="#f4f4f5">
-    <animate attributeName="opacity" values="1;1;0;0" keyTimes="0;0.5;0.5;1" dur="1s" repeatCount="indefinite"/>
-  </rect>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="270" viewBox="0 0 1000 270" role="img" aria-label="Terminal: clone, install, test and start Argon">
+<rect width="1000" height="270" rx="16" fill="#0b0b0c" stroke="#fff" stroke-opacity="0.15"/><rect width="1000" height="40" rx="16" fill="#fff" opacity="0.05"/>
+<circle cx="24" cy="20" r="6" fill="#ff5f57"/><circle cx="46" cy="20" r="6" fill="#febc2e"/><circle cx="68" cy="20" r="6" fill="#28c840"/>
+<clipPath id="k0"><rect x="28" y="66" height="24" width="0"><animate attributeName="width" values="0;0;497;497;0" keyTimes="0;0.0000;0.0867;0.97;1" dur="15.0s" repeatCount="indefinite"/></rect></clipPath><text x="28" y="84" font-family="'Cascadia Code','Cascadia Mono',Consolas,'SF Mono',monospace" font-size="14" fill="#e4e4e7" clip-path="url(#k0)">$ git clone https://github.com/Jaimintrv21/ARGON_browser.git</text><clipPath id="k1"><rect x="28" y="96" height="24" width="0"><animate attributeName="width" values="0;0;342;342;0" keyTimes="0;0.1333;0.2200;0.97;1" dur="15.0s" repeatCount="indefinite"/></rect></clipPath><text x="28" y="114" font-family="'Cascadia Code','Cascadia Mono',Consolas,'SF Mono',monospace" font-size="14" fill="#e4e4e7" clip-path="url(#k1)">$ cd ARGON_browser &amp;&amp; npm install</text><clipPath id="k2"><rect x="28" y="126" height="24" width="0"><animate attributeName="width" values="0;0;88;88;0" keyTimes="0;0.2667;0.3533;0.97;1" dur="15.0s" repeatCount="indefinite"/></rect></clipPath><text x="28" y="144" font-family="'Cascadia Code','Cascadia Mono',Consolas,'SF Mono',monospace" font-size="14" fill="#e4e4e7" clip-path="url(#k2)">$ npm test</text><clipPath id="k3"><rect x="28" y="156" height="24" width="0"><animate attributeName="width" values="0;0;161;161;0" keyTimes="0;0.4000;0.4867;0.97;1" dur="15.0s" repeatCount="indefinite"/></rect></clipPath><text x="28" y="174" font-family="'Cascadia Code','Cascadia Mono',Consolas,'SF Mono',monospace" font-size="14" fill="#7ee787" clip-path="url(#k3)">  all suites passed</text><clipPath id="k4"><rect x="28" y="186" height="24" width="0"><animate attributeName="width" values="0;0;96;96;0" keyTimes="0;0.5333;0.6200;0.97;1" dur="15.0s" repeatCount="indefinite"/></rect></clipPath><text x="28" y="204" font-family="'Cascadia Code','Cascadia Mono',Consolas,'SF Mono',monospace" font-size="14" fill="#e4e4e7" clip-path="url(#k4)">$ npm start</text><clipPath id="k5"><rect x="28" y="216" height="24" width="0"><animate attributeName="width" values="0;0;153;153;0" keyTimes="0;0.6667;0.7533;0.97;1" dur="15.0s" repeatCount="indefinite"/></rect></clipPath><text x="28" y="234" font-family="'Cascadia Code','Cascadia Mono',Consolas,'SF Mono',monospace" font-size="14" fill="#7ee787" clip-path="url(#k5)">  Argon is running</text></svg>

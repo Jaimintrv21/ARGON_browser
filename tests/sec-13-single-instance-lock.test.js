@@ -50,7 +50,7 @@ assert(
 // --- 4. second-instance handler focuses the window --------------------------
 // Should call win.focus() or win.show() or similar
 const secondInstanceBlock = MAIN.match(
-  /app\.on\s*\(\s*["']second-instance["'][\s\S]{0,1500}?\n\}\)/
+  /app\.on\s*\(\s*["']second-instance["'][\s\S]{0,1500}?\n\s*\}\)/
 );
 const siBlock = secondInstanceBlock ? secondInstanceBlock[0] : "";
 assert(

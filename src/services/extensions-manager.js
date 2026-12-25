@@ -5,6 +5,7 @@
 
 const fs = require("fs");
 const path = require("path");
+const { isChromeWebStoreHost } = require("../lib/url-policy");
 
 // Verified Chrome Web Store IDs (checked against live Web Store URLs)
 const PREINSTALLED_EXTENSIONS = [
@@ -76,14 +77,7 @@ function buildCrxDownloadUrl(extId, chromeVersion = process.versions?.chrome || 
   return `https://clients2.google.com/service/update2/crx?response=redirect&os=${osName}&arch=${archName}&os_arch=${archName}&prod=chromium&prodchannel=unknown&prodversion=${encodeURIComponent(safeVer)}&acceptformat=crx2,crx3&x=id%3D${safeId}%26installsource%3Dondemand%26uc`;
 }
 
-function isChromeWebStoreHost(urlStr) {
-  try {
-    const h = new URL(String(urlStr || "")).hostname.toLowerCase();
-    return h === "chromewebstore.google.com" || h === "chrome.google.com" || h === "clients2.google.com";
-  } catch (e) {
-    return false;
-  }
-}
+// isChromeWebStoreHost — now imported from ../lib/url-policy.js (CLEAN-03)
 
 function readIconAsDataUrl(extDir, iconRelPath, fsImpl = fs) {
   if (!extDir || !iconRelPath || typeof iconRelPath !== "string") return "";

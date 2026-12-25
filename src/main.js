@@ -6,6 +6,7 @@ const http = require("http");
 const zlib = require("zlib");
 
 // Phase 3 modular services
+const { hostOf: normalizeHost } = require("./lib/url-policy");
 const passkeysSvc = require("./services/passkeys");
 const passwordMgrSvc = require("./services/password-managers");
 const biometricsSvc = require("./services/biometrics");
@@ -1587,13 +1588,7 @@ function extractUnreadCount(title) {
 /* ==========================================================================
    ISSUE 3 & ISSUE 4: KEEP AWAKE / NEVER SLEEP & AUTO-CLOSE ELIGIBILITY
    ========================================================================== */
-function normalizeHost(urlOrHost) {
-  if (!urlOrHost) return "";
-  try {
-    if (/^https?:\/\//i.test(urlOrHost)) return new URL(urlOrHost).hostname.toLowerCase();
-  } catch (e) {}
-  return String(urlOrHost).trim().toLowerCase().replace(/^https?:\/\//, "").split("/")[0].split(":")[0];
-}
+// normalizeHost — now imported as hostOf from ./lib/url-policy.js (CLEAN-03)
 
 function isDomainKeptAwake(urlOrHost, domains = state.keepAwakeDomains) {
   const host = normalizeHost(urlOrHost);

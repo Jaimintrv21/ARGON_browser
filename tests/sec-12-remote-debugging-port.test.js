@@ -82,8 +82,10 @@ const PKG = JSON.parse(
   fs.readFileSync(path.join(__dirname, "..", "package.json"), "utf8")
 );
 const scripts = Object.values(PKG.scripts || {}).join("\n");
+// Exclude references that are just test-file names (sec-12-…test.js)
+const stripped = scripts.replace(/sec-12[^\s]*/g, "");
 assert(
-  !scripts.includes("remote-debugging-port"),
+  !stripped.includes("remote-debugging-port"),
   '#7  package.json scripts do not pass --remote-debugging-port'
 );
 

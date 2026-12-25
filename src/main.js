@@ -179,7 +179,7 @@ try {
     : LEGACY_DATA_FILE;
   if (fs.existsSync(preFile)) {
     const pre = JSON.parse(fs.readFileSync(preFile, "utf8"));
-    if (pre?.settings?.developerTools === true && pre.settings.codingAgents === true) app.commandLine.appendSwitch("remote-debugging-port", "9222");
+    // SEC-12: removed CDP port switch (exposes all data to local processes; agents use MCP server)
   }
 } catch (e) {}
 
@@ -4171,7 +4171,7 @@ function applySettingEffects(k, v) {
       const wc = view.webContents;
       if (!wc.isDestroyed() && wc.isDevToolsOpened()) wc.closeDevTools();
     }
-    if (app.commandLine.hasSwitch("remote-debugging-port")) toast("Restart Argon to finish turning off remote debugging.");
+    // SEC-12: removed CDP port toast (switch no longer exists)
     savePersisted(true);
   }
   if (["glass", "theme", "solidColor", "solidColorLight", "solidColorDark", "solidColorSameInBoth"].includes(k)) applyWindowMaterial();

@@ -83,19 +83,26 @@ check(
 // 6. Permission check handler denies media by default
 check(
   "permission check denies media by default",
-  /setPermissionCheckHandler[\s\S]{0,1500}media/.test(mainSrc)
+  // Either directly checks media, or uses the PROMPT_PERMISSIONS set that includes media
+  /setPermissionCheckHandler[\s\S]{0,1500}media/.test(mainSrc) ||
+  (/setPermissionCheckHandler[\s\S]{0,1500}PROMPT_PERMISSIONS/.test(mainSrc) &&
+   /PROMPT_PERMISSIONS[\s\S]{0,500}media/.test(mainSrc))
 );
 
 // 7. Permission check handler denies geolocation by default
 check(
   "permission check denies geolocation by default",
-  /setPermissionCheckHandler[\s\S]{0,1500}geolocation/.test(mainSrc)
+  /setPermissionCheckHandler[\s\S]{0,1500}geolocation/.test(mainSrc) ||
+  (/setPermissionCheckHandler[\s\S]{0,1500}PROMPT_PERMISSIONS/.test(mainSrc) &&
+   /PROMPT_PERMISSIONS[\s\S]{0,500}geolocation/.test(mainSrc))
 );
 
 // 8. Permission check handler denies clipboard-read by default
 check(
   "permission check denies clipboard-read by default",
-  /setPermissionCheckHandler[\s\S]{0,1500}clipboard-read/.test(mainSrc)
+  /setPermissionCheckHandler[\s\S]{0,1500}clipboard-read/.test(mainSrc) ||
+  (/setPermissionCheckHandler[\s\S]{0,1500}PROMPT_PERMISSIONS/.test(mainSrc) &&
+   /PROMPT_PERMISSIONS[\s\S]{0,500}clipboard-read/.test(mainSrc))
 );
 
 // 9. A PROMPT_PERMISSIONS or similar set exists

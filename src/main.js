@@ -1265,21 +1265,37 @@ function applyWindowMaterial() {
   } catch (e) {}
 }
 
-function httpGetBuffer(url, timeoutMs = 15000, redirects = 0) {
+const ALLOWED_REDIRECT_HOSTS = new Set([
+  "clients2.google.com",
+  "clients2.googleusercontent.com"
+]);
+const MAX_DOWNLOAD_BYTES = 64 * 1024 * 1024; // 64 MB
+
+function httpGetBuffer(url, timeoutMs = 15000, redirects = 0, _allowedHosts) {
   return new Promise((resolve, reject) => {
     if (redirects > 6) return reject(new Error("Too many redirects"));
+    if (!url.startsWith("https:")) return reject(new Error("HTTPS only — not https"));
     try {
-      const mod = url.startsWith("https:") ? https : http;
-      const req = mod.get(url, {
+      const parsedUrl = new URL(url);
+      const allowedHosts = _allowedHosts || new Set([parsedUrl.hostname, ...ALLOWED_REDIRECT_HOSTS]);
+      const req = https.get(url, {
         headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36" },
         timeout: timeoutMs
       }, (res) => {
         if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
-          return httpGetBuffer(new URL(res.headers.location, url).toString(), timeoutMs, redirects + 1).then(resolve, reject);
+          const redirectUrl = new URL(res.headers.location, url);
+          if (redirectUrl.protocol !== "https:") return reject(new Error("HTTPS only — redirect not https"));
+          if (!allowedHosts.has(redirectUrl.hostname)) return reject(new Error(`Redirect to disallowed host: ${redirectUrl.hostname}`));
+          return httpGetBuffer(redirectUrl.toString(), timeoutMs, redirects + 1, allowedHosts).then(resolve, reject);
         }
         if (res.statusCode !== 200) return reject(new Error(`HTTP ${res.statusCode}`));
         const chunks = [];
-        res.on("data", c => chunks.push(c));
+        let totalSize = 0;
+        res.on("data", c => {
+          totalSize += c.length;
+          if (totalSize > MAX_DOWNLOAD_BYTES) { req.destroy(); return reject(new Error(`Response body exceeds ${MAX_DOWNLOAD_BYTES} bytes — abort`)); }
+          chunks.push(c);
+        });
         res.on("end", () => resolve(Buffer.concat(chunks)));
       });
       req.on("error", reject);
@@ -1293,6 +1309,14 @@ async function httpGetText(url, timeoutMs = 2500) {
   catch (e) { return ""; }
 }
 
+const MAX_ZIP_ENTRIES       = 5000;
+const MAX_ZIP_TOTAL_BYTES   = 200 * 1024 * 1024;  // 200 MB total uncompressed
+const MAX_ZIP_FILE_BYTES    = 50  * 1024 * 1024;   // 50 MB per file
+const MAX_ZIP_RATIO         = 100;                 // compression ratio cap
+const RESERVED_NAMES = new Set(["CON","PRN","AUX","NUL",
+  "COM1","COM2","COM3","COM4","COM5","COM6","COM7","COM8","COM9",
+  "LPT1","LPT2","LPT3","LPT4","LPT5","LPT6","LPT7","LPT8","LPT9"]);
+
 function extractCrxOrZip(buf, destDir) {
   const zipStart = buf.indexOf(Buffer.from([0x50, 0x4b, 0x03, 0x04]));
   if (zipStart === -1) throw new Error("Invalid CRX/ZIP archive");
@@ -1303,30 +1327,84 @@ function extractCrxOrZip(buf, destDir) {
   }
   if (eocd === -1) throw new Error("Corrupt ZIP");
   const totalEntries = z.readUInt16LE(eocd + 10);
+  if (totalEntries > MAX_ZIP_ENTRIES) throw new Error(`Dangerous zip: ${totalEntries} entries exceeds cap of ${MAX_ZIP_ENTRIES}`);
   let cdOffset = z.readUInt32LE(eocd + 16);
+  if (cdOffset >= z.length) throw new Error("Dangerous zip: central directory offset out of bounds");
+  const destResolved = path.resolve(destDir) + path.sep;
   fs.mkdirSync(destDir, { recursive: true });
+  let totalUncompressed = 0;
   for (let i = 0; i < totalEntries; i++) {
-    if (z.readUInt32LE(cdOffset) !== 0x02014b50) break;
+    if (cdOffset + 46 > z.length) throw new Error("Dangerous zip: truncated central directory");
+    if (z.readUInt32LE(cdOffset) !== 0x02014b50) throw new Error("Dangerous zip: bad central directory signature");
     const method = z.readUInt16LE(cdOffset + 10);
     const compSize = z.readUInt32LE(cdOffset + 20);
+    const uncompSize = z.readUInt32LE(cdOffset + 24);
     const nameLen = z.readUInt16LE(cdOffset + 28);
     const extraLen = z.readUInt16LE(cdOffset + 30);
     const commentLen = z.readUInt16LE(cdOffset + 32);
+    const externalAttr = z.readUInt32LE(cdOffset + 38);
     const localOffset = z.readUInt32LE(cdOffset + 42);
+
+    // Bounds-check localOffset
+    if (localOffset + 30 >= z.length) throw new Error("Dangerous zip: local header offset out of bounds");
+
     const name = z.subarray(cdOffset + 46, cdOffset + 46 + nameLen).toString("utf8");
     cdOffset += 46 + nameLen + extraLen + commentLen;
+
+    // Reject symlink-flag entries (Unix symlink: upper byte of externalAttr has 0xa0)
+    const isSymlink = ((externalAttr >> 16) & 0xf0) === 0xa0;
+    if (isSymlink) throw new Error(`Dangerous zip: symlink entry blocked — ${name}`);
+
     const safeName = name.replace(/\\/g, "/").replace(/^\/+/, "");
-    if (!safeName || safeName.includes("..")) continue;
-    const targetPath = path.join(destDir, safeName);
+
+    // Reject empty names
+    if (!safeName) throw new Error("Dangerous zip: empty entry name");
+
+    // Reject names containing ":" (drive letters, alternate data streams)
+    if (safeName.includes(":")) throw new Error(`Dangerous zip: colon in entry name blocked — ${safeName}`);
+
+    // Reject Windows reserved device names
+    const baseName = path.basename(safeName).split(".")[0].toUpperCase();
+    if (RESERVED_NAMES.has(baseName)) throw new Error(`Dangerous zip: reserved device name blocked — ${safeName}`);
+
+    // Reject names ending in dot or space (Windows trailing char issues)
+    if (/[.\s]$/.test(safeName.replace(/\/+$/, ""))) throw new Error(`Dangerous zip: trailing dot/space blocked — ${safeName}`);
+
+    // Path traversal check: resolve and verify within destDir
+    const targetPath = path.resolve(destDir, safeName);
+    if (!targetPath.startsWith(destResolved)) throw new Error(`Dangerous zip: path traversal blocked — ${safeName}`);
+
     if (safeName.endsWith("/")) { fs.mkdirSync(targetPath, { recursive: true }); continue; }
+
     const lNameLen = z.readUInt16LE(localOffset + 26);
     const lExtraLen = z.readUInt16LE(localOffset + 28);
     const dataStart = localOffset + 30 + lNameLen + lExtraLen;
+
+    // Bounds-check data region
+    if (dataStart + compSize > z.length) throw new Error("Dangerous zip: compressed data exceeds buffer bounds");
+
     const compData = z.subarray(dataStart, dataStart + compSize);
     let outData;
-    if (method === 0) outData = compData;
-    else if (method === 8) outData = zlib.inflateRawSync(compData);
-    else continue;
+    if (method === 0) {
+      outData = compData;
+    } else if (method === 8) {
+      outData = zlib.inflateRawSync(compData, { maxOutputLength: MAX_ZIP_FILE_BYTES });
+    } else {
+      throw new Error(`Dangerous zip: unsupported compression method ${method}`);
+    }
+
+    // Per-file size cap
+    if (outData.length > MAX_ZIP_FILE_BYTES) throw new Error(`Dangerous zip: file too large (${outData.length} bytes) — ${safeName}`);
+
+    // Compression ratio cap
+    if (compData.length > 0 && outData.length / compData.length > MAX_ZIP_RATIO) {
+      throw new Error(`Dangerous zip: compression ratio ${(outData.length / compData.length).toFixed(1)}:1 exceeds cap — bomb detected`);
+    }
+
+    // Total uncompressed size cap
+    totalUncompressed += outData.length;
+    if (totalUncompressed > MAX_ZIP_TOTAL_BYTES) throw new Error(`Dangerous zip: total uncompressed size exceeds ${MAX_ZIP_TOTAL_BYTES} bytes`);
+
     fs.mkdirSync(path.dirname(targetPath), { recursive: true });
     fs.writeFileSync(targetPath, outData);
   }
@@ -2773,10 +2851,12 @@ async function stageCrxFromStore(input) {
   try {
     const crxUrl = extMgr.buildCrxDownloadUrl(extId);
     const buf = await httpGetBuffer(crxUrl, 25000);
+    const {verifyCrx3} = require("./services/builtin-update.cjs");
+    const verifiedPayload = verifyCrx3(buf, extId);
     const stageId = "stg_" + Date.now() + "_" + extId.slice(0, 6);
     const stageDir = path.join(EXT_DIR, ".staging", stageId);
     if (fs.existsSync(stageDir)) fs.rmSync(stageDir, { recursive: true, force: true });
-    extractCrxOrZip(buf, stageDir);
+    extractCrxOrZip(verifiedPayload, stageDir);
     const info = extMgr.inspectExtensionManifest(stageDir);
     if (!info.ok) {
       fs.rmSync(stageDir, { recursive: true, force: true });
@@ -2821,7 +2901,8 @@ async function stageLocalCrxFile() {
       fs.rmSync(stageDir, { recursive: true, force: true });
       return { ok: false, error: info.error };
     }
-    const staged = { stageId, dir: stageDir, storeId: "", source: "crx", info };
+    const localWarning = "⚠ Unverified source: this extension was loaded from a local file and has not been signature-checked.";
+    const staged = { stageId, dir: stageDir, storeId: "", source: "crx", info, warning: localWarning, unverified: true };
     stagedExtensions.set(stageId, staged);
     return {
       ok: true,

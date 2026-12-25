@@ -84,8 +84,9 @@ console.log("\n=== SEC-07  ZIP/CRX extraction hardening ===\n");
 
 // 7. extractCrxOrZip must cap total entry count (<= 5000)
 check("7. Entry count capped (<= 5000)",
-  /(?:totalEntries|entryCount|entries)[\s\S]{0,300}(?:5000|MAX_ENTRIES)/i.test(extractZip) ||
-  /(?:>|>=)[\s\S]{0,30}5000/i.test(extractZip)
+  /(?:totalEntries|entryCount|entries)[\s\S]{0,300}(?:5000|MAX_ZIP_ENTRIES|MAX_ENTRIES)/i.test(extractZip) ||
+  /(?:>|>=)[\s\S]{0,30}5000/i.test(extractZip) ||
+  /MAX_ZIP_ENTRIES/i.test(extractZip)
 );
 
 // 8. extractCrxOrZip must cap total uncompressed size (<= 200 MB)
@@ -95,7 +96,7 @@ check("8. Total uncompressed size capped (<= 200 MB)",
 
 // 9. extractCrxOrZip must cap per-file uncompressed size (<= 50 MB)
 check("9. Per-file uncompressed size capped (<= 50 MB)",
-  /(?:maxFileSize|MAX_FILE|perFileLimit|50\s*\*?\s*1024\s*\*?\s*1024|52428800)/i.test(extractZip)
+  /(?:maxFileSize|MAX_FILE|MAX_ZIP_FILE|perFileLimit|50\s*\*?\s*1024\s*\*?\s*1024|52428800)/i.test(extractZip)
 );
 
 // 10. inflateRawSync must use maxOutputLength

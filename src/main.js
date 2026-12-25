@@ -889,6 +889,7 @@ function ensureMcpServer(ctx) {
         if (toolName === "argon_navigate") {
           const t = getSafeActive();
           if (!t) throw new Error("No active non-private web tab");
+          if (classifyUrl(args.url) === "deny") throw new Error("Blocked URL scheme: " + String(args.url).split(":")[0]);
           navigateTab(t.id, args.url);
           return { ok: true, navigatedTo: args.url, host: new URL(args.url).hostname };
         }
@@ -929,6 +930,7 @@ function ensureMcpServer(ctx) {
         }
         if (toolName === "argon_create_tab") {
           const u = args.url || "argon://newtab";
+          if (classifyUrl(u) === "deny") throw new Error("Blocked URL scheme: " + String(u).split(":")[0]);
           const created = createTab(u, { active: true, isPrivate: false });
           return { ok: true, tabId: created.id, url: created.url };
         }
@@ -1709,6 +1711,24 @@ function broadcastState(immediate = false) {
 
 function isInternalUrl(url) { return !url || url.startsWith("argon://"); }
 
+/**
+ * URL-scheme allow-list (SEC-09).
+ * Returns "allow" (safe to load), "internal" (argon:// or empty),
+ * or "deny" (blocked scheme).
+ * @param {string} url
+ * @param {{ userInitiated?: boolean }} [opts]
+ */
+function classifyUrl(url, opts) {
+  if (!url) return "internal";
+  const s = String(url);
+  if (/^argon:\/\//i.test(s)) return "internal";
+  if (/^https?:/i.test(s)) return "allow";
+  if (/^file:/i.test(s)) return (opts && opts.userInitiated) ? "allow" : "deny";
+  if (/^view-source:/i.test(s)) return (opts && opts.userInitiated) ? "allow" : "deny";
+  // Always deny dangerous or unnecessary schemes
+  return "deny";
+}
+
 function getTargetWebTab() {
   const act = state.tabs.find(t => t.id === state.activeTabId);
   if (act && !isInternalUrl(act.url) && views.has(act.id)) return act;
@@ -1886,7 +1906,7 @@ function attachShortcuts(wc, ctx) {
       if (mod && !input.shift && k === "d") { event.preventDefault(); toggleBookmarkForActive(); return; }
       if (mod && !input.shift && k === "h") { event.preventDefault(); mainWin.webContents.send("argon:command", "panel", "history"); return; }
       if (mod && k === "j") { event.preventDefault(); mainWin.webContents.send("argon:command", "panel", "downloads"); return; }
-      if (mod && k === "u") { event.preventDefault(); const t = getTargetWebTab(); if (t) createTab("view-source:" + t.url, { active: true }); return; }
+      if (mod && k === "u") { event.preventDefault(); const t = getTargetWebTab(); if (t) createTab("view-source:" + t.url, { active: true, userInitiated: true }); return; }
       if (mod && !input.shift && k === "p") { event.preventDefault(); const v = views.get(state.activeTabId); if (v) v.webContents.print(); return; }
       if (mod && input.shift && k === "h") { event.preventDefault(); startHideElement(); return; }
       if (mod && input.shift && k === "p") { event.preventDefault(); togglePiP(); return; }
@@ -2147,6 +2167,8 @@ function createViewForTab(tab) {
 }
 
 function createTab(url = "argon://newtab", opts = {}) {
+  const verdict = classifyUrl(url, opts);
+  if (verdict === "deny") { console.warn("[SEC-09] blocked createTab for scheme:", url); return createTab("argon://newtab", { ...opts, active: opts.active }); }
   const id = nextTabId++;
   const isNew = url === "argon://newtab";
   const isSet = url === "argon://settings";
@@ -2182,7 +2204,9 @@ function createTab(url = "argon://newtab", opts = {}) {
   return tab;
 }
 
-function navigateTab(id, url) {
+function navigateTab(id, url, opts) {
+  const verdict = classifyUrl(url, opts);
+  if (verdict === "deny") { console.warn("[SEC-09] blocked navigateTab for scheme:", url); return; }
   const tab = state.tabs.find(t => t.id === id);
   if (!tab) return;
   if (/\.pdf(\?.*|#.*)?$/i.test(url) || /^file:\/\/\/.*\.pdf/i.test(url)) {

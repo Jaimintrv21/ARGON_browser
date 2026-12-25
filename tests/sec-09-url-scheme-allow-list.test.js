@@ -146,9 +146,9 @@ ok("#37 MCP argon_create_tab uses classifyUrl",
   /classifyUrl/.test(mcpCreateSection));
 
 /* ── Part H: view-source from Ctrl+U passes userInitiated ── */
-const ctrlULine = mainSrc.match(/k === "u".*view-source.*createTab[^;]+/);
+const ctrlULine = mainSrc.match(/k === "u".*createTab\(.*view-source.*userInitiated\s*:\s*true[^)]*\)/);
 ok("#38 Ctrl+U view-source passes userInitiated flag",
-  ctrlULine && /userInitiated\s*:\s*true/.test(ctrlULine[0]));
+  ctrlULine !== null);
 
 console.log(`\nSEC-09 URL-scheme allow-list: ${pass} passed, ${fail} failed out of ${pass + fail}`);
 if (fail > 0) process.exit(1);

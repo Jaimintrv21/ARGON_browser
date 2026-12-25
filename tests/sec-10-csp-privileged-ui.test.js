@@ -31,7 +31,9 @@ function ok(label, cond) {
 }
 
 // --- 1. CSP meta tag present ---
-const cspMeta = htmlSrc.match(/<meta\s+http-equiv=["']Content-Security-Policy["'][^>]*content=["']([^"']+)["']/i);
+// Content attribute uses double quotes and contains single-quoted CSP keywords like 'none'
+const cspMeta = htmlSrc.match(/<meta\s+http-equiv=["']Content-Security-Policy["'][^>]*content="([^"]+)"/i)
+             || htmlSrc.match(/<meta\s+http-equiv=["']Content-Security-Policy["'][^>]*content='([^']+)'/i);
 ok("#1 chrome.html has a CSP <meta> tag", cspMeta !== null);
 
 const csp = cspMeta ? cspMeta[1] : "";

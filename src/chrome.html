@@ -11,40 +11,11 @@
   <link rel="stylesheet" href="design-system/tokens.css">
   <link rel="stylesheet" href="design-system/components.css">
   <link rel="stylesheet" href="chrome.css">
-  <script>
-    // Synchronous pre-paint theme & material bootstrap (prevents flash of wrong theme)
-    (function () {
-      try {
-        var p = new URLSearchParams(location.search);
-        var t = p.get("theme") || "system";
-        var sysDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
-        var resolved = t === "light" ? "light" : (t === "dark" ? "dark" : (sysDark ? "dark" : "light"));
-        var glass = p.get("glass") || "liquid";
-        var accent = p.get("accent") || "blue-gray";
-        var layout = p.get("layout") || "sidebar";
-        var ambient = p.get("ambient") || "pc-wallpaper";
-        var root = document.documentElement;
-        root.dataset.resolvedTheme = resolved;
-        root.dataset.themePref = t;
-        root.dataset.bootGlass = glass;
-        root.dataset.bootAccent = accent;
-        root.dataset.bootLayout = layout;
-        root.dataset.bootAmbient = ambient;
-      } catch (e) {}
-    })();
-  </script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'">
+  <script src="boot-theme.js"></script>
 </head>
 <body data-theme="system" data-resolved-theme="dark" data-glass="liquid" data-sidebar-style="liquid" data-layout="sidebar" data-accent-shade="blue-gray" data-font-family="system" data-ui-density="default" data-icon-style="rounded">
-<script>
-  (function () {
-    var r = document.documentElement.dataset;
-    if (r.resolvedTheme) document.body.dataset.resolvedTheme = r.resolvedTheme;
-    if (r.themePref) document.body.dataset.theme = r.themePref;
-    if (r.bootGlass) { document.body.dataset.glass = r.bootGlass; document.body.dataset.sidebarStyle = r.bootGlass; }
-    if (r.bootAccent) document.body.dataset.accentShade = r.bootAccent;
-    if (r.bootLayout) document.body.dataset.layout = r.bootLayout;
-  })();
-</script>
+<script src="boot-body.js"></script>
 
 <!-- Optical SVG Filters (Liquid Glass bevel refraction + Translucent fine frost grain) -->
 <svg width="0" height="0" style="position:absolute;pointer-events:none" aria-hidden="true">
@@ -61,7 +32,7 @@
 </svg>
 
 <div class="ambient-backdrop" id="ambientBackdrop" data-ambient="pc-wallpaper" aria-hidden="true"><img class="ambient-wall-img" id="ambientWallImg" alt="" hidden></div>
-<script>(function(){var a=document.documentElement.dataset.bootAmbient;if(a)document.getElementById("ambientBackdrop").dataset.ambient=a;})();</script>
+<script src="boot-ambient.js"></script>
 <div class="app-root" id="appRoot">
   <!-- Full-width frameless window drag handle (Fix 4 — never overlaps page controls) -->
   <div class="window-drag-strip" id="windowDragStrip" aria-hidden="true" title="Drag to move window · Double-click to maximize"></div>

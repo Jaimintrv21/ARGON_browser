@@ -1,5 +1,15 @@
 const { contextBridge, ipcRenderer, webUtils } = require("electron");
 
+// SEC-02: Only expose the privileged argon API when the page is loaded from
+// the file: protocol (i.e. the packaged chrome.html).  If the UI window ever
+// navigates to a remote or data: URL, that page must NOT receive IPC access.
+if (location.protocol !== "file:") {
+  // Expose an empty stub so code that checks `window.argon` does not throw,
+  // but no IPC channels are available.
+  contextBridge.exposeInMainWorld("argon", Object.freeze({}));
+  return;
+}
+
 contextBridge.exposeInMainWorld("argon", {
   onWallpaperBounds: cb => ipcRenderer.on("argon:wallpaperBounds", (_,bounds) => cb(bounds)),
   appVersion: process.argv.find(a=>a.startsWith("--argon-version="))?.split("=")[1],

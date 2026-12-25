@@ -5,4 +5,4 @@
 
 | Issue | Branch | PR | Status | Evidence | Human check |
 |-------|--------|----|--------|----------|-------------|
-| #17 SEC-01 Outdated Electron | `fix/17-electron-upgrade` | pending | IN PROGRESS | Upgraded `^35.0.0` → `^45.0.0` (Electron 45.8.2, Chromium 156). CI gate + regression test + Dependabot added. All 34 tests pass, lint clean. | Manual Windows smoke needed |
+| #17 SEC-01 Outdated Electron | `fix/17-electron-upgrade` | [PR #2](https://github.com/shreya-2543/ARGON_browser/pull/2) | VERIFIED | Upgraded `^35.0.0` → `^45.0.0` (Electron 45.8.2, Chromium 156). CI gate + regression test + Dependabot added. All 34 tests pass, lint clean. | Manual Windows smoke needed |

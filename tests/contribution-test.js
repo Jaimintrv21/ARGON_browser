@@ -7,7 +7,7 @@ vm.runInContext(extract(chrome,"function resolveUrl(","function runBarCommand(")
 assert.equal(vm.runInContext('resolveUrl("yt music & more")',ctx),"https://youtube.com/results?search_query=music%20%26%20more");
 assert.equal(vm.runInContext('resolveUrl("hello world")',ctx),"https://docs.example/search?q=hello%20world");
 assert.equal(vm.runInContext('resolveUrl("example.com")',ctx),"https://example.com");
-vm.runInContext(extract(main,"function validSearchTemplate(","ipcMain.handle(\"argon:saveSearchConfig\""),ctx);
+vm.runInContext(extract(main,"function validSearchTemplate(","secureHandle(\"argon:saveSearchConfig\""),ctx);
 assert.equal(vm.runInContext('validSearchTemplate("https://example.com/?q=%s")',ctx),true);
 assert.equal(vm.runInContext('validSearchTemplate("javascript:%s")',ctx),false);
 vm.runInContext(extract(main,"let historySaveTimer;","async function syncScrollbarCssForView"),ctx);

@@ -32,9 +32,11 @@
   },
   "devDependencies": {
     "electron": "^35.0.0",
+    "@electron/fuses": "^1.8.0",
     "electron-builder": "^25.1.8"
   },
   "build": {
+    "afterPack": "./scripts/afterPack.cjs",
     "appId": "com.argon.browser",
     "productName": "Argon",
     "win": {

@@ -4,6 +4,8 @@ const fs = require("fs");
 const https = require("https");
 const http = require("http");
 const zlib = require("zlib");
+const dns = require("dns");
+const net = require("net");
 
 // Phase 3 modular services
 const passkeysSvc = require("./services/passkeys");
@@ -940,6 +942,7 @@ function ensureMcpServer(ctx) {
           return { ok: true, closedTabId: tid };
         }
         if (toolName === "argon_download_url") {
+          await validateFetchUrl(args.url);
           const ses = session.fromPartition(getPartition(state.currentSpace, false, 0, currentProfileId));
           ses.downloadURL(args.url);
           let host = ""; try { host = new URL(args.url).hostname; } catch (e) {}
@@ -1265,21 +1268,93 @@ function applyWindowMaterial() {
   } catch (e) {}
 }
 
-function httpGetBuffer(url, timeoutMs = 15000, redirects = 0) {
+/* ── SEC-08: SSRF guard ───────────────────────────────────── */
+const MAX_RESPONSE_BYTES = 1_048_576; // 1 MB
+
+function isBlockedIP(ip) {
+  if (!ip) return true;
+  // IPv6 loopback
+  if (ip === "::1" || ip === "0:0:0:0:0:0:0:1") return true;
+  // IPv4-mapped IPv6 (::ffff:x.x.x.x)
+  const v4mapped = ip.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/i);
+  const v4 = v4mapped ? v4mapped[1] : (net.isIPv4(ip) ? ip : null);
+  if (v4) {
+    const p = v4.split(".").map(Number);
+    if (p[0] === 127) return true;                          // 127.0.0.0/8 loopback
+    if (p[0] === 10) return true;                           // 10.0.0.0/8 private
+    if (p[0] === 172 && p[1] >= 16 && p[1] <= 31) return true; // 172.16.0.0/12 private
+    if (p[0] === 192 && p[1] === 168) return true;          // 192.168.0.0/16 private
+    if (p[0] === 169 && p[1] === 254) return true;          // 169.254.0.0/16 link-local
+    if (p[0] === 100 && p[1] >= 64 && p[1] <= 127) return true; // 100.64.0.0/10 CGNAT
+    if (p[0] === 0) return true;                            // 0.0.0.0/8
+    return false;
+  }
+  // IPv6: block all non-global unicast (fc/fd ULA, fe80 link-local, etc.)
+  const lo = ip.toLowerCase().replace(/^0+/, "");
+  if (lo.startsWith("fc") || lo.startsWith("fd")) return true;  // ULA
+  if (lo.startsWith("fe80")) return true;                       // link-local
+  return false;
+}
+
+function dnsLookupAsync(hostname) {
+  return new Promise((resolve, reject) => {
+    dns.lookup(hostname, { all: true }, (err, addresses) => {
+      if (err) return reject(err);
+      resolve(addresses);
+    });
+  });
+}
+
+async function validateFetchUrl(urlStr) {
+  let parsed;
+  try { parsed = new URL(urlStr); } catch (e) { throw new Error("Invalid URL"); }
+  if (parsed.protocol !== "https:") throw new Error("Only HTTPS URLs allowed");
+  const hostname = parsed.hostname;
+  if (net.isIP(hostname)) {
+    if (isBlockedIP(hostname)) throw new Error("Blocked IP address: " + hostname);
+  } else {
+    const addrs = await dnsLookupAsync(hostname);
+    for (const a of addrs) {
+      if (isBlockedIP(a.address)) throw new Error("Blocked IP for host " + hostname + ": " + a.address);
+    }
+  }
+  return parsed;
+}
+
+function isUrlSafe(url) {
+  if (!url) return false;
+  return /^https?:/i.test(url);
+}
+/* ── end SEC-08 guard ─────────────────────────────────────── */
+
+function httpGetBuffer(url, timeoutMs = 15000, redirects = 0, opts = {}) {
   return new Promise((resolve, reject) => {
     if (redirects > 6) return reject(new Error("Too many redirects"));
+    const httpsOnly = opts.httpsOnly !== false;
+    if (httpsOnly && !url.startsWith("https:")) return reject(new Error("Only HTTPS URLs allowed"));
     try {
       const mod = url.startsWith("https:") ? https : http;
       const req = mod.get(url, {
         headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36" },
-        timeout: timeoutMs
+        timeout: timeoutMs,
+        lookup: opts.checkIP !== false ? (hostname, lookupOpts, cb) => {
+          dns.lookup(hostname, lookupOpts, (err, address, family) => {
+            if (err) return cb(err);
+            if (isBlockedIP(address)) return cb(new Error("Blocked IP for host " + hostname + ": " + address));
+            cb(null, address, family);
+          });
+        } : undefined
       }, (res) => {
         if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
-          return httpGetBuffer(new URL(res.headers.location, url).toString(), timeoutMs, redirects + 1).then(resolve, reject);
+          const redir = new URL(res.headers.location, url).toString();
+          if (httpsOnly && !redir.startsWith("https:")) return reject(new Error("Redirect to non-HTTPS blocked: " + redir));
+          return httpGetBuffer(redir, timeoutMs, redirects + 1, opts).then(resolve, reject);
         }
         if (res.statusCode !== 200) return reject(new Error(`HTTP ${res.statusCode}`));
+        const maxBytes = opts.maxBytes || MAX_RESPONSE_BYTES;
         const chunks = [];
-        res.on("data", c => chunks.push(c));
+        let total = 0;
+        res.on("data", c => { total += c.length; if (total > maxBytes) { req.destroy(); reject(new Error("Response too large")); } else chunks.push(c); });
         res.on("end", () => resolve(Buffer.concat(chunks)));
       });
       req.on("error", reject);
@@ -1288,8 +1363,8 @@ function httpGetBuffer(url, timeoutMs = 15000, redirects = 0) {
   });
 }
 
-async function httpGetText(url, timeoutMs = 2500) {
-  try { return (await httpGetBuffer(url, timeoutMs)).toString("utf8"); }
+async function httpGetText(url, timeoutMs = 2500, opts = {}) {
+  try { return (await httpGetBuffer(url, timeoutMs, 0, opts)).toString("utf8"); }
   catch (e) { return ""; }
 }
 
@@ -2596,7 +2671,8 @@ function toggleBookmarkForActive() {
 async function refreshLiveFolder(folderId) {
   const f = state.pinFolders.find(x => x.id === folderId);
   if (!f || !f.feedUrl) return;
-  const xml = await httpGetText(f.feedUrl, 4000);
+  if (!f.feedUrl.startsWith("https:")) { console.warn("[SEC-08] blocked non-HTTPS feedUrl:", f.feedUrl); return; }
+  const xml = await httpGetText(f.feedUrl, 4000, { httpsOnly: true, checkIP: true });
   if (!xml) return;
   const items = [];
   const itemRe = /<(?:item|entry)[\s>]([\s\S]*?)<\/(?:item|entry)>/gi;
@@ -2605,7 +2681,11 @@ async function refreshLiveFolder(folderId) {
     const block = m[1];
     const tMatch = block.match(/<title[^>]*>(?:<!\[CDATA\[)?([\s\S]*?)(?:\]\]>)?<\/title>/i);
     const lMatch = block.match(/<link[^>]*href=["']([^"']+)["']/i) || block.match(/<link[^>]*>([^<]+)<\/link>/i);
-    if (tMatch && lMatch) items.push({ title: tMatch[1].replace(/<[^>]+>/g, "").trim().slice(0, 80), url: lMatch[1].trim() });
+    if (tMatch && lMatch) {
+      const itemUrl = lMatch[1].trim();
+      if (!/^https?:/i.test(itemUrl)) { console.warn("[SEC-08] dropped non-http feed item URL:", itemUrl); continue; }
+      items.push({ title: tMatch[1].replace(/<[^>]+>/g, "").trim().slice(0, 80), url: itemUrl });
+    }
   }
   f.feedItems = items; savePersisted(); broadcastState(true);
 }

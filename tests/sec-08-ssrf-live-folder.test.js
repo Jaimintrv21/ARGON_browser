@@ -93,7 +93,7 @@ const mcpDownloadSection = (() => {
 })();
 
 ok("#8 MCP argon_download_url validates URL scheme",
-  /classifyUrl|isUrlSafe|https|blocked|deny/i.test(mcpDownloadSection));
+  /classifyUrl|isUrlSafe|validateFetchUrl|https|blocked|deny/i.test(mcpDownloadSection));
 
 /* ── Part F: DNS resolution and re-check on redirects ── */
 ok("#9 Source includes DNS lookup for IP validation (dns.lookup or dns.resolve or getaddrinfo)",

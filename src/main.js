@@ -28,6 +28,26 @@ try {
   }
 } catch (e) {}
 
+// SEC-04: dangerous file extensions that require a confirmation dialog before opening
+const DANGEROUS_EXTENSIONS = new Set([
+  "exe", "msi", "bat", "cmd", "com", "scr", "ps1", "psm1",
+  "vbs", "vbe", "js", "jse", "wsf", "wsh", "hta", "lnk",
+  "url", "jar", "reg", "dll", "appx", "msix", "iso", "img"
+]);
+
+// SEC-04: check that a resolved path is inside the downloads directory
+function isInsideDownloadsDir(filePath) {
+  const downloadsDir = app.getPath("downloads");
+  const resolved = path.resolve(filePath);
+  const resolvedDir = path.resolve(downloadsDir);
+  // Case-insensitive comparison on Windows
+  if (process.platform === "win32") {
+    return resolved.toLowerCase().startsWith(resolvedDir.toLowerCase() + path.sep) ||
+           resolved.toLowerCase() === resolvedDir.toLowerCase();
+  }
+  return resolved.startsWith(resolvedDir + path.sep) || resolved === resolvedDir;
+}
+
 function resolveAppIconPath(preferPng = false) {
   const fileName = (process.platform === "win32" && !preferPng) ? "icon.ico" : "icon.png";
   const candidates = [
@@ -3890,8 +3910,36 @@ ipcMain.handle("argon:downloadAction", (event, id, action) => withContext(contex
   broadcastState(true);
 }));
 ipcMain.handle("argon:clearDownloads", (e) => withContext(contextForEvent(e), () => { const priv = !!state.tabs.find(t => t.id === state.activeTabId)?.isPrivate; state.downloads = state.downloads.filter(d => d.private !== priv || downloadItems.has(d.id)); savePersisted(true); broadcastState(true); }));
-ipcMain.handle("argon:openDownload", (_, p) => { if (p) shell.openPath(p); });
-ipcMain.handle("argon:showDownload", (_, p) => { if (p) shell.showItemInFolder(p); });
+// SEC-04: accept download ID, look up savePath from state, validate path containment, warn on dangerous extensions
+ipcMain.handle("argon:openDownload", async (_, downloadId) => {
+  const d = state.downloads.find(x => x.id === downloadId);
+  if (!d || d.state !== "completed" || !d.savePath) return;
+  const resolved = path.resolve(d.savePath);
+  if (!isInsideDownloadsDir(resolved)) return;
+  if (!fs.existsSync(resolved)) return;
+  const ext = path.extname(resolved).replace(/^\./, "").toLowerCase();
+  if (DANGEROUS_EXTENSIONS.has(ext)) {
+    const { response } = await dialog.showMessageBox(mainWin, {
+      type: "warning",
+      buttons: ["Open", "Cancel"],
+      defaultId: 1,
+      cancelId: 1,
+      title: "Open potentially dangerous file?",
+      message: `"${path.basename(resolved)}" is a ${ext.toUpperCase()} file and could harm your computer.`,
+      detail: "Only open files from sources you trust."
+    });
+    if (response !== 0) return;
+  }
+  shell.openPath(resolved);
+});
+ipcMain.handle("argon:showDownload", (_, downloadId) => {
+  const d = state.downloads.find(x => x.id === downloadId);
+  if (!d || d.state !== "completed" || !d.savePath) return;
+  const resolved = path.resolve(d.savePath);
+  if (!isInsideDownloadsDir(resolved)) return;
+  if (!fs.existsSync(resolved)) return;
+  shell.showItemInFolder(resolved);
+});
 ipcMain.handle("argon:openChromeWebStore", (e) => withContext(contextForEvent(e), () => createTab("https://chromewebstore.google.com/", { active: true })));
 ipcMain.handle("argon:installStoreExtension", (e, input) => withContext(contextForEvent(e), () => installChromeStoreExtension(input)));
 ipcMain.handle("argon:loadExtension", (e) => withContext(contextForEvent(e), async () => {

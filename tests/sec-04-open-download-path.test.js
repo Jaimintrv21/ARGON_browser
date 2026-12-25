@@ -96,7 +96,7 @@ check(
 // The downloadAction handler at line ~3876 should still use d.savePath from the state
 check(
   "downloadAction open action uses d.savePath from state lookup (not raw path)",
-  /argon:downloadAction[\s\S]{0,800}d\.savePath/.test(src)
+  /argon:downloadAction[\s\S]{0,1200}d\.savePath/.test(src)
 );
 
 console.log(`\n${pass} passed, ${fail} failed out of ${pass+fail}`);

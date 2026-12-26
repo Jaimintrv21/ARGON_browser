@@ -80,3 +80,15 @@ Gates on every commit: `npm test` 56/56 files, `npm run lint:tokens` 0 violation
 Note: the node-gyp 13 override from batch 5 wants Node >=24.15.0; this machine runs
 24.13.0, so npm prints EBADENGINE for it. Warning only, but worth recording.
 All four issues stay open.
+
+## Batch 7 — loop/batch-7 (stacked on loop/batch-6)
+| Issue | Result | Evidence |
+| --- | --- | --- |
+| #48 RAM harness and baseline | PARTIAL | getRamUsageMB now reports private bytes per process type, not summed working sets, which overstated RAM by 2.1-2.8x. scripts/mem-bench.js measured S0 128 MB, S1 351 MB, S2 257 MB, S6 625-646 MB flat across ten rounds (no leak), ~20 MB retained after 200 open/closes; recorded in docs/perf/baseline-v0.9.6.md. Open: S3, S4, S5, S7 need the app's sleep tick, extension host and spaces. `tests/perf-48-mem-bench.test.js` |
+| #46 CI that runs the real app | DONE (locally verified) | .github/workflows/ci.yml on windows-latest + ubuntu-latest: token lint, support window, unit tests, fuses, renderer smoke, real-app integration, memory bench with artifact, npm audit at moderate. No job continues on error. tests/integration/launch.js drives the real app; run here on Windows, all checks passed. Not verified: the workflow has not yet run on GitHub. `tests/ci-46-workflow.test.js` |
+| #49 BFCache and plugins | PARTIAL, R4 REFUTED | R4 was already fixed by #33/SEC-17 (plugins off, PDF probe done); a second guard added. R3 measured three runs each: BFCache on 286/282/282 MB, off 275/272/282 MB - ranges overlap, so it stays on, and an Instant back toggle is offered instead. `tests/perf-49-bfcache.test.js` |
+| #45 Onboarding stage | PARTIAL | Full-window opaque black stage above everything, six steps, live layout preview, real extension install state, 600 ms fade with a reduced-motion cut and a fallback timer, Esc swallowed in the capture phase, focus trapped. Verified in the real app: open, full-window, rgb(0, 0, 0), opacity 1, above the chrome. Open: per-step screenshot matrix, profile name/avatar editor. `tests/onboarding.test.js` |
+
+Gates on every commit: `npm test` 59/59 files, `npm run lint:tokens` 0 violations.
+Also run: `npm run test:integration` against the real app on Windows 11, all checks passed.
+All four issues stay open.

@@ -5030,5 +5030,26 @@ try {
     }
   });
 } catch (e) {}
-app.whenReady().then(createMainWindow);
+// SEC-13: Single-instance lock — prevent profile state corruption from two processes
+const gotTheLock = app.requestSingleInstanceLock();
+if (!gotTheLock) {
+  app.quit();
+} else {
+  app.on("second-instance", (_event, argv) => {
+    // Focus the existing window
+    if (win) {
+      if (win.isMinimized()) win.restore();
+      win.focus();
+    }
+    // Open any valid URLs from the second instance's argv
+    const urls = argv.filter(arg => arg.startsWith("https:") || arg.startsWith("http:"));
+    for (const url of urls) {
+      if (!isInternalUrl(url)) {
+        createTab(url);
+      }
+    }
+  });
+
+  app.whenReady().then(createMainWindow);
+}
 app.on("window-all-closed", () => { if (process.platform !== "darwin") app.quit(); });

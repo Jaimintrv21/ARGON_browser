@@ -293,7 +293,7 @@ Found a security problem? Please report it privately as described in the [securi
 
 Argon is free and open source. If you find it useful, you can [buy me a coffee](https://buymeacoffee.com/jaimintrv) to support its development.
 
-<img src="assets/readme/divider.svg" width="100%" alt="" />
+<img src="docs/readme/divider.svg" width="100%" alt="" />
 
 ## ⭐ Star history
 

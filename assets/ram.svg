@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 250" width="900" height="250" role="img" aria-label="Argon resource limits: 4 renderer processes, 192 MB V8 heap, 64 MB disk cache">
+  <defs>
+    <linearGradient id="b" x1="0" x2="1">
+      <stop offset="0" stop-color="#475E75"/>
+      <stop offset="1" stop-color="#8CA5BD"/>
+    </linearGradient>
+    <style>
+      .t{font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','Inter',system-ui,sans-serif;fill:#F1F3F5}
+      .l{font-size:17px;font-weight:600}
+      .v{font-size:15px;fill:#9AA5B1;font-weight:600}
+    </style>
+  </defs>
+  <rect width="900" height="250" rx="20" fill="#0C0E11" stroke="#282E36" stroke-width="1.5"/>
+  <text class="t l" x="40" y="52">Renderer processes</text><text class="t v" x="860" y="52" text-anchor="end">max 4</text>
+  <rect x="40" y="64" width="820" height="14" rx="7" fill="#1C2026"/>
+  <rect x="40" y="64" width="410" height="14" rx="7" fill="url(#b)"/>
+  <text class="t l" x="40" y="118">V8 heap limit</text><text class="t v" x="860" y="118" text-anchor="end">192 MB</text>
+  <rect x="40" y="130" width="820" height="14" rx="7" fill="#1C2026"/>
+  <rect x="40" y="130" width="300" height="14" rx="7" fill="url(#b)"/>
+  <text class="t l" x="40" y="184">Disk cache</text><text class="t v" x="860" y="184" text-anchor="end">64 MB</text>
+  <rect x="40" y="196" width="820" height="14" rx="7" fill="#1C2026"/>
+  <rect x="40" y="196" width="180" height="14" rx="7" fill="url(#b)"/>
+</svg>

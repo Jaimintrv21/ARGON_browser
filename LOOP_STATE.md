@@ -1,0 +1,56 @@
+# LOOP_STATE — ARGON_browser issue tracker
+
+| Issue | Branch | PR | Status | Evidence | Human check |
+|-------|--------|----|--------|----------|-------------|
+| #17 SEC-01 | fix/17-electron-upgrade | [PR #2](https://github.com/shreya-2543/ARGON_browser/pull/2) | VERIFIED | Electron 45.8.2; 34 tests pass; lint clean | pending |
+| #18 SEC-02 | fix/18-drop-navigation-sec02 | [PR #3](https://github.com/shreya-2543/ARGON_browser/pull/3) | VERIFIED | 3-layer defence; 32 tests pass; lint clean | pending |
+| #19 SEC-03 | fix/19-ipc-sender-verify-sec03 | [PR #4](https://github.com/shreya-2543/ARGON_browser/pull/4) | VERIFIED | 170 IPC handlers wrapped with secureHandle/secureOn; 19-point static test; all tests pass; lint clean | pending |
+| #20 SEC-04 | fix/20-open-download-path-sec04 | [PR #5](https://github.com/shreya-2543/ARGON_browser/pull/5) | VERIFIED | openDownload/showDownload rewritten to ID lookup; DANGEROUS_EXTENSIONS + path containment + existsSync + dialog; 20-point static test; all tests pass; lint clean | pending |
+| #21+#54 SEC-05+T-06 | fix/21-54-permission-grant-sec05 | [PR #6](https://github.com/shreya-2543/ARGON_browser/pull/6) | VERIFIED | Default-deny permission handler; PROMPT/AUTO_ALLOW/DEVICE sets; per-origin decisions; private tab exclusion; cross-origin iframe deny; dialog.showMessageBox prompt with origin; setPermissionCheckHandler in main.js; 16-point static test; all tests pass; lint clean | pending |
+| #22+#23 SEC-06+SEC-07 | fix/22-23-extension-signature-sec06-sec07 | [PR #7](https://github.com/shreya-2543/ARGON_browser/pull/7) | VERIFIED | httpGetBuffer HTTPS-only + redirect allow-list + 64MB body cap; stageCrxFromStore verifyCrx3; stageLocalCrxFile unverified warning; extractCrxOrZip: entry cap 5000, total 200MB, per-file 50MB, maxOutputLength, ratio 100:1, path.resolve traversal, colon/reserved/trailing reject, symlink reject, fail-whole-install, bounds-check; 18/18 tests pass; lint clean | pending |
+| #64 CLEAN-03 | fix/64-url-policy-clean03 | [PR #8](https://github.com/shreya-2543/ARGON_browser/pull/8) | VERIFIED | src/lib/url-policy.js (8 exports); 6 files migrated (handoff, mcp-server, passkeys, main, tracking-protection, extensions-manager); 35-point table-driven test; 102/102 tests pass; lint clean | pending |
+| #25 SEC-09 | fix/25-url-scheme-allow-list-sec09 | [PR #9](https://github.com/shreya-2543/ARGON_browser/pull/9) | VERIFIED | classifyUrl() gates createTab, navigateTab, MCP handlers, Ctrl+U; 38/38 tests pass; full suite pass; lint clean | pending |
+| #24 SEC-08 | fix/24-ssrf-live-folder-sec08 | [PR #10](https://github.com/shreya-2543/ARGON_browser/pull/10) | VERIFIED | isBlockedIP + DNS lookup + HTTPS-only + 1MB cap + redirect re-check; refreshLiveFolder HTTPS gate + item URL filter; MCP argon_download_url validateFetchUrl; 11/11 tests pass; full suite pass; lint clean | pending |
+| #26 SEC-10 | fix/26-csp-privileged-ui-sec10 | [PR #11](https://github.com/shreya-2543/ARGON_browser/pull/11) | VERIFIED | CSP meta tag added; 3 inline scripts extracted to boot-theme/body/ambient.js; script-src 'self' blocks inline; innerHTML audit: all static; 13/13 tests pass; full suite pass; lint clean | pending |
+| #27 SEC-11 | fix/27-electron-fuses-sec11 | [PR #12](https://github.com/shreya-2543/ARGON_browser/pull/12) | VERIFIED | afterPack.cjs: flipFuses V1; RunAsNode/NodeOptions/NodeCliInspect/GrantFileProtocol off; AsarIntegrity/OnlyLoadAsar on; @electron/fuses devDep; 12/12 tests pass; full suite pass; lint clean | pending |
+| #28 SEC-12 | fix/28-remote-debugging-port-sec12 | [PR #13](https://github.com/shreya-2543/ARGON_browser/pull/13) | VERIFIED | Removed --remote-debugging-port=9222 switch + dead hasSwitch toast; 7/7 tests pass; full suite pass; lint clean | pending |
+| #29 SEC-13 | fix/29-single-instance-lock-sec13 | [PR #14](https://github.com/shreya-2543/ARGON_browser/pull/14) | VERIFIED | requestSingleInstanceLock + quit if held + second-instance focus/restore + URL validation; 6/6 tests pass; full suite pass; lint clean | pending |
+
+## Combined branch `integration/sec-01-to-13` (2026-12-26)
+
+Upstream PR #75 merged only this tracker. The code for #17-#29 and #64 is in this branch, not yet in upstream `main`.
+
+Fixed while combining (present in the single-issue PRs, fixed only here):
+
+- PR #10: connecting with the address guard crashed on Node 20+ (`lookup` gets `{ all: true }`); extension downloads over 1 MB were rejected; `::ffff:7f00:1` passed the guard.
+- PR #12: `package-lock.json` missing `@electron/fuses`, so `npm ci` failed.
+- PR #14: second-instance handler used an undefined `win` and threw.
+- PR #5: download open/show did not read the sender window's state.
+
+"VERIFIED" above mostly means static source checks. Nothing has been run in a real Electron window on Windows.
+
+| Issue | Branch | PR | Status | Evidence | Human check |
+|-------|--------|----|--------|----------|-------------|
+| #30 SEC-14 | fix/30-mcp-hardening-sec14 | [PR #15](https://github.com/shreya-2543/ARGON_browser/pull/15) | TESTED (no independent review) | behaviour test over loopback; full suite and token lint pass | create a client, try an expiry, occupy port 47831 |
+
+## Issue loop (local, not pushed)
+
+| Issue | Status | Branch | Commit |
+|---|---|---|---|
+| #33 | SKIPPED (parked: tests/alpha-test.js asserts plugins: true; needs owner OK) | loop/pending-33-plugins | 4300e24 |
+| #34 | DONE-LOCAL (partial: moderates have no upstream fix) | loop/batch-1-20261226-1115 | 49ba05f |
+| #35 | DONE-LOCAL | loop/batch-1-20261226-1115 | cc0ff12 |
+| #36 | DONE-LOCAL | loop/batch-1-20261226-1115 | 5372e9a |
+| #37 | DONE-LOCAL | loop/batch-1-20261226-1115 | 2f05b05 |
+| #56 | DONE-LOCAL | loop/batch-2-20261226-1126 | 89555ad |
+| #57 | DONE-LOCAL | loop/batch-2-20261226-1126 | daff053 |
+| #60 | DONE-LOCAL | loop/batch-2-20261226-1126 | f80fb28 |
+| #62 | DONE-LOCAL | loop/batch-2-20261226-1126 | 52ce92f |
+| #38-#45, #47-#52, #55, #58, #59 | SKIPPED (too large for this run or blocked by an open dependency) | - | - |
+| #46 | SKIPPED (needs GitHub runners) | - | - |
+| #61 | DONE-LOCAL (partial: owner must enable private reporting) | loop/batch-3-20261226-1132 | 6641442 |
+| #63 | DONE-LOCAL | loop/batch-3-20261226-1132 | 427fe7d |
+| #65 | DONE-LOCAL (partial: fonts not subset, installer not rebuilt) | loop/batch-3-20261226-1132 | 167e595 |
+| #66 | DONE-LOCAL | loop/batch-3-20261226-1132 | 29f8e11 |
+| #67 | DONE-LOCAL (partial: Python tests not in CI) | loop/batch-4-20261226-1137 | ae2f914 |
+| #68, #69, #71-#74 | SKIPPED (too large, or needs hosting, accounts or certificates) | - | - |

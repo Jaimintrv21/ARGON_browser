@@ -1784,6 +1784,7 @@ function publicState() {
     resolvedTheme: resolveEffectiveTheme(),
     profiles: profileRegistry.profiles,
     askProfileOnStartup: !!profileRegistry.askOnStartup,
+    preinstallStatuses,
     sidebarMode: sidebarMode(state.settings, { fullscreen: isFullscreen, revealed: hoverExpanded }),
     sidebarWidth: mainWin && !mainWin.isDestroyed() ? computeEffectiveSidebarWidth(mainWin.getContentSize()[0]) : EXPANDED_DEFAULT,
     sidebarBounds: expandedBounds(mainWin && !mainWin.isDestroyed() ? mainWin.getContentSize()[0] : 1340),
@@ -2297,6 +2298,7 @@ function createViewForTab(tab) {
 
   wc.loadURL(tab.url).catch(() => {});
   views.set(tab.id, v);
+  extTab.added(v.webContents);
   tab.sleeping = false;
   return v;
 }
@@ -2379,6 +2381,8 @@ function activateTab(id) {
   if (!isInternalUrl(tab.url)) {
     if (tab.sleeping || !views.has(tab.id)) createViewForTab(tab);
     lastWebTabId = tab.id;
+    const activeView = views.get(tab.id);
+    if (activeView) extTab.selected(activeView.webContents);
   }
   tab.lastAccessed = Date.now();
   state.activeTabId = tab.id;
@@ -2407,6 +2411,8 @@ function closeTab(id, closedReason = "manual") {
   if (v) {
     try { mainWin.contentView.removeChildView(v); } catch (e) {}
     try { v.webContents.removeAllListeners(); v.webContents.close(); } catch (e) {}
+    const goingView = views.get(id);
+    if (goingView) extTab.removed(goingView.webContents);
     views.delete(id); attachedSet.delete(id); insertedScrollbarKeys.delete(id); insertedCustomCssKeys.delete(id); previewCustomCssKeys.delete(id); if (activeCtx?.trackingTracker) activeCtx.trackingTracker.clearTab(id); if (activeCtx?.consoleLogs) activeCtx.consoleLogs.delete(id);
   }
   state.tabs.splice(idx, 1);
@@ -2444,6 +2450,8 @@ function sleepTab(tab, force = false) {
   if (v) {
     try { mainWin.contentView.removeChildView(v); } catch (e) {}
     try { v.webContents.removeAllListeners(); v.webContents.close(); } catch (e) {}
+    const sleepingView = views.get(tab.id);
+    if (sleepingView) extTab.removed(sleepingView.webContents);
     views.delete(tab.id); attachedSet.delete(tab.id); insertedScrollbarKeys.delete(tab.id); insertedCustomCssKeys.delete(tab.id); previewCustomCssKeys.delete(tab.id);
   }
   tab.sleeping = true;
@@ -2830,6 +2838,8 @@ async function fetchSuggestions(query) {
 const stagedExtensions = new Map();
 let activeExtPopupWin = null;
 let currentPreinstallStatus = { active: false, done: 0, total: 0, current: "", pendingRetries: [] };
+// One state per built-in extension, so the dock can say which one failed (Issue #41).
+let preinstallStatuses = [];
 let preinstallRetryTimer = null;
 const webAppWindows = new Map();
 
@@ -2887,7 +2897,78 @@ function isolatedExtensionSessions() {
   ])].filter(ses => ses !== session.fromPartition("persist:argon-p-" + sanitizeProfileId(currentProfileId) + "-shared"));
 }
 
+const { attachExtensionHost } = require("./services/chrome-extension-host");
+
+// Issue #41: Electron implements almost none of the chrome.* APIs on its own.
+// A missing module must not stop the browser from starting, so this is a soft require.
+let ElectronChromeExtensions = null;
+try {
+  ({ ElectronChromeExtensions } = require("electron-chrome-extensions"));
+} catch (err) {
+  console.warn("[EXT-41] chrome extension APIs unavailable:", err.message);
+}
+
+/** The chrome.* host attached to whatever session this web contents belongs to. */
+function extHostFor(wc) {
+  if (!ElectronChromeExtensions || !wc) return null;
+  try {
+    if (typeof wc.isDestroyed === "function" && wc.isDestroyed()) return null;
+    return ElectronChromeExtensions.fromSession(wc.session) || null;
+  } catch (err) {
+    return null;
+  }
+}
+
+const extTab = {
+  added(wc) { const h = extHostFor(wc); if (h && mainWin) try { h.addTab(wc, mainWin); } catch (e) {} },
+  selected(wc) { const h = extHostFor(wc); if (h) try { h.selectTab(wc); } catch (e) {} },
+  removed(wc) { const h = extHostFor(wc); if (h) try { h.removeTab(wc); } catch (e) {} }
+};
+
+/** Argon's tab model, in the shape chrome-extension-host.js expects. */
+const extensionApp = {
+  createTab: (url, opts) => { const t = createTab(url, opts); return t ? t.id : null; },
+  webContentsForTab: (id) => { const v = views.get(id); return v ? v.webContents : null; },
+  tabIdFor: (wc) => { for (const [id, v] of views) if (v.webContents === wc) return id; return null; },
+  tabRecordFor: (wc) => {
+    const id = extensionApp.tabIdFor(wc);
+    return id == null ? null : (state.tabs.find(t => t.id === id) || null);
+  },
+  activateTab: (id) => activateTab(id),
+  closeTab: (id, reason) => closeTab(id, reason),
+  window: () => mainWin,
+  // chrome.permissions.request at runtime is a real decision, so it is put to the user
+  // rather than granted quietly. No window to ask in means no.
+  reviewPermissions: async (extension, permissions) => {
+    const asked = []
+      .concat(permissions && permissions.permissions ? permissions.permissions : [])
+      .concat(permissions && permissions.origins ? permissions.origins : []);
+    if (!mainWin || mainWin.isDestroyed() || !asked.length) return false;
+    const name = (extension && extension.name) || (extension && extension.id) || "An extension";
+    const { response } = await dialog.showMessageBox(mainWin, {
+      type: "question",
+      buttons: ["Deny", "Allow"],
+      defaultId: 0,
+      cancelId: 0,
+      title: "Extension permission request",
+      message: name + " is asking for more access",
+      detail: asked.join("\n")
+    });
+    return response === 1;
+  }
+};
+
+function attachExtensionApis(ses) {
+  if (!ElectronChromeExtensions) return null;
+  return attachExtensionHost(ses, {
+    Extensions: ElectronChromeExtensions,
+    app: extensionApp,
+    onError: (err) => console.warn("[EXT-41] chrome API host failed:", err.message)
+  });
+}
+
 async function loadExtensionIntoSession(ses, dir) {
+  attachExtensionApis(ses);
   const loaded = (ses.extensions?.getAllExtensions?.() ?? ses.getAllExtensions?.() ?? []).find(ext => ext.path && path.resolve(ext.path) === path.resolve(dir));
   if (loaded) return loaded;
   if (ses.extensions?.loadExtension) return await ses.extensions.loadExtension(dir, { allowFileAccess: false });
@@ -3071,6 +3152,32 @@ function copyDirRecursive(src, dest) {
   }
 }
 
+// Issue #41: one extension's failure must not hide the others, and the dock must show
+// which one failed instead of an empty button.
+async function installOnePreinstalled(item) {
+  const bundledSrc = item.bundleable ? resolveBundledExtDir(item.id) : "";
+  if (bundledSrc) {
+    try {
+      const dest = path.join(EXT_DIR, item.id);
+      fs.mkdirSync(EXT_DIR, { recursive: true });
+      if (fs.existsSync(dest)) fs.rmSync(dest, { recursive: true, force: true });
+      copyDirRecursive(bundledSrc, dest);
+      const info = extMgr.inspectExtensionManifest(dest);
+      if (info.ok) {
+        const ses = session.fromPartition(`persist:argon-p-${sanitizeProfileId(currentProfileId)}-shared`);
+        const ext = await loadExtensionIntoSession(ses, dest);
+        if (!state.extensionPaths.includes(dest)) state.extensionPaths.push(dest);
+        state.extensionMeta[ext.id] = buildExtRecord(ext, dest, info, { id: ext.id, source: "bundled", storeId: item.id, pinnedToDock: true, enabled: true });
+        if (!state.settings.extDockOrder.includes(ext.id)) state.settings.extDockOrder.push(ext.id);
+        return { version: ext.version || "" };
+      }
+    } catch (e) { console.warn("Bundled extension failed", item.name, e.message); }
+  }
+  const res = await installChromeStoreExtension(item.id);
+  if (!res || !res.ok) throw new Error((res && res.error) || "Install did not finish");
+  return { version: res.version || "" };
+}
+
 async function ensurePreinstalledExtensions(attempt = 0) {
   if (preinstallRetryTimer) { clearTimeout(preinstallRetryTimer); preinstallRetryTimer = null; }
   const removed = new Set(Array.isArray(state.preinstalledRemoved) ? state.preinstalledRemoved : []);
@@ -3084,6 +3191,7 @@ async function ensurePreinstalledExtensions(attempt = 0) {
   if (!targets.length) {
     state.settings.preinstalledDone = true;
     currentPreinstallStatus = { active: false, done: 0, total: 0, current: "", pendingRetries: [] };
+    preinstallStatuses = [];
     savePersisted(true);
     broadcastState(true);
     return;
@@ -3092,35 +3200,17 @@ async function ensurePreinstalledExtensions(attempt = 0) {
   currentPreinstallStatus = { active: true, done: 0, total: targets.length, current: targets[0].name, pendingRetries: [] };
   broadcastState(true);
 
-  const failed = [];
-  for (let i = 0; i < targets.length; i++) {
-    const item = targets[i];
-    currentPreinstallStatus = { active: true, done: i, total: targets.length, current: item.name, pendingRetries: failed.map(x => x.id) };
-    broadcastState(true);
-
-    const bundledSrc = item.bundleable ? resolveBundledExtDir(item.id) : "";
-    if (bundledSrc) {
-      try {
-        const dest = path.join(EXT_DIR, item.id);
-        fs.mkdirSync(EXT_DIR, { recursive: true });
-        if (fs.existsSync(dest)) fs.rmSync(dest, { recursive: true, force: true });
-        copyDirRecursive(bundledSrc, dest);
-        const info = extMgr.inspectExtensionManifest(dest);
-        if (info.ok) {
-          const ses = session.fromPartition(`persist:argon-p-${sanitizeProfileId(currentProfileId)}-shared`);
-          const ext = await loadExtensionIntoSession(ses, dest);
-          if (!state.extensionPaths.includes(dest)) state.extensionPaths.push(dest);
-          state.extensionMeta[ext.id] = buildExtRecord(ext, dest, info, { id: ext.id, source: "bundled", storeId: item.id, pinnedToDock: true, enabled: true });
-          if (!state.settings.extDockOrder.includes(ext.id)) state.settings.extDockOrder.push(ext.id);
-          continue;
-        }
-      } catch (e) { console.warn("Bundled extension failed", item.name, e.message); }
-    }
-
-    const res = await installChromeStoreExtension(item.id);
-    if (!res || !res.ok) failed.push(item);
-  }
-
+  // Two at a time: fast on a good link, and still polite to the store.
+  const results = await extMgr.runWithConcurrency(targets.map(t => t.id), 2, async (id) => {
+    const item = targets.find(t => t.id === id);
+    currentPreinstallStatus = { ...currentPreinstallStatus, current: item.name };
+    broadcastState();
+    return installOnePreinstalled(item);
+  });
+  const statuses = results.map(r => extMgr.extensionStatus(r));
+  const failedIds = new Set(statuses.filter(st => st.state === "failed").map(st => st.id));
+  const failed = targets.filter(t => failedIds.has(t.id));
+  preinstallStatuses = statuses;
   savePersisted(true);
   await loadAllSavedExtensions();
 

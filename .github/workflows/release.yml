@@ -35,6 +35,12 @@ jobs:
       # Issue #74: publish checksums so a user can verify the download they got is the one
       # this workflow built. This is not a signature and proves nothing about who built it -
       # it only detects a corrupted or swapped file.
+      # The suite runs Argon from source, so it cannot see a failure that only appears once the
+      # app is inside an asar with hardened fuses - which is exactly how a build shipped with a
+      # blank window. This drives the built exe and fails the release if the UI is not there.
+      - name: Smoke-test the packaged app
+        run: npm run smoke:packaged
+
       - name: Checksum the installer
         run: npm run checksums
 

@@ -13,7 +13,7 @@ const { resolveLocalPdf } = require("./lib/local-pdf");
 const { runPageTool } = require("./lib/mcp-page-tools");
 const { readSyncFile, toSyncable } = require("./lib/sync-schema");
 const { hostOfSender, isSafeSelector, hiddenFor, addHidden } = require("./lib/hide-rules");
-const { sidebarLayout, sidebarMode, expandedBounds, expandedWidth, EXPANDED_DEFAULT, EXPANDED_MIN, EXPANDED_MAX, TOP_BAR_H } = require("./lib/sidebar-layout");
+const { sidebarLayout, sidebarMode, expandedBounds, expandedWidth, topInset, EXPANDED_DEFAULT, EXPANDED_MIN, EXPANDED_MAX, TOP_BAR_H } = require("./lib/sidebar-layout");
 const passkeysSvc = require("./services/passkeys");
 const passwordMgrSvc = require("./services/password-managers");
 const biometricsSvc = require("./services/biometrics");
@@ -1896,7 +1896,7 @@ function layoutViews() {
   const S = state.settings;
   const { mode, width: sidebarW, resizer: resizerW } = sidebarLayout(S, winW, { fullscreen: isFullscreen, revealed: hoverExpanded });
   const isTop = mode === "top";
-  const topBarH = isTop ? TOP_BAR_H : 0;
+  const topBarH = topInset(mode);
   const bmBarH = isFullscreen ? 0 : (S.bookmarksMode === "bar" ? 30 : 0);
   const rawPad = Number(S.cardPadding);
   const safePad = Number.isFinite(rawPad) ? Math.max(0, Math.min(32, rawPad)) : 8;

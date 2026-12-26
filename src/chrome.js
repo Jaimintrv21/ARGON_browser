@@ -4260,9 +4260,11 @@ $("gClose").onclick = () => window.argon.closeGlance();
 $("glanceBack").onclick = e => { if (e.target === $("glanceBack")) window.argon.closeGlance(); };
 $("newTabRow").onclick = () => window.argon.createTab("argon://newtab", { active: true });
 $("tNew").onclick = () => window.argon.createTab("argon://newtab", { active: true });
-["wMin", "twMin"].forEach(id => { if ($(id)) { $(id).replaceChildren(icon("minimize", { size: 16 })); $(id).onclick = () => window.argon.winControl("min"); } });
-["wMax", "twMax"].forEach(id => { if ($(id)) { $(id).replaceChildren(icon("maximize", { size: 16 })); $(id).onclick = () => window.argon.winControl("max"); } });
-["wClose", "twClose"].forEach(id => { if ($(id)) { $(id).replaceChildren(icon("close", { size: 16 })); $(id).onclick = () => window.argon.winControl("close"); } });
+// One set of window controls, in the shared title strip (Issue #39). The dot is drawn
+// in CSS, so these carry no glyph.
+for (const [id, action] of [["wMin", "min"], ["wMax", "max"], ["wClose", "close"]]) {
+  if ($(id)) $(id).onclick = () => window.argon.winControl(action);
+}
 $("panelClose").onclick = closeModals;
 
 // Phase 3 banner & modal button wiring
@@ -4415,5 +4417,5 @@ window.addEventListener("argon:materialFontReady", () => {
 
 // Fix 4: Double-click top drag strip to maximize / restore window
 if ($("windowDragStrip")) {
-  $("windowDragStrip").ondblclick = () => window.argon.winControl("max");
+  $("windowDragStrip").ondblclick = (e) => { if (e.target === $("windowDragStrip")) window.argon.winControl("max"); };
 }

@@ -446,27 +446,7 @@ body[data-sidebar-mode="compact"] .resizer { display: none; }
 }
 body[data-sidebar-mode="compact"] .win-bar { justify-content: center; }
 .nav-mini { display: flex; align-items: center; gap: 2px; -webkit-app-region: no-drag; }
-.win-btns { display: flex; align-items: center; gap: 2px; -webkit-app-region: no-drag; }
-body[data-sidebar-mode="compact"] .nav-mini .nav-page-btn,
-body[data-sidebar-mode="compact"] .win-btns { display: none; }
-
-.win-btn {
-  width: 28px;
-  height: 28px;
-  border: none;
-  background: transparent;
-  color: var(--text-secondary);
-  border-radius: var(--radius-pill);
-  cursor: pointer;
-  font-size: var(--text-12);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  transition: background var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard);
-}
-.win-btn:hover { background: var(--hover-tint); color: var(--text-primary); }
-.win-btn:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
-.win-btn.close:hover { background: var(--close-hover-bg); color: var(--close-hover-fg); }
+body[data-sidebar-mode="compact"] .nav-mini .nav-page-btn { display: none; }
 
 .icon-btn {
   position: relative;
@@ -1381,7 +1361,6 @@ body[data-fullscreen="true"] .page-card { border-radius: var(--radius-none) !imp
 
 
 /* Sidebar-scoped token inheritance (Loop 2: WCAG AA readability on ANY Solid/Glass sidebar) */
-.chrome .win-btn,
 .chrome .icon-btn,
 .chrome .profile-status-btn,
 .chrome .profile-note-text,
@@ -1405,7 +1384,6 @@ body[data-fullscreen="true"] .page-card { border-radius: var(--radius-none) !imp
 .chrome .new-tab-row,
 .chrome .player-title,
 .chrome .sb-bm-row,
-.chrome .win-btn:hover,
 .chrome .icon-btn:hover,
 .chrome .dock-btn:hover,
 .chrome .tab-item:hover,
@@ -1653,8 +1631,8 @@ body[data-glass="liquid"] .sb-card {
    v0.9.1 FIX 1 & 4: Full-Width Window Drag Strip + Fixed Pill Sidebar
    ========================================================================== */
 .window-drag-strip {
-  display: none;
-  height: 10px;
+  position: relative;
+  height: 28px;
   width: 100%;
   flex-shrink: 0;
   -webkit-app-region: drag;
@@ -1665,6 +1643,46 @@ body[data-glass="liquid"] .sb-card {
   cursor: grab;
   z-index: 30;
 }
+
+/* One window-control component, top right in every layout (Issue #39). The main
+   process reserves TITLE_STRIP_H above the page view so a page never covers it. */
+.traffic-lights {
+  position: absolute;
+  top: 0;
+  right: var(--space-3);
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  -webkit-app-region: no-drag;
+}
+.traffic-light {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.traffic-light::before {
+  content: "";
+  width: 12px;
+  height: 12px;
+  border-radius: var(--radius-pill);
+  background: var(--traffic-dot);
+  box-shadow: inset 0 0 0 1px var(--traffic-dot-edge);
+  transition: transform var(--duration-fast) var(--ease-standard);
+}
+.traffic-light:hover::before { transform: scale(1.14); }
+.traffic-light:active::before { transform: scale(0.94); }
+.traffic-light:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
+#wMin { --traffic-dot: var(--traffic-min); }
+#wMax { --traffic-dot: var(--traffic-max); }
+#wClose { --traffic-dot: var(--traffic-close); }
 .window-drag-strip::after {
   content: "";
   width: 44px;
@@ -1676,7 +1694,6 @@ body[data-glass="liquid"] .sb-card {
 }
 .window-drag-strip:hover::after { opacity: 0.78; }
 body[data-fullscreen="true"] .window-drag-strip { display: none !important; }
-body[data-layout="top"] .window-drag-strip { display: none !important; }
 
 /* Compact Rail dedicated draggable pill bar above fold toggle */
 .rail-drag-grip {
@@ -1905,13 +1922,13 @@ body[data-sidebar-mode="compact"] #sidebar {
   gap: var(--rail-gap);
   overflow-y: auto;
   scrollbar-width: none;
-  & :is(.win-bar,.nav-mini,.win-btns,.sb-card,.profile-top,.foot-dock,.tabs,.pins,.pins-wrap):not([hidden]) {
+  & :is(.win-bar,.nav-mini,.sb-card,.profile-top,.foot-dock,.tabs,.pins,.pins-wrap):not([hidden]) {
     display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
     padding: 0; margin: 0; gap: var(--rail-gap); width: 100%; height: auto; flex-shrink: 0;
   }
   & .tabs-card:not([hidden]) { min-height: 140px; flex: 1 0 140px; }
   & .tabs:not([hidden]) { min-height: 44px; flex: 1 1 auto; overflow-y: auto; scrollbar-width: none; }
-  & :is(.win-btn,.icon-btn,.profile-avatar,.new-tab-row,.tab-item,.dock-btn,.pin-tile,.folded-space-pill):not([hidden]) {
+  & :is(.icon-btn,.profile-avatar,.new-tab-row,.tab-item,.dock-btn,.pin-tile,.folded-space-pill):not([hidden]) {
     box-sizing: border-box; width: var(--rail-target); height: var(--rail-target);
     min-width: 0; min-height: 0; flex: 0 0 var(--rail-target); margin: 0; padding: 0;
     align-self: center; justify-content: center; align-items: center;

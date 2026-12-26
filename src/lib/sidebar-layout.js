@@ -6,7 +6,8 @@ const EXPANDED_DEFAULT = 268;
 const EXPANDED_MIN = 180;
 const EXPANDED_MAX = 420;
 const RAIL_W = 72;        // compact rail, a layout of its own
-const TOP_BAR_H = 48;     // reserved strip in the top-tabs layout
+const TOP_BAR_H = 48;     // the top-tabs bar
+const TITLE_STRIP_H = 28; // the drag strip that carries the window controls (Issue #39)
 const RESIZER_W = 6;      // drag handle, only while expanded
 const MIN_PAGE_W = 480;   // the page never gets less than this
 
@@ -19,6 +20,12 @@ function sidebarMode(settings = {}, { fullscreen = false, revealed = false } = {
   const compact = settings.layout === "icons" || ["letter", "favicon"].includes(settings.tabDisplay);
   if (!compact) return "expanded";
   return revealed && settings.sidebarAutoHide ? "expanded" : "compact";
+}
+
+/** Chrome reserved above the page view, so the window controls are never covered. */
+function topInset(mode) {
+  if (mode === "hidden") return 0;
+  return TITLE_STRIP_H + (mode === "top" ? TOP_BAR_H : 0);
 }
 
 /** The range an expanded sidebar may occupy in a window this wide. */
@@ -50,6 +57,6 @@ function sidebarLayout(settings = {}, windowWidth, opts = {}) {
 }
 
 module.exports = {
-  EXPANDED_DEFAULT, EXPANDED_MIN, EXPANDED_MAX, RAIL_W, TOP_BAR_H, RESIZER_W, MIN_PAGE_W,
-  sidebarMode, expandedBounds, expandedWidth, sidebarWidth, sidebarLayout
+  EXPANDED_DEFAULT, EXPANDED_MIN, EXPANDED_MAX, RAIL_W, TOP_BAR_H, TITLE_STRIP_H, RESIZER_W, MIN_PAGE_W,
+  topInset, sidebarMode, expandedBounds, expandedWidth, sidebarWidth, sidebarLayout
 };

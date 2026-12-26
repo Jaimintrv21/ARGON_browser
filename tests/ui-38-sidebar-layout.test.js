@@ -4,6 +4,7 @@ const assert = require("node:assert");
 const fs = require("node:fs");
 const path = require("node:path");
 const sb = require("../src/lib/sidebar-layout");
+const placePage = require("./helpers/place-page");
 
 const root = path.join(__dirname, "..");
 const read = f => fs.readFileSync(path.join(root, f), "utf8");
@@ -57,40 +58,24 @@ for (const extra of [{ layout: "icons" }, { tabDisplay: "letter" }, { layout: "t
 }
 
 // ── the real layoutViews places the page view from those numbers ──────────
-const body = main.slice(main.indexOf("function layoutViews()"), main.indexOf("function cycleSpaceTab("));
-function placePage({ winW, winH = 900, settings, fullscreen = false, revealed = false }) {
-  const seen = [];
-  const view = { setBounds: b => seen.push(b), setBorderRadius: () => {} };
-  const mainWin = { isDestroyed: () => false, getContentSize: () => [winW, winH],
-    contentView: { addChildView() {}, removeChildView() {} } };
-  const state = { settings, tabs: [{ id: 1, url: "https://example.com/" }], activeTabId: 1,
-    splitTabId: null, splitRatios: {}, currentSpace: "" };
-  const run = new Function("mainWin", "state", "views", "attachedSet", "isFullscreen", "hoverExpanded",
-    "overlayOpen", "glanceView", "isInternalUrl", "sidebarLayout", "TOP_BAR_H", body + "; return layoutViews;")(
-    mainWin, state, new Map([[1, view]]), new Set(), fullscreen, revealed, false, null,
-    u => /^argon:/.test(u), sb.sidebarLayout, sb.TOP_BAR_H);
-  run();
-  assert.strictEqual(seen.length, 1, "exactly one page view placed");
-  return seen[0];
-}
-
 for (const winW of [900, 1340, 1920]) {
   const pad = 8;
+  const inset = mode => sb.topInset(mode);
   const expanded = placePage({ winW, settings: S() });
   const width = sb.expandedWidth(S(), winW);
-  assert.deepStrictEqual(expanded, { x: width + sb.RESIZER_W + pad, y: pad,
-    width: winW - width - sb.RESIZER_W - pad * 2, height: 900 - pad * 2 }, "expanded at " + winW);
+  assert.deepStrictEqual(expanded, { x: width + sb.RESIZER_W + pad, y: inset("expanded") + pad,
+    width: winW - width - sb.RESIZER_W - pad * 2, height: 900 - inset("expanded") - pad * 2 }, "expanded at " + winW);
 
   // Compact leaves exactly the rail plus padding, with no phantom resizer gap.
   for (const extra of [{ layout: "icons" }, { tabDisplay: "letter" }, { tabDisplay: "favicon" }]) {
     const compact = placePage({ winW, settings: S(extra) });
-    assert.deepStrictEqual(compact, { x: sb.RAIL_W + pad, y: pad,
-      width: winW - sb.RAIL_W - pad * 2, height: 900 - pad * 2 }, `compact ${JSON.stringify(extra)} at ${winW}`);
+    assert.deepStrictEqual(compact, { x: sb.RAIL_W + pad, y: inset("compact") + pad,
+      width: winW - sb.RAIL_W - pad * 2, height: 900 - inset("compact") - pad * 2 }, `compact ${JSON.stringify(extra)} at ${winW}`);
   }
 
   const top = placePage({ winW, settings: S({ layout: "top" }) });
-  assert.deepStrictEqual(top, { x: pad, y: sb.TOP_BAR_H + pad,
-    width: winW - pad * 2, height: 900 - sb.TOP_BAR_H - pad * 2 }, "top at " + winW);
+  assert.deepStrictEqual(top, { x: pad, y: inset("top") + pad,
+    width: winW - pad * 2, height: 900 - inset("top") - pad * 2 }, "top at " + winW);
 
   assert.deepStrictEqual(placePage({ winW, settings: S(), fullscreen: true }),
     { x: 0, y: 0, width: winW, height: 900 }, "fullscreen at " + winW);

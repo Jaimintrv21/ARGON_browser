@@ -13,7 +13,9 @@ const extract = (s, start, end) => s.slice(s.indexOf(start), s.indexOf(end, s.in
 // module rather than slicing them out of main.js by name.
 const { createTabLifecycle } = require("../src/main/tab-lifecycle");
 const layoutCode = extract(mainSrc, "// Both numbers come from src/lib/sidebar-layout.js", "// Dynamic layout including true edge-to-edge Fullscreen");
-const cssHelperCode = extract(mainSrc, "function validateCustomCss(", "async function syncCustomCssForView");
+// Issue #68: these two moved to src/main/custom-css.js, so the test uses the module rather
+// than slicing their source out of main.js.
+const { createCustomCss } = require("../src/main/custom-css");
 
 const { hostOf } = require(path.join(ROOT, "src/lib/url-policy"));
 const ctx = vm.createContext({
@@ -55,7 +57,10 @@ Object.assign(ctx, createTabLifecycle({
   getDownloadItems: () => ctx.downloadItems
 }));
 vm.runInContext(layoutCode, ctx);
-vm.runInContext(cssHelperCode, ctx);
+Object.assign(ctx, createCustomCss({
+  normalizeHost: (h) => ctx.normalizeHost(h),
+  getState: () => ctx.state
+}));
 
 // Issue 1: Responsive sidebar clamping on narrow window (820px)
 assert.equal(vm.runInContext("computeEffectiveSidebarWidth(1340)", ctx), 380);

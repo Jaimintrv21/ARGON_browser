@@ -2452,7 +2452,8 @@ const SETTINGS_SECTIONS = {
     ["toolDevTools", "Inspect page", "Open developer tools for the current page.", "btn", "Inspect", () => window.argon.openDevTools()]
   ],
   "Privacy & Security": [
-    ["shareUsageStats", "Share anonymous usage", "Sends install count, app version, OS and language. Never pages or history.", "toggle"]
+    ["shareUsageStats", "Share anonymous usage", "Sends install count, app version, OS and language. Never pages or history.", "toggle"],
+    ["thirdPartyCookieMode", "Third-party cookies", "Allow a cookie on sign-in pages only. Trackers stay blocked.", "seg", [["signin", "Sign-in"], ["block-all", "Block all"], ["allow-all", "Allow all"]]]
   ],
   "Sync & Devices": [
     ["allowUnencryptedSync", "Unencrypted folder sync", "Write a readable copy to the sync folder. Encrypted sync is safer.", "toggle"]

@@ -24,6 +24,9 @@ const syncPolicy = require("./lib/sync-policy");
 // Issue #51 R6: the per-page config depends only on the host and on settings, so compute it
 // once per host instead of on every navigation.
 const { createPageConfigCache } = require("./lib/page-config-cache");
+// Issue #52 R7/R9: one sleep policy, and pressure judged from Argon own footprint as well as
+// from free system RAM.
+const memoryPressure = require("./lib/memory-pressure");
 const passkeysSvc = require("./services/passkeys");
 const passwordMgrSvc = require("./services/password-managers");
 const biometricsSvc = require("./services/biometrics");
@@ -298,7 +301,12 @@ const DEFAULT_SETTINGS = {
   backForwardCache: true,
   killPageAnimations: true,
   lazyLoadMedia: true,
-  sleepMinutes: 5,
+  // Issue #52 R7: was 5, which paused tabs people were still using. memory-pressure.js owns
+  // the number so the pressure rule and this default cannot drift apart.
+  sleepMinutes: memoryPressure.DEFAULT_SLEEP_MINUTES,
+  // Issue #52 R9: pause background tabs once Argon own private bytes pass this. 0 turns the
+  // budget trigger off and leaves only the free-system-RAM one.
+  memoryBudgetMB: 1500,
   autoCloseEnabled: false,
   autoCloseMinutes: 0,
   autoCloseExcludedSpaces: [],
@@ -3834,12 +3842,18 @@ setInterval(() => {
   }
   lastLifecycleTick = now;
   const os = require("node:os");
-  const pressure = os.freemem() < Math.min(1024 ** 3, os.totalmem() * 0.08);
+  // Issue #52 R9: free system RAM alone missed the case where the machine is roomy but Argon
+  // itself has grown large, which is the case a browser can actually do something about.
+  const assessment = memoryPressure.assess({
+    freeBytes: os.freemem(),
+    totalBytes: os.totalmem(),
+    privateKB: getRamUsageDetail().privateMB * 1024,
+    budgetMB: Number(state.settings.memoryBudgetMB)
+  });
 
   for (const ctx of windowContexts.values()) {
     withContext(ctx, () => {
-      const configured = Number(state.settings.sleepMinutes);
-      const mins = configured > 0 ? Math.min(configured, pressure ? 1 : state.settings.lowRamMode ? 3 : configured) : 0;
+      const mins = memoryPressure.sleepMinutesFor(state.settings, assessment.level);
       const autoCloseMins = state.settings.autoCloseEnabled ? (Number(state.settings.autoCloseMinutes) || 0) : 0;
       const thresholdMs = autoCloseMins * 60000;
       let autoClosedCount = 0;

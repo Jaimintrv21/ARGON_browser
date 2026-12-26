@@ -5036,18 +5036,16 @@ if (!gotTheLock) {
   app.quit();
 } else {
   app.on("second-instance", (_event, argv) => {
-    // Focus the existing window
-    if (win) {
-      if (win.isMinimized()) win.restore();
-      win.focus();
-    }
-    // Open any valid URLs from the second instance's argv
+    // Still starting up: the first window is about to appear anyway.
+    if (!app.isReady()) return;
     const urls = argv.filter(arg => arg.startsWith("https:") || arg.startsWith("http:"));
-    for (const url of urls) {
-      if (!isInternalUrl(url)) {
-        createTab(url);
-      }
-    }
+    // Closed to the tray (or no window left): bring one back, as the tray menu does.
+    const target = mainWin && !mainWin.isDestroyed() ? mainWin : createMainWindow();
+    if (!target) return;
+    if (target.isMinimized()) target.restore();
+    target.show();
+    target.focus();
+    withContext(windowContexts.get(target.id), () => { for (const url of urls) createTab(url, { active: true }); });
   });
 
   app.whenReady().then(createMainWindow);

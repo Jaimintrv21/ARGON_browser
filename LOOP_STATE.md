@@ -15,3 +15,16 @@
 | #27 SEC-11 | fix/27-electron-fuses-sec11 | [PR #12](https://github.com/shreya-2543/ARGON_browser/pull/12) | VERIFIED | afterPack.cjs: flipFuses V1; RunAsNode/NodeOptions/NodeCliInspect/GrantFileProtocol off; AsarIntegrity/OnlyLoadAsar on; @electron/fuses devDep; 12/12 tests pass; full suite pass; lint clean | pending |
 | #28 SEC-12 | fix/28-remote-debugging-port-sec12 | [PR #13](https://github.com/shreya-2543/ARGON_browser/pull/13) | VERIFIED | Removed --remote-debugging-port=9222 switch + dead hasSwitch toast; 7/7 tests pass; full suite pass; lint clean | pending |
 | #29 SEC-13 | fix/29-single-instance-lock-sec13 | [PR #14](https://github.com/shreya-2543/ARGON_browser/pull/14) | VERIFIED | requestSingleInstanceLock + quit if held + second-instance focus/restore + URL validation; 6/6 tests pass; full suite pass; lint clean | pending |
+
+## Combined branch `integration/sec-01-to-13` (2026-12-26)
+
+Upstream PR #75 merged only this tracker. The code for #17-#29 and #64 is in this branch, not yet in upstream `main`.
+
+Fixed while combining (present in the single-issue PRs, fixed only here):
+
+- PR #10: connecting with the address guard crashed on Node 20+ (`lookup` gets `{ all: true }`); extension downloads over 1 MB were rejected; `::ffff:7f00:1` passed the guard.
+- PR #12: `package-lock.json` missing `@electron/fuses`, so `npm ci` failed.
+- PR #14: second-instance handler used an undefined `win` and threw.
+- PR #5: download open/show did not read the sender window's state.
+
+"VERIFIED" above mostly means static source checks. Nothing has been run in a real Electron window on Windows.

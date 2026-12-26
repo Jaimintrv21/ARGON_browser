@@ -409,6 +409,8 @@ body[data-glass="liquid"] .chrome::before {
 
 /* Compact Rail variant (64px) */
 body[data-sidebar-mode="compact"] .chrome {
+  /* Let the rail flyout labels reach past the rail (Issue #40). */
+  overflow: visible;
   align-items: center;
   padding: var(--space-3) var(--space-2);
 }
@@ -446,7 +448,7 @@ body[data-sidebar-mode="compact"] .resizer { display: none; }
 }
 body[data-sidebar-mode="compact"] .win-bar { justify-content: center; }
 .nav-mini { display: flex; align-items: center; gap: 2px; -webkit-app-region: no-drag; }
-body[data-sidebar-mode="compact"] .nav-mini .nav-page-btn { display: none; }
+
 
 .icon-btn {
   position: relative;
@@ -1915,19 +1917,20 @@ body[data-resizing="true"] .chrome {
 
 /* Keep one common center line on either edge, including compact label modes. */
 body[data-sidebar-mode="compact"] #sidebar {
-  --rail-target: 40px;
+  --rail-target: 44px;
   --rail-gap: 4px;
-  padding: 4px 0;
+  padding: var(--space-1) 0;
   align-items: center;
   gap: var(--rail-gap);
-  overflow-y: auto;
-  scrollbar-width: none;
   & :is(.win-bar,.nav-mini,.sb-card,.profile-top,.foot-dock,.tabs,.pins,.pins-wrap):not([hidden]) {
     display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
     padding: 0; margin: 0; gap: var(--rail-gap); width: 100%; height: auto; flex-shrink: 0;
   }
-  & .tabs-card:not([hidden]) { min-height: 140px; flex: 1 0 140px; }
-  & .tabs:not([hidden]) { min-height: 44px; flex: 1 1 auto; overflow-y: auto; scrollbar-width: none; }
+  /* Only the tab list and the dock scroll; the chrome around them keeps its place
+     and stays outside any scroll box, so its flyout labels are not clipped. */
+  & .tabs-card:not([hidden]) { min-height: var(--rail-target); flex: 1 1 auto; }
+  & .tabs:not([hidden]) { min-height: var(--rail-target); flex: 1 1 auto; overflow-y: auto; scrollbar-width: none; }
+  & .foot-dock:not([hidden]) { max-height: calc(var(--rail-target) * 2 + var(--rail-gap)); overflow-y: auto; scrollbar-width: none; }
   & :is(.icon-btn,.profile-avatar,.new-tab-row,.tab-item,.dock-btn,.pin-tile,.folded-space-pill):not([hidden]) {
     box-sizing: border-box; width: var(--rail-target); height: var(--rail-target);
     min-width: 0; min-height: 0; flex: 0 0 var(--rail-target); margin: 0; padding: 0;

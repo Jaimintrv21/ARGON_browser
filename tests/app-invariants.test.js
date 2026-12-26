@@ -127,7 +127,9 @@ test("F6 synchronize compact labels and native sidebar bounds", () => {
 test("F5 center rail controls and allow small windows to scroll", () => {
   const read = f => fs.readFileSync(path.join(ROOT, f), "utf8");
   const ui = read("src/chrome.js"), css = read("src/chrome.css"), host = read("src/main.js");
-  assert(css.includes("--rail-target: 40px") && css.includes("scrollbar-width: none"));
+  assert(css.includes("--rail-target: 44px") && css.includes("scrollbar-width: none")
+    && /& \.tabs:not\(\[hidden\]\)[^}]*overflow-y: auto/.test(css)
+    && /& \.foot-dock:not\(\[hidden\]\)[^}]*overflow-y: auto/.test(css));
 });
 
 test("F1 parallelize extension registration and bound popup waits", () => {

@@ -1327,6 +1327,7 @@ function render() {
     previousUi = {themeKey, ambientImage, newTabWallImage, wallpaper:ST.systemWallpaper};
   }
   renderProfileButtons();
+  railFocus.sync();
 
   if (!ST.settings.onboarded && !$("onboardBack").classList.contains("open") && !$("profileStartupBack").classList.contains("open")) {
     openOnboarding();
@@ -1892,6 +1893,59 @@ $("mediaInfo").onclick = () => { if (selectedMediaTabId) window.argon.activateTa
     }
   }, { passive: true });
 })();
+
+/* Compact rail keyboard walk: one tab stop, arrow keys move it (Issue #40). */
+function createRailRovingFocus(getItems) {
+  let index = 0;
+  let managed = [];
+  // Anything this stops managing goes back into the tab order, or expanding the sidebar
+  // would leave its controls unreachable by Tab.
+  const release = (keep) => {
+    for (const el of managed) if (!keep.includes(el)) el.tabIndex = 0;
+  };
+  const sync = () => {
+    const items = getItems();
+    if (!items.length) { release(items); managed = items; return items; }
+    release(items);
+    index = Math.max(0, Math.min(index, items.length - 1));
+    for (let i = 0; i < items.length; i++) items[i].tabIndex = i === index ? 0 : -1;
+    managed = items;
+    return items;
+  };
+  const moveTo = (next) => {
+    const items = sync();
+    if (!items.length) return false;
+    index = next(index, items.length);
+    sync();
+    items[index].focus();
+    return true;
+  };
+  return {
+    sync,
+    focusedIndex: () => index,
+    setFocused(el) {
+      const i = getItems().indexOf(el);
+      if (i >= 0) { index = i; sync(); }
+    },
+    onKeyDown(e) {
+      let handled = false;
+      if (e.key === "ArrowDown" || e.key === "ArrowRight") handled = moveTo((i, n) => (i + 1) % n);
+      else if (e.key === "ArrowUp" || e.key === "ArrowLeft") handled = moveTo((i, n) => (i - 1 + n) % n);
+      else if (e.key === "Home") handled = moveTo(() => 0);
+      else if (e.key === "End") handled = moveTo((i, n) => n - 1);
+      if (handled) e.preventDefault();
+      return handled;
+    }
+  };
+}
+
+const railFocus = createRailRovingFocus(() => {
+  if (ST?.sidebarMode !== "compact") return [];
+  return Array.from($("sidebar").querySelectorAll("button:not([disabled])"))
+    .filter(el => !el.hidden && el.offsetParent !== null);
+});
+$("sidebar").addEventListener("keydown", e => railFocus.onKeyDown(e));
+$("sidebar").addEventListener("focusin", e => railFocus.setFocused(e.target));
 
 /* Smooth Debounced Hover Auto-Reveal when Folded (zero jitter/lag!) */
 (() => {

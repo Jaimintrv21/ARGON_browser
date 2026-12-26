@@ -26,7 +26,8 @@ function extractFn(src, name) {
   if (start === -1) return "";
   const rest = src.slice(start);
   let depth = 0, end = 0;
-  for (let i = 0; i < rest.length; i++) {
+  // Start at the body brace, not at a `= {}` default in the parameter list.
+  for (let i = rest.search(/\)\s*\{/) + 1; i < rest.length; i++) {
     if (rest[i] === "{") depth++;
     if (rest[i] === "}") { depth--; if (depth === 0) { end = i + 1; break; } }
   }

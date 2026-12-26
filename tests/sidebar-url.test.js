@@ -1,4 +1,4 @@
-// Run with node tests/sidebar-url-test.js. Simulate renderer events without Electron.
+// Run with node tests/sidebar-url.test.js. Simulate renderer events without Electron.
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const vm = require("node:vm");

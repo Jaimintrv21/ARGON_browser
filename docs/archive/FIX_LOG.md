@@ -62,3 +62,19 @@ Every item started with a failing alpha assertion. Syntax and npm tests passed f
 Two consecutive regression runs passed npm test (31 alpha checks and remaining suites), sidebar_url_test.py, renderer-smoke.py, feedback-renderer.py and the generated scan check. The Chromium checks use simulated IPC. Set CHROMIUM to the executable path and install Python Playwright to rerun them. Run npm test for the signed CRX3 fixture, timeout, retry and scheduling checks. The last commit includes corrections from the final screenshots and cross-checks.
 
 Interpretations used profile selection before setup, display-relative wallpaper positioning, built-in updates only and package version 0.9.6. The unrequested Settings hover label and dim navigation state were recorded without changing their behavior. Review these separately. No release or Windows installer was produced for 0.9.6.
+
+## Issue loop
+- #34 SEC-18 (partial): `overrides` pins tar to 8.x, clearing the high advisory. Evidence: tests/sec-18-build-deps.test.js; tar round trip. Moderate electron-builder advisories have no upstream fix; packaging not re-run.
+- #35 SEC-19: openPdfPath and friends open only local files with a .pdf name and %PDF- header, or http(s). Also restores local PDF tabs, which SEC-09 had blocked. Evidence: tests/sec-19-open-pdf-path.test.js.
+- #37 SEC-21: a tab is marked as using media only when the request is granted. Evidence: tests/sec-21-media-flag.test.js. The flag still clears only on navigation.
+- #36 SEC-20: hide rules and page config use the sender frame's host; selectors are checked before being stored or applied. Evidence: tests/sec-20-hide-selector.test.js.
+- #57 SEC-22: Folder Sync files are size-capped and schema-checked; one bad field rejects the file. Evidence: tests/sec-22-sync-merge.test.js. The files are still not authenticated.
+- #56 REG: tests/reg-56-invariants.test.js has one named check per register item. The npm audit check reports NOT CHECKED when the registry is unreachable.
+- #60 SEC-25: MCP page tools run in an isolated world, fill only plain text fields that do not look sensitive, and ask before acting on pages with a password field. Evidence: tests/sec-25-mcp-page-tools.test.js; Electron 45.6.2 probe against a page that patches querySelector.
+- #62 CLEAN-01: deleted five functions nothing called. Evidence: tests/clean-01-dead-code.test.js, scripts/find-dead-code.js. Three unused helpers remain in design-system/components.js.
+- #61 SEC-26 (partial): added SECURITY.md and linked it from the README. The owner must still enable private vulnerability reporting in repository settings.
+- #63 CLEAN-02: blocking data moved to services/blocklists.js; tracking-protection.js owns matching. Evidence: tests/clean-02-blocklists.test.js, checked against the old lists before the move.
+- #65 CLEAN-04 (partial): installer packs an allow-list of assets, 0.65 MB of source files fewer. Evidence: tests/clean-04-installer-assets.test.js. Fonts are not subset and the installer was not rebuilt.
+- #66 CLEAN-05: archived old notes, removed publish scripts, mac/linux targets and v0.6.0 screenshots. Evidence: tests/clean-05-stale-files.test.js. build:win not re-run.
+- #67 CLEAN-06 (partial): tests/run.js runs every *.test.js (40 before, 47 after), tests renamed by feature, sec-06/07 extractor bug fixed. The three Python tests still need Playwright and a CI job.
+- #33 SEC-17: removed `plugins: true` from tab and glance views; the old alpha assertion now checks the PDF loader instead (owner approved). Evidence: tests/sec-17-plugins.test.js; Electron 45.6.2 probe rendered a PDF identically with plugins off.

@@ -96,12 +96,6 @@ function showToast(msg) {
   toastTimer = setTimeout(() => { t.hidden = true; }, 2600);
 }
 
-function hexLuminance(hex) {
-  const m = String(hex || "").replace("#", "");
-  if (m.length !== 6) return 0.1;
-  return (0.2126 * parseInt(m.slice(0, 2), 16) + 0.7152 * parseInt(m.slice(2, 4), 16) + 0.0722 * parseInt(m.slice(4, 6), 16)) / 255;
-}
-
 function rgbToHex(r, g, b) {
   return "#" + [r, g, b].map(x => Math.max(0, Math.min(255, Math.round(x))).toString(16).padStart(2, "0")).join("");
 }
@@ -296,18 +290,6 @@ function scheduleRender() {
   if (rafQueued) return;
   rafQueued = true;
   requestAnimationFrame(() => { rafQueued = false; render(); });
-}
-
-const DYNAMIC_OVERRIDE_VARS = [
-  "--accent", "--accent-hover", "--accent-active", "--accent-soft", "--accent-contrast", "--focus-ring",
-  "--sidebar-solid-bg", "--sidebar-text-shadow", "--sidebar-guard-tint",
-  "--nt-bg", "--nt-fg", "--nt-muted", "--nt-input-bg", "--nt-input-border",
-  "--solid-ink-override"
-];
-
-function clearDynamicOverrides(list = DYNAMIC_OVERRIDE_VARS) {
-  const ds = document.documentElement.style;
-  for (const v of list) ds.removeProperty(v);
 }
 
 function resolveThemeClient(themePref) {
@@ -699,11 +681,6 @@ const SIDEBAR_INLINE_VARS = [
   "--sidebar-separator", "--sidebar-tab-hover", "--sidebar-tab-selected",
   "--sidebar-badge-bg", "--sidebar-badge-fg", "--sidebar-text-shadow"
 ];
-
-function clampBlurPx(val, fallback = 0) {
-  const n = Number(val);
-  return Number.isFinite(n) ? Math.max(0, Math.min(40, Math.round(n))) : fallback;
-}
 
 function applyMaterialVarsLive(s, resolved) {
   // Write dynamic sidebar vars to document.body.style so body[data-glass] never shadows :root!

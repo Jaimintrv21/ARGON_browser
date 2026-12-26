@@ -90,9 +90,12 @@ function execFileAsync(bin, args, timeoutMs = 15000) {
   });
 }
 
-function encodePwshCommand(script) {
-  return Buffer.from(script, "utf16le").toString("base64");
-}
+// Issue #74: this used to base64-encode the script and pass it as -EncodedCommand. Encoded
+// PowerShell started by a new, unsigned app is a classic antivirus heuristic, and there is no
+// reason for it here - the script is a fixed Windows Hello availability check with nothing
+// secret in it. It now goes as plain -Command text through execFile's argument array, so there
+// is still no shell and still no string concatenation into a command line. -Command is not
+// subject to the execution policy, so nothing needs bypassing either.
 
 async function checkOsAuthAvailability(platform = process.platform) {
   if (platform === "win32") {
@@ -106,7 +109,7 @@ async function checkOsAuthAvailability(platform = process.platform) {
       "$task.Wait() | Out-Null",
       "Write-Output $task.Result.ToString()"
     ].join("; ");
-    const res = await execFileAsync("powershell.exe", ["-NoProfile", "-NonInteractive", "-EncodedCommand", encodePwshCommand(ps)], 8000);
+    const res = await execFileAsync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", ps], 8000);
     const avail = res.ok && res.stdout === "Available";
     return {
       platform: "win32",
@@ -151,7 +154,7 @@ async function requestOsVerification(reason = "Confirm sensitive action in Argon
       "$task.Wait() | Out-Null",
       "Write-Output $task.Result.ToString()"
     ].join("; ");
-    const res = await execFileAsync("powershell.exe", ["-NoProfile", "-NonInteractive", "-EncodedCommand", encodePwshCommand(ps)], 60000);
+    const res = await execFileAsync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", ps], 60000);
     if (res.ok && res.stdout === "Verified") {
       return { verified: true, method: "windows-hello" };
     }

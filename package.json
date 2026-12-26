@@ -21,6 +21,7 @@
     "url": "https://github.com/Jaimintrv21/ARGON_browser.git"
   },
   "license": "MIT",
+  "author": "ARGON Browser contributors",
   "dependencies": {
     "@fontsource/inter": "^5.3.2",
     "@napi-rs/canvas": "^0.1.100",
@@ -97,6 +98,7 @@
       "node_modules/tesseract.js*/**/*",
       "node_modules/@tesseract.js-data/**/*",
       "node_modules/electron-chrome-extensions/**/*"
-    ]
+    ],
+    "copyright": "Copyright (c) 2026 ARGON Browser contributors"
   }
 }

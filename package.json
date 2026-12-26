@@ -6,6 +6,8 @@
   "scripts": {
     "start": "electron .",
     "test": "node scripts/check-electron-version.js && node scripts/check-design-tokens.js && node tests/run.js",
+    "test:integration": "node tests/integration/launch.js",
+    "mem:bench": "electron scripts/mem-bench.js",
     "build:win": "electron-builder --win nsis --publish never",
     "lint:tokens": "node scripts/check-design-tokens.js",
     "sync:icons": "node scripts/sync-material-symbols.js",
@@ -41,7 +43,8 @@
   "devDependencies": {
     "@electron/fuses": "^2.1.3",
     "electron": "^45.0.0",
-    "electron-builder": "^26.18.0"
+    "electron-builder": "^26.18.0",
+    "playwright-core": "^1.66.1"
   },
   "build": {
     "afterPack": "./scripts/afterPack.cjs",

@@ -14,6 +14,8 @@ const { runPageTool } = require("./lib/mcp-page-tools");
 const { readSyncFile, toSyncable } = require("./lib/sync-schema");
 const { hostOfSender, isSafeSelector, hiddenFor, addHidden } = require("./lib/hide-rules");
 const { sidebarLayout, sidebarMode, expandedBounds, expandedWidth, topInset, EXPANDED_DEFAULT, EXPANDED_MIN, EXPANDED_MAX, TOP_BAR_H } = require("./lib/sidebar-layout");
+const { summarize: summarizeMemory } = require("./lib/mem-metrics");
+const ramMode = require("./lib/ram-mode");
 const passkeysSvc = require("./services/passkeys");
 const passwordMgrSvc = require("./services/password-managers");
 const biometricsSvc = require("./services/biometrics");
@@ -197,8 +199,17 @@ function ensureSystemTray() {
 
 // --- Ultra-Low-RAM Chromium Engine Flags ---
 // Use Chromium's adaptive heap and process limits instead of forcing four renderers.
+// Issue #49 R3: read before the app is ready, because Chromium features are chosen here.
+const preBackForwardCache = ramMode.readBackForwardCache([
+  path.join(PROFILES_DIR, "default", "argon-state.json"),
+  LEGACY_DATA_FILE
+]);
 app.commandLine.appendSwitch("disk-cache-size", String(64 * 1024 * 1024));
-app.commandLine.appendSwitch("enable-features", "BackForwardCache,LazyImageLoading,LazyFrameLoading");
+// Issue #49 R3: Low RAM mode turns BackForwardCache off. The default keeps it on, because
+// measurement put the saving inside run-to-run noise (see src/lib/ram-mode.js).
+for (const [name, value] of ramMode.featureSwitches({ backForwardCache: preBackForwardCache })) {
+  app.commandLine.appendSwitch(name, value);
+}
 app.commandLine.appendSwitch("force-webrtc-ip-handling-policy", "disable_non_proxied_udp");
 
 try {
@@ -273,6 +284,10 @@ const DEFAULT_SETTINGS = {
   tabNumbers: false,
   dimSleep: true,
   lowRamMode: true,
+  // Issue #49 R3. Separate from lowRamMode, which shortens the sleep timer: this one controls
+  // the Chromium BackForwardCache. On by default, because measurement put the saving inside
+  // run-to-run noise (see src/lib/ram-mode.js and docs/perf/baseline-v0.9.6.md).
+  backForwardCache: true,
   killPageAnimations: true,
   lazyLoadMedia: true,
   sleepMinutes: 5,
@@ -2470,10 +2485,15 @@ async function freeRamNow() {
   broadcastState(true);
 }
 
+// Issue #48 R2: private bytes is what a tab really adds; working set counts shared pages and
+// overstated it. summarize() says which metric the platform actually gave.
 function getRamUsageMB() {
-  let totalKB = 0;
-  for (const m of app.getAppMetrics()) if (m.memory && m.memory.workingSetSize) totalKB += m.memory.workingSetSize;
-  return Math.round(totalKB / 1024);
+  return summarizeMemory(app.getAppMetrics()).privateMB;
+}
+
+function getRamUsageDetail() {
+  const s = summarizeMemory(app.getAppMetrics());
+  return { metric: s.metric, privateMB: s.privateMB, workingSetMB: s.workingSetMB, processes: s.processes, byType: s.byType };
 }
 
 function switchSpace(id) {
@@ -3867,6 +3887,7 @@ function secureOn(channel, policy, fn) {
 // IPC Handlers (routed to the calling BrowserWindow's ProfileContext)
 secureHandle("argon:getState", "ui", (e) => withContext(contextForEvent(e), () => publicState()));
 secureHandle("argon:getRamUsage", "any", () => getRamUsageMB());
+secureHandle("argon:getRamDetail", "ui", () => getRamUsageDetail());
 secureHandle("argon:freeRamNow", "ui", (e) => withContext(contextForEvent(e), () => freeRamNow()));
 secureHandle("argon:createTab", "ui", (e, url, opts) => withContext(contextForEvent(e), () => createTab(url, opts)));
 secureHandle("argon:newWindow", "ui", (e) => withContext(contextForEvent(e), () => { openWindowForProfile(currentProfileId, { forceNew: true }); }));

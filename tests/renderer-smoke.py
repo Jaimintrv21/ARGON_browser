@@ -1,5 +1,6 @@
 """Standalone Chromium smoke and synthetic timing checks. No external requests or real accounts."""
 import os
+import re
 import itertools
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -8,7 +9,16 @@ root = Path(os.environ.get("ARGON_SOURCE",Path(__file__).resolve().parents[1]))
 main = (root/"src/main.js").read_text(encoding="utf8")
 defaults = main[main.index("const DEFAULT_SPACES"):main.index("const STRIP_PARAMS")]
 state = main[main.index("function makeFreshState"):].split("\n}")[0]+"\n}"
-bridge = """
+# main.js DEFAULT_SETTINGS references constants it imports from src/lib/sidebar-layout.js
+# (issue #38). This harness evaluates that source text directly, with no module loader, so it
+# must supply them - read from that same file, so there is still one source of truth.
+layout = (root/"src/lib/sidebar-layout.js").read_text(encoding="utf8")
+needed = sorted(set(re.findall(r"\b(EXPANDED_[A-Z]+|TOP_BAR_H|RAIL_W|TITLE_STRIP_H)\b", defaults)))
+missing = [n for n in needed if not re.search(n + r" = (\d+)", layout)]
+assert not missing, "sidebar-layout.js no longer defines: " + ", ".join(missing)
+consts = "".join("const %s=%s;" % (n, re.search(n + r" = (\d+)", layout).group(1)) for n in needed)
+
+bridge = consts + """
 const passkeysSvc={},biometricsSvc={},mcpSvc={},handoffSvc={},e2eeSyncSvc={ALLOWED_CATEGORIES:[]};
 """ + defaults + state + """
 window.initial=makeFreshState();

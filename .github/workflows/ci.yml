@@ -1,0 +1,121 @@
+name: CI
+
+# Issue #46: the gates that turn a claim into evidence. The Windows job runs the real app;
+# its output is what lets a BLOCKED item become VERIFIED. No job may swallow its own failure.
+
+on:
+  push:
+    branches: ["main", "loop/**", "jaimin-argon-import"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Checks (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          # The node-gyp 13 override needs >= 24.15.0; on 24.13 npm prints EBADENGINE.
+          node-version: "24"
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Design token lint
+        run: npm run lint:tokens
+
+      - name: Electron support window
+        run: node scripts/check-electron-version.js
+
+      - name: Unit tests
+        run: node tests/run.js
+
+      - name: Electron fuses
+        run: node tests/sec-11-electron-fuses.test.js
+
+  renderer:
+    name: Renderer tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: npm ci
+      - name: Install Playwright for Python
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+      - name: Renderer smoke
+        run: python tests/renderer-smoke.py
+
+  integration:
+    name: Electron integration (real app)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - name: Install
+        run: npm ci
+      - name: Launch the real app and assert against it
+        run: npm run test:integration
+
+  memory:
+    name: Memory bench
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - name: Install
+        run: npm ci
+      - name: Measure
+        run: npx electron scripts/mem-bench.js --only S0,S1,S2,S6 --json mem-bench.json
+      - name: Upload the numbers
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mem-bench-${{ github.sha }}
+          path: mem-bench.json
+          if-no-files-found: warn
+
+  audit:
+    name: Dependency audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - name: Install
+        run: npm ci
+      - name: Audit shipped dependencies
+        # Issue #34 brought this to zero. It must fail if that regresses.
+        run: npm audit --omit=dev --audit-level=moderate

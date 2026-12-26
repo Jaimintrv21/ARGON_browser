@@ -547,7 +547,8 @@
 <div class="ctx-menu" id="ctxMenu" hidden></div>
 
 <!-- First-Run Onboarding Wizard -->
-<div class="backdrop" id="onboardBack">
+<!-- Issue #45: a full-window opaque stage, not a modal over the UI. -->
+<div class="onboard-stage" id="onboardBack" role="dialog" aria-modal="true" aria-label="Set up Argon">
   <div class="card onboard-card">
     <div class="ob-step" id="obContent"></div>
     <div class="ob-foot">

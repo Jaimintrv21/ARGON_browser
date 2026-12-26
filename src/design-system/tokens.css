@@ -170,6 +170,8 @@
   /* Color-mix / scrim helpers */
   --backdrop-scrim: rgba(8, 9, 11, 0.48);
   /* Window controls (Issue #39) */
+  /* Issue #45: the onboarding stage is opaque black, above everything. */
+  --onboard-stage-bg: #000000;
   --traffic-close: #FF5F57;
   --traffic-min: #FEBC2E;
   --traffic-max: #28C840;

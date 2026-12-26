@@ -176,6 +176,9 @@
   --traffic-min: #FEBC2E;
   --traffic-max: #28C840;
   --traffic-dot-edge: rgba(0, 0, 0, 0.16);
+  /* Drawn on top of the coloured dots, so it is keyed to the dots, not to the theme. */
+  --traffic-glyph: rgba(0, 0, 0, 0.55);
+  --traffic-glyph-strong: rgba(0, 0, 0, 0.82);
   --close-hover-bg: #C42B1C;
   --close-hover-fg: #FFFFFF;
   --danger-bg-light: rgba(180, 35, 24, 0.10);
@@ -253,8 +256,19 @@
   --lg-lens-strength: 100;
   --lg-blur: 0px;
   --lg-saturate: 112%;
-  --lg-text-guard-light: 0 1px 2px rgba(255, 255, 255, 0.45);
-  --lg-text-guard-dark: 0 1px 2px rgba(0, 0, 0, 0.45);
+  /* Liquid Glass is clear by design (--lg-blur is 0px), so UI text can land straight on top of
+     whatever the wallpaper happens to be. One 0.45-alpha shadow was not enough to carry it: on a
+     busy or mid-tone picture the text disappeared. These are halos rather than drop shadows -
+     a tight opaque core plus a wider soft spread - which is what keeps text legible over an
+     image whose colour you cannot know in advance. */
+  --lg-text-guard-light:
+    0 0 1px rgba(255, 255, 255, 0.92),
+    0 1px 2px rgba(255, 255, 255, 0.78),
+    0 0 7px rgba(255, 255, 255, 0.55);
+  --lg-text-guard-dark:
+    0 0 1px rgba(0, 0, 0, 0.92),
+    0 1px 2px rgba(0, 0, 0, 0.78),
+    0 0 7px rgba(0, 0, 0, 0.62);
 
   /* Translucent material dynamic vars (updated live via requestAnimationFrame) */
   --translucent-transparency: 100;

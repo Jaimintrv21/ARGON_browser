@@ -1660,23 +1660,22 @@ function configureSession(ses, isPrivate = false) {
       const ch = extMgr.buildChromeClientHints();
       for (const [hk, hv] of Object.entries(ch)) details.requestHeaders[hk] = hv;
     }
-    // Issue #73 point 3: a plain Chrome user agent with no matching brand headers is a known
-    // trigger for Google's "this browser may not be secure" page. Derived from the user agent
-    // so the two cannot disagree, and sent only to sign-in endpoints so trackers gain nothing.
-    const signIn = ssoPolicy.shouldSendClientHints(details.url);
-    if (signIn) {
-      const hints = ssoPolicy.clientHintsFor(details.requestHeaders["User-Agent"] || extMgr.buildChromeUserAgent());
-      if (hints) for (const [hk, hv] of Object.entries(hints)) details.requestHeaders[hk] = hv;
-    }
-
     const found = details.webContentsId ? findTabAndContextByWcId(details.webContentsId) : { ctx: activeCtx, tab: null };
     const st = found.ctx ? found.ctx.state : state;
     const tabHost = found.tab?.url ? normalizeHost(found.tab.url) : "";
     const policy = trackingSvc.getEffectiveSitePolicy(tabHost, st.settings, st.sitePrivacy, st.adBlockPausedSites);
 
-    // Stripping the hints back off a sign-in request would undo the line above.
-    if (policy.fingerprinting && !signIn) {
+    if (policy.fingerprinting) {
       trackingSvc.stripHighEntropyClientHints(details.requestHeaders);
+    }
+    // Issue #73 point 3: a plain Chrome user agent with no matching brand headers is a known
+    // trigger for Google's "this browser may not be secure" page. Added AFTER the strip above,
+    // so the high-entropy hints stay stripped and only the three low-entropy brand headers are
+    // put back - derived from the user agent, so the two cannot disagree. Sign-in endpoints
+    // only, so trackers gain nothing from it.
+    if (ssoPolicy.shouldSendClientHints(details.url)) {
+      const hints = ssoPolicy.clientHintsFor(details.requestHeaders["User-Agent"] || extMgr.buildChromeUserAgent());
+      if (hints) for (const [hk, hv] of Object.entries(hints)) details.requestHeaders[hk] = hv;
     }
     if (policy.thirdPartyCookies && details.resourceType !== "mainFrame") {
       const ref = details.referrer || details.requestHeaders["Referer"] || details.requestHeaders["referer"] || "";

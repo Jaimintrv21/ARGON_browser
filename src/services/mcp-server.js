@@ -12,6 +12,7 @@
 
 const http = require("http");
 const crypto = require("crypto");
+const { parseHttpUrl: validateSafeWebUrl } = require("../lib/url-policy");
 
 const MCP_PROTOCOL_VERSION = "2025-03-26";
 const MAX_BODY_BYTES = 256 * 1024;
@@ -160,15 +161,7 @@ function isLoopbackHostHeader(hostHeader, port) {
   return low === `127.0.0.1:${port}` || low === `localhost:${port}` || low === "127.0.0.1" || low === "localhost";
 }
 
-function validateSafeWebUrl(urlStr) {
-  try {
-    const u = new URL(String(urlStr || ""));
-    if (u.protocol === "http:" || u.protocol === "https:") return { ok: true, url: u.toString(), host: u.hostname };
-    return { ok: false, error: "Only http:// and https:// URLs are permitted" };
-  } catch (e) {
-    return { ok: false, error: "Invalid URL" };
-  }
-}
+// validateSafeWebUrl — now imported from ../lib/url-policy.js (CLEAN-03)
 
 class ArgonMcpServer {
   constructor(adapter) {

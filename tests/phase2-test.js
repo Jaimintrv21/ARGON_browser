@@ -9,12 +9,14 @@ const chromeSrc = fs.readFileSync(path.join(ROOT, "src/chrome.js"), "utf8");
 const extract = (s, start, end) => s.slice(s.indexOf(start), s.indexOf(end, s.indexOf(start)));
 
 // 1. Test Issue 1 (Responsive sidebar width clamping), Issue 3 (Keep Awake), Issue 4 (Auto-close exclusions)
-const helperCode = extract(mainSrc, "function normalizeHost(", "function publicState()");
+const helperCode = extract(mainSrc, "function isDomainKeptAwake(", "function publicState()");
 const layoutCode = extract(mainSrc, "// Responsive sidebar width clamp (Issue 1)", "// Dynamic layout including true edge-to-edge Fullscreen");
 const cssHelperCode = extract(mainSrc, "function validateCustomCss(", "async function syncCustomCssForView");
 
+const { hostOf } = require(path.join(ROOT, "src/lib/url-policy"));
 const ctx = vm.createContext({
   URL,
+  normalizeHost: hostOf,
   state: {
     keepAwakeDomains: ["music.youtube.com"],
     activeTabId: 1,

@@ -17,22 +17,11 @@ const dgram = require("dgram");
 const crypto = require("crypto");
 const os = require("os");
 const { execFile } = require("child_process");
+const { parseHttpUrl: validateHandoffUrl } = require("../lib/url-policy");
 
 const DEFAULT_HANDOFF_PORT = 47832;
 const DISCOVERY_PORT = 47833;
 const MAX_CLOCK_SKEW_MS = 5 * 60 * 1000;
-
-function validateHandoffUrl(urlStr) {
-  try {
-    const u = new URL(String(urlStr || "").trim());
-    if (u.protocol === "http:" || u.protocol === "https:") {
-      return { ok: true, url: u.toString(), host: u.hostname };
-    }
-    return { ok: false, error: `Blocked unsafe protocol for handoff: ${u.protocol}` };
-  } catch (e) {
-    return { ok: false, error: "Invalid handoff URL" };
-  }
-}
 
 function generateHandoffIdentity(name = os.hostname() || "Argon Device") {
   const signKeys = crypto.generateKeyPairSync("ed25519", {

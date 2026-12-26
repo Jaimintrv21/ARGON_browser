@@ -4,6 +4,8 @@
  * Does not intercept or alter navigator.credentials or RP origin validation.
  */
 
+const { parseHttpUrl } = require("../lib/url-policy");
+
 const FIDO_HID_USAGE_PAGE = 0xf1d0;
 
 const DEFAULT_PASSKEY_CONFIG = {
@@ -77,17 +79,12 @@ function isFidoDevice(details) {
   return false;
 }
 
+// validateRpOrigin — thin wrapper over url-policy.parseHttpUrl (CLEAN-03)
 function validateRpOrigin(origin) {
-  try {
-    const u = new URL(String(origin || ""));
-    if (u.protocol === "https:") return { valid: true, rpId: u.hostname };
-    if (u.protocol === "http:" && (u.hostname === "localhost" || u.hostname === "127.0.0.1")) {
-      return { valid: true, rpId: u.hostname };
-    }
-    return { valid: false, error: "WebAuthn requires HTTPS (or localhost)" };
-  } catch (e) {
-    return { valid: false, error: "Invalid origin URL" };
-  }
+  const r = parseHttpUrl(origin);
+  if (!r.ok) return { valid: false, error: r.error || "Invalid origin URL" };
+  if (/^https:/i.test(r.url)) return { valid: true, rpId: r.host };
+  return (r.host === "localhost" || r.host === "127.0.0.1") ? { valid: true, rpId: r.host } : { valid: false, error: "WebAuthn requires HTTPS (or localhost)" };
 }
 
 /**

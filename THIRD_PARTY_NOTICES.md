@@ -333,3 +333,25 @@ SOFTWARE.
       of your accepting any such warranty or additional liability.
 
    END OF TERMS AND CONDITIONS
+
+---
+
+## Bundled browser extensions (issue #42)
+
+Argon ships these extensions unmodified, as separate packages. Each is pinned by version
+and SHA-256 in `bundled-extensions/manifest.json`, and the build fails if a download does
+not match its pin. Argon contains none of their code.
+
+| Extension | Version | License | Source |
+| --- | --- | --- | --- |
+| uBlock Origin | 1.78.2 | GPL-3.0 | https://github.com/gorhill/uBlock |
+| Bitwarden Password Manager | 2026.11.2 | GPL-3.0 | https://github.com/bitwarden/clients |
+| KeePassXC-Browser | 1.10.5.1 | GPL-3.0 | https://github.com/keepassxreboot/keepassxc-browser |
+
+uBlock Origin is the full MV2 build from the official release, not uBlock Origin Lite.
+Bitwarden is the `oss-dist` build, which is GPL-3.0; the `bit-dist` build carries the
+Bitwarden licence and is deliberately not bundled.
+
+KeePassXC itself is a separate desktop application that the user installs. Argon talks to
+it only through its own `keepassxc-proxy`, over Chromium native messaging, and never reads
+or copies its database or credentials.

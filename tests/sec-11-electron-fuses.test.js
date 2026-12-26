@@ -101,10 +101,39 @@ assert(
   "#11 OnlyLoadAppFromAsar set to true"
 );
 
-// ── 12. GrantFileProtocolExtraPrivileges disabled ────────────────────
+// ── 12. GrantFileProtocolExtraPrivileges vs. how the UI is served ────
+//
+// This asserted the fuse was false. That setting made every packaged build unusable - the
+// window opened blank because chrome.html, which lives in app.asar and loads over file://,
+// failed with net::ERR_FILE_NOT_FOUND. Asserting it here meant the test suite was actively
+// holding the shipped app in a broken state.
+//
+// So the invariant is now the real one: the fuse may only be disabled once the UI is no longer
+// served over file://. If someone moves the chrome pages to a custom scheme, the first branch
+// starts applying and the fuse must go back to false in the same change.
+const mainSrc = fs.readFileSync(path.join(root, "src", "main.js"), "utf8");
+const uiLoadsFromFile = /win\.loadFile\(/.test(mainSrc);
+const fuseGranted = /GrantFileProtocolExtraPrivileges[\s\S]{0,30}true/.test(src);
+const fuseDenied = /GrantFileProtocolExtraPrivileges[\s\S]{0,30}false/.test(src);
+
+if (uiLoadsFromFile) {
+  assert(
+    fuseGranted && !fuseDenied,
+    "#12 the UI is loaded with loadFile (file://), so GrantFileProtocolExtraPrivileges must be " +
+    "true or the packaged app cannot start. Serve the chrome pages from a custom scheme first, " +
+    "then set it false."
+  );
+} else {
+  assert(
+    fuseDenied,
+    "#12 the UI no longer loads over file://, so GrantFileProtocolExtraPrivileges must be false"
+  );
+}
+
+// The fuses that are not in tension with anything must stay hardened.
 assert(
-  /GrantFileProtocolExtraPrivileges[\s\S]{0,30}false/.test(src),
-  "#12 GrantFileProtocolExtraPrivileges set to false"
+  /EnableEmbeddedAsarIntegrityValidation[\s\S]{0,30}true/.test(src),
+  "#13 EnableEmbeddedAsarIntegrityValidation must stay true (verified working on Windows)"
 );
 
 console.log(`\n${pass} passed, ${fail} failed out of ${pass + fail}`);

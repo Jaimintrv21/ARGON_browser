@@ -10,6 +10,7 @@
     "mem:bench": "electron scripts/mem-bench.js",
     "bench:adblock": "node scripts/adblock-bench.js",
     "checksums": "node scripts/checksums.js",
+    "smoke:packaged": "node scripts/smoke-packaged.js",
     "build:win": "electron-builder --win nsis --publish never",
     "lint:tokens": "node scripts/check-design-tokens.js",
     "sync:icons": "node scripts/sync-material-symbols.js",

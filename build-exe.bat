@@ -103,6 +103,16 @@ if not exist "!SETUP!" (
 :: they got is the one this machine built. This is NOT a signature: it says
 :: nothing about who built it, only that the bytes were not altered in transit.
 echo.
+:: Prove the thing that was just built actually opens. The test suite runs from source and
+:: cannot catch a packaging failure; a blank-window build passed every test once already.
+echo Checking the packaged app opens...
+call npm run smoke:packaged
+if %errorlevel% neq 0 (
+  echo [X] The packaged app did not render. Not writing checksums.
+  pause
+  exit /b 1
+)
+
 echo Writing dist\SHA256SUMS.txt...
 call npm run checksums
 

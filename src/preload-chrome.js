@@ -182,7 +182,7 @@ contextBridge.exposeInMainWorld("argon", {
   resolveSyncConflict: (conflictId, choice) => ipcRenderer.invoke("argon:resolveSyncConflict", conflictId, choice),
   // Phase 3: Coding Agent MCP Server (Feature 6)
   toggleMcpServer: (enabled, port) => ipcRenderer.invoke("argon:toggleMcpServer", enabled, port),
-  createMcpClient: (name, permissions) => ipcRenderer.invoke("argon:createMcpClient", name, permissions),
+  createMcpClient: (name, permissions, options) => ipcRenderer.invoke("argon:createMcpClient", name, permissions, options),
   updateMcpClientPerms: (clientId, permissions) => ipcRenderer.invoke("argon:updateMcpClientPerms", clientId, permissions),
   revokeMcpClient: (clientId) => ipcRenderer.invoke("argon:revokeMcpClient", clientId),
   // Phase 3: Cross-Device Handoff (Feature 7)

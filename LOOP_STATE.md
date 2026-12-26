@@ -28,3 +28,7 @@ Fixed while combining (present in the single-issue PRs, fixed only here):
 - PR #5: download open/show did not read the sender window's state.
 
 "VERIFIED" above mostly means static source checks. Nothing has been run in a real Electron window on Windows.
+
+| Issue | Branch | PR | Status | Evidence | Human check |
+|-------|--------|----|--------|----------|-------------|
+| #30 SEC-14 | fix/30-mcp-hardening-sec14 | [PR #15](https://github.com/shreya-2543/ARGON_browser/pull/15) | TESTED (no independent review) | behaviour test over loopback; full suite and token lint pass | create a client, try an expiry, occupy port 47831 |

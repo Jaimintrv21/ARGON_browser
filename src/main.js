@@ -856,6 +856,12 @@ function runE2EESyncCycle(ctx) {
   }
 }
 
+// SEC-14: a busy port is shown to the user; Argon never moves to another port on its own.
+function reportMcpStart(res) {
+  if (!res.ok) toast(`Argon MCP Server could not start: ${res.error}`);
+  return res;
+}
+
 function ensureMcpServer(ctx) {
   if (ctx.mcpServer) return ctx.mcpServer;
   ctx.mcpServer = new mcpSvc.ArgonMcpServer({
@@ -1942,7 +1948,7 @@ function publicState() {
     passwordManagers: passwordMgrSvc.getProviderStatuses(state.loadedExtensions, state.settings.disabledPasswordManagers),
     authStatus: activeCtx?.authService ? activeCtx.authService.getPublicStatus(state.settings.auth, Boolean(state.authPassphraseRecord), null) : null,
     syncStatus: activeCtx?.e2eeSync ? activeCtx.e2eeSync.getPublicStatus(state.syncMeta, state.settings.syncFolder, state.settings.syncPaused) : null,
-    mcpStatus: activeCtx?.mcpServer ? activeCtx.mcpServer.getPublicStatus(state.mcpClients) : { running: false, port: Number(state.settings.mcpPort) || mcpSvc.DEFAULT_MCP_PORT, endpoint: `http://127.0.0.1:${Number(state.settings.mcpPort) || mcpSvc.DEFAULT_MCP_PORT}/mcp`, protocolVersion: mcpSvc.MCP_PROTOCOL_VERSION, permissionKeys: mcpSvc.PERMISSION_KEYS, activeSessions: [], clients: (state.mcpClients || []).map(c => ({ id: c.id, name: c.name, tokenPreview: c.tokenPreview, permissions: c.permissions, revoked: Boolean(c.revoked), createdAt: c.createdAt, lastUsedAt: c.lastUsedAt, lastAction: c.lastAction })), auditLog: [] },
+    mcpStatus: activeCtx?.mcpServer ? activeCtx.mcpServer.getPublicStatus(state.mcpClients) : { running: false, port: Number(state.settings.mcpPort) || mcpSvc.DEFAULT_MCP_PORT, endpoint: `http://127.0.0.1:${Number(state.settings.mcpPort) || mcpSvc.DEFAULT_MCP_PORT}/mcp`, protocolVersion: mcpSvc.MCP_PROTOCOL_VERSION, permissionKeys: mcpSvc.PERMISSION_KEYS, activeSessions: [], clients: (state.mcpClients || []).map(c => ({ id: c.id, name: c.name, tokenPreview: c.tokenPreview, permissions: c.permissions, revoked: Boolean(c.revoked), createdAt: c.createdAt, expiresAt: c.expiresAt || 0, lastUsedAt: c.lastUsedAt, lastAction: c.lastAction })), auditLog: [] },
     handoffStatus: activeCtx?.handoffService ? activeCtx.handoffService.getPublicStatus(state.handoffPairedDevices) : { running: false, port: Number(state.settings.handoffPort) || handoffSvc.DEFAULT_HANDOFF_PORT, lanIp: handoffSvc.getLocalLanIp(), kdeAvailable: false, kdeDevices: [], pairedDevices: (state.handoffPairedDevices || []).map(d => ({ deviceId: d.deviceId, name: d.name, platform: d.platform || "", address: d.address || "", status: d.status || "authorized", pairedAt: d.pairedAt || 0 })), discovered: [], incomingQueue: [], history: [] }
   };
 }
@@ -3746,7 +3752,7 @@ function openWindowForProfile(profileId = profileRegistry.activeProfileId, opts 
     } catch (e) {}
     ensureSystemTray();
       startSyncWatcher();
-      if (state.settings.developerTools === true && state.settings.mcpEnabled) ensureMcpServer(ctx).start(state.settings.mcpPort).then(() => withContext(ctx, () => broadcastState(true)));
+      if (state.settings.developerTools === true && state.settings.mcpEnabled) ensureMcpServer(ctx).start(state.settings.mcpPort).then(res => withContext(ctx, () => { reportMcpStart(res); broadcastState(true); }));
       if (state.settings.handoffEnabled) ensureHandoffService(ctx).startListener(state.settings.handoffPort, state.settings.handoffAllowLan).then(() => withContext(ctx, () => broadcastState(true)));
       ensureHandoffService(ctx).refreshKdeConnect().then(() => withContext(ctx, () => broadcastState(true)));
       const showStartupPicker = !!opts.askProfileOnStartup && state.settings.onboarded;
@@ -4868,7 +4874,7 @@ secureHandle("argon:toggleMcpServer", "ui", (e, enabled, port) => withContext(co
   const nextPort = Number(port) || Number(state.settings.mcpPort) || mcpSvc.DEFAULT_MCP_PORT;
   state.settings.mcpPort = nextPort;
   if (enabled) {
-    const res = await srv.start(nextPort);
+    const res = reportMcpStart(await srv.start(nextPort));
     state.settings.mcpEnabled = res.ok;
     savePersisted(true); broadcastState(true);
     if (res.ok) toast(`Argon MCP Server listening on 127.0.0.1:${nextPort}`);
@@ -4881,14 +4887,14 @@ secureHandle("argon:toggleMcpServer", "ui", (e, enabled, port) => withContext(co
     return { ok: true };
   }
 }));
-secureHandle("argon:createMcpClient", "ui", (e, name, permissions) => withContext(contextForEvent(e), () => {
+secureHandle("argon:createMcpClient", "ui", (e, name, permissions, options) => withContext(contextForEvent(e), () => {
   if (state.settings.developerTools !== true) return { ok: false, error: "Enable Developer Tools in About first." };
   const hasWrite = permissions && (permissions.navigate || permissions.interact || permissions.fill_forms || permissions.manage_tabs || permissions.downloads);
   if (hasWrite) {
     const gate = enforceAuthGate(activeCtx, "mcpWritePermissions");
     if (!gate.ok) return gate;
   }
-  const { client, plainToken } = mcpSvc.createMcpClient(name, permissions || {});
+  const { client, plainToken } = mcpSvc.createMcpClient(name, permissions || {}, options || {});
   state.mcpClients.push(client);
   savePersisted(true); broadcastState(true);
   return { ok: true, clientId: client.id, name: client.name, plainToken, tokenPreview: client.tokenPreview };

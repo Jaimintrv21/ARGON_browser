@@ -30,6 +30,7 @@ const memoryPressure = require("./lib/memory-pressure");
 // Issue #50 R5: an isolated space gets its extensions when it first has a tab, not at startup.
 const extSessions = require("./lib/extension-sessions");
 const { createTabLifecycle } = require("./main/tab-lifecycle");
+const { isInsideDir } = require("./main/paths");
 const passkeysSvc = require("./services/passkeys");
 const passwordMgrSvc = require("./services/password-managers");
 const biometricsSvc = require("./services/biometrics");
@@ -59,18 +60,9 @@ const DANGEROUS_EXTENSIONS = new Set([
   "url", "jar", "reg", "dll", "appx", "msix", "iso", "img"
 ]);
 
-// SEC-04: check that a resolved path is inside the downloads directory
-function isInsideDownloadsDir(filePath) {
-  const downloadsDir = app.getPath("downloads");
-  const resolved = path.resolve(filePath);
-  const resolvedDir = path.resolve(downloadsDir);
-  // Case-insensitive comparison on Windows
-  if (process.platform === "win32") {
-    return resolved.toLowerCase().startsWith(resolvedDir.toLowerCase() + path.sep) ||
-           resolved.toLowerCase() === resolvedDir.toLowerCase();
-  }
-  return resolved.startsWith(resolvedDir + path.sep) || resolved === resolvedDir;
-}
+// SEC-04: check that a resolved path is inside the downloads directory. Moved to
+// src/main/paths.js by #68; same check, same behaviour.
+const isInsideDownloadsDir = (filePath) => isInsideDir(filePath, app.getPath("downloads"));
 
 function resolveAppIconPath(preferPng = false) {
   const fileName = (process.platform === "win32" && !preferPng) ? "icon.ico" : "icon.png";
@@ -341,6 +333,9 @@ const DEFAULT_SETTINGS = {
   // Issue #58: end-to-end encrypted sync is the supported mode. This writes a readable copy
   // into the sync folder instead, and is off unless the user turns it on knowingly.
   allowUnencryptedSync: false,
+  // Issue #69: opt-in install stats. Off until the user chooses on, and with no admin host
+  // configured there is nowhere to send them anyway.
+  shareUsageStats: false,
   syncCustomCss: false,
   lastSyncAt: 0,
   developerTools: false,

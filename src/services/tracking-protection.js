@@ -6,6 +6,7 @@
  * and per-tab block-reason logs.
  */
 
+const { AD_TRACKER_HOSTS, AD_SUBDOMAIN_PREFIXES, AD_URL_PATTERNS } = require("./blocklists");
 const { baseDomain, normalizeDomainInput } = require("../lib/url-policy");
 
 const FINGERPRINTING_HOSTS = new Set([
@@ -130,6 +131,12 @@ function classifyBlockedResource(urlStr, trackerHostsSet, subdomainPrefixes, url
 }
 
 
+/** Classifies a request against the built-in lists plus the user's own. */
+function classifyRequest(url, customBlockedDomains, customFilterDomains, enableFingerprinting = false) {
+  return classifyBlockedResource(url, AD_TRACKER_HOSTS, AD_SUBDOMAIN_PREFIXES, AD_URL_PATTERNS,
+    customBlockedDomains, customFilterDomains, enableFingerprinting);
+}
+
 // Consumer vendor sibling ecosystems allowed to retain cross-subdomain/sibling cookies (Bug 9).
 // Ad, analytics, and tracking domains are explicitly excluded even when owned by the same company.
 const VENDOR_ECOSYSTEMS = [
@@ -246,6 +253,7 @@ module.exports = {
   parseCustomFilterList,
   getEffectiveSitePolicy,
   classifyBlockedResource,
+  classifyRequest,
   isCrossSiteRequest,
   isSameVendorEcosystem,
   VENDOR_AD_EXCLUSIONS,

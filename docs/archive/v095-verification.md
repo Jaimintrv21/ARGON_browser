@@ -1,4 +1,4 @@
-For 0.9.6 checks see [FIX_LOG.md](../FIX_LOG.md). The following results describe the previous build.
+For 0.9.6 checks see [FIX_LOG.md](FIX_LOG.md). The following results describe the previous build.
 
 # Argon 0.9.5-dev.1 verification
 

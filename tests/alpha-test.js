@@ -39,7 +39,7 @@ test("IPC parity (preload-chrome.js <-> main.js)", () => {
   const preload = fs.readFileSync(path.join(ROOT, "src/preload-chrome.js"), "utf8");
   const main = fs.readFileSync(path.join(ROOT, "src/main.js"), "utf8");
   const invoked = [...preload.matchAll(/ipcRenderer\.invoke\(["'](argon:[^"']+)["']/g)].map(m => m[1]);
-  const handled = new Set([...main.matchAll(/ipcMain\.handle\(["'](argon:[^"']+)["']/g)].map(m => m[1]));
+  const handled = new Set([...main.matchAll(/(?:ipcMain\.handle|secureHandle)\(["'](argon:[^"']+)["']/g)].map(m => m[1]));
   const missing = invoked.filter(ch => !handled.has(ch));
   assert(missing.length === 0, "Missing IPC handlers: " + missing.join(", "));
 });

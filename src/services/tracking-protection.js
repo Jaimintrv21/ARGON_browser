@@ -6,6 +6,8 @@
  * and per-tab block-reason logs.
  */
 
+const { baseDomain, normalizeDomainInput } = require("../lib/url-policy");
+
 const FINGERPRINTING_HOSTS = new Set([
   "fpjs.io", "api.fpjs.io", "fingerprintjs.com", "fingerprint.com",
   "mpsnare.iesnare.com", "online-metrix.net", "h.online-metrix.net",
@@ -40,25 +42,7 @@ const PROTECTION_PRESETS = {
   }
 };
 
-function baseDomain(host) {
-  const parts = String(host || "").toLowerCase().split(".").filter(Boolean);
-  if (parts.length <= 2) return parts.join(".");
-  const twoPartTlds = new Set(["co.uk", "org.uk", "gov.uk", "co.in", "org.in", "com.au", "co.jp", "com.br"]);
-  const tail2 = parts.slice(-2).join(".");
-  if (twoPartTlds.has(tail2) && parts.length >= 3) return parts.slice(-3).join(".");
-  return tail2;
-}
-
-function normalizeDomainInput(line) {
-  const s = String(line || "").trim().toLowerCase();
-  if (!s || s.startsWith("!") || s.startsWith("#") || s.startsWith("[")) return "";
-  const hostsMatch = s.match(/^(?:0\.0\.0\.0|127\.0\.0\.1)\s+([a-z0-9.-]+\.[a-z]{2,})$/);
-  if (hostsMatch) return hostsMatch[1];
-  const abpMatch = s.match(/^\|\|([a-z0-9.-]+\.[a-z]{2,})\^/);
-  if (abpMatch) return abpMatch[1];
-  if (/^[a-z0-9.-]+\.[a-z]{2,}$/.test(s) && !s.includes("..")) return s;
-  return "";
-}
+// baseDomain, normalizeDomainInput — now imported from ../lib/url-policy.js (CLEAN-03)
 
 function parseCustomFilterList(rawText, maxEntries = 2000) {
   const domains = new Set();

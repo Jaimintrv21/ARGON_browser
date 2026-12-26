@@ -4,8 +4,11 @@ const fs = require("fs");
 const https = require("https");
 const http = require("http");
 const zlib = require("zlib");
+const dns = require("dns");
+const net = require("net");
 
 // Phase 3 modular services
+const { hostOf: normalizeHost } = require("./lib/url-policy");
 const passkeysSvc = require("./services/passkeys");
 const passwordMgrSvc = require("./services/password-managers");
 const biometricsSvc = require("./services/biometrics");
@@ -27,6 +30,26 @@ try {
     app.setAppUserModelId(app.isPackaged ? "com.argon.browser" : process.execPath);
   }
 } catch (e) {}
+
+// SEC-04: dangerous file extensions that require a confirmation dialog before opening
+const DANGEROUS_EXTENSIONS = new Set([
+  "exe", "msi", "bat", "cmd", "com", "scr", "ps1", "psm1",
+  "vbs", "vbe", "js", "jse", "wsf", "wsh", "hta", "lnk",
+  "url", "jar", "reg", "dll", "appx", "msix", "iso", "img"
+]);
+
+// SEC-04: check that a resolved path is inside the downloads directory
+function isInsideDownloadsDir(filePath) {
+  const downloadsDir = app.getPath("downloads");
+  const resolved = path.resolve(filePath);
+  const resolvedDir = path.resolve(downloadsDir);
+  // Case-insensitive comparison on Windows
+  if (process.platform === "win32") {
+    return resolved.toLowerCase().startsWith(resolvedDir.toLowerCase() + path.sep) ||
+           resolved.toLowerCase() === resolvedDir.toLowerCase();
+  }
+  return resolved.startsWith(resolvedDir + path.sep) || resolved === resolvedDir;
+}
 
 function resolveAppIconPath(preferPng = false) {
   const fileName = (process.platform === "win32" && !preferPng) ? "icon.ico" : "icon.png";
@@ -179,7 +202,7 @@ try {
     : LEGACY_DATA_FILE;
   if (fs.existsSync(preFile)) {
     const pre = JSON.parse(fs.readFileSync(preFile, "utf8"));
-    if (pre?.settings?.developerTools === true && pre.settings.codingAgents === true) app.commandLine.appendSwitch("remote-debugging-port", "9222");
+    // SEC-12: removed CDP port switch (exposes all data to local processes; agents use MCP server)
   }
 } catch (e) {}
 
@@ -457,6 +480,7 @@ function makeFreshState() {
     lastPdfDownload: null,
     pdfTab: null,
     // Phase 3 state (never stores plaintext passwords or biometric templates)
+    permissionDecisions: {},
     sitePrivacy: {},
     customFilterListRaw: "",
     customFilterDomains: [],
@@ -630,7 +654,8 @@ function contextForEvent(event) {
     const win = BrowserWindow.fromWebContents(event.sender);
     if (win && windowContexts.has(win.id)) return windowContexts.get(win.id);
   } catch (e) {}
-  return activeCtx || [...windowContexts.values()][0] || null;
+  // SEC-03: removed insecure fallback — reject unknown senders
+  return null;
 }
 
 function contextForWebContents(wc) {
@@ -641,7 +666,8 @@ function contextForWebContents(wc) {
       if (v.webContents === wc) return ctx;
     }
   }
-  return activeCtx || [...windowContexts.values()][0] || null;
+  // SEC-03: removed insecure activeCtx / first-window fallback — reject unknown senders
+  return null;
 }
 
 
@@ -889,6 +915,7 @@ function ensureMcpServer(ctx) {
         if (toolName === "argon_navigate") {
           const t = getSafeActive();
           if (!t) throw new Error("No active non-private web tab");
+          if (classifyUrl(args.url) === "deny") throw new Error("Blocked URL scheme: " + String(args.url).split(":")[0]);
           navigateTab(t.id, args.url);
           return { ok: true, navigatedTo: args.url, host: new URL(args.url).hostname };
         }
@@ -929,6 +956,7 @@ function ensureMcpServer(ctx) {
         }
         if (toolName === "argon_create_tab") {
           const u = args.url || "argon://newtab";
+          if (classifyUrl(u) === "deny") throw new Error("Blocked URL scheme: " + String(u).split(":")[0]);
           const created = createTab(u, { active: true, isPrivate: false });
           return { ok: true, tabId: created.id, url: created.url };
         }
@@ -940,6 +968,7 @@ function ensureMcpServer(ctx) {
           return { ok: true, closedTabId: tid };
         }
         if (toolName === "argon_download_url") {
+          await validateFetchUrl(args.url);
           const ses = session.fromPartition(getPartition(state.currentSpace, false, 0, currentProfileId));
           ses.downloadURL(args.url);
           let host = ""; try { host = new URL(args.url).hostname; } catch (e) {}
@@ -1265,21 +1294,89 @@ function applyWindowMaterial() {
   } catch (e) {}
 }
 
-function httpGetBuffer(url, timeoutMs = 15000, redirects = 0) {
+/* ── SEC-08: SSRF guard ───────────────────────────────────── */
+const MAX_RESPONSE_BYTES = 1_048_576; // 1 MB: feeds and suggestion replies
+
+// Loopback, private, link-local/metadata, CGNAT, multicast and reserved ranges.
+// BlockList also applies the IPv4 rules to IPv4-mapped IPv6 addresses.
+const BLOCKED_ADDRESSES = new net.BlockList();
+for (const [range, bits] of [["0.0.0.0", 8], ["10.0.0.0", 8], ["100.64.0.0", 10], ["127.0.0.0", 8],
+  ["169.254.0.0", 16], ["172.16.0.0", 12], ["192.168.0.0", 16], ["224.0.0.0", 4], ["240.0.0.0", 4]]) {
+  BLOCKED_ADDRESSES.addSubnet(range, bits, "ipv4");
+}
+for (const [range, bits] of [["::", 128], ["::1", 128], ["fc00::", 7], ["fe80::", 10], ["ff00::", 8]]) {
+  BLOCKED_ADDRESSES.addSubnet(range, bits, "ipv6");
+}
+
+function isBlockedIP(ip) {
+  const family = net.isIP(String(ip || ""));
+  return !family || BLOCKED_ADDRESSES.check(ip, family === 6 ? "ipv6" : "ipv4");
+}
+
+// Same contract as dns.lookup (including { all: true }), but refuses non-public answers.
+function safeLookup(hostname, options, cb) {
+  dns.lookup(hostname, options, (err, address, family) => {
+    if (err) return cb(err);
+    const list = Array.isArray(address) ? address : [{ address }];
+    const bad = list.find(a => isBlockedIP(a.address));
+    if (bad) return cb(new Error("Blocked IP for host " + hostname + ": " + bad.address));
+    cb(null, address, family);
+  });
+}
+
+async function validateFetchUrl(urlStr) {
+  let parsed;
+  try { parsed = new URL(urlStr); } catch (e) { throw new Error("Invalid URL"); }
+  if (parsed.protocol !== "https:") throw new Error("Only HTTPS URLs allowed");
+  const hostname = parsed.hostname.replace(/^\[|\]$/g, "");
+  if (net.isIP(hostname)) {
+    if (isBlockedIP(hostname)) throw new Error("Blocked IP address: " + hostname);
+  } else {
+    await new Promise((resolve, reject) => safeLookup(hostname, { all: true }, err => err ? reject(err) : resolve()));
+  }
+  return parsed;
+}
+/* ── end SEC-08 guard ─────────────────────────────────────── */
+
+const ALLOWED_REDIRECT_HOSTS = new Set([
+  "clients2.google.com",
+  "clients2.googleusercontent.com"
+]);
+const MAX_DOWNLOAD_BYTES = 64 * 1024 * 1024; // 64 MB: extension packages
+
+// opts.maxBytes lowers the size cap. opts.anyRedirectHost lets feeds move host;
+// each hop is still HTTPS-only and address-checked.
+function httpGetBuffer(url, timeoutMs = 15000, redirects = 0, opts = {}) {
   return new Promise((resolve, reject) => {
     if (redirects > 6) return reject(new Error("Too many redirects"));
+    if (!url.startsWith("https:")) return reject(new Error("HTTPS only — not https"));
     try {
-      const mod = url.startsWith("https:") ? https : http;
-      const req = mod.get(url, {
+      const parsedUrl = new URL(url);
+      const literal = parsedUrl.hostname.replace(/^\[|\]$/g, "");
+      // Node does not call `lookup` for IP literals, so check them here.
+      if (net.isIP(literal) && isBlockedIP(literal)) return reject(new Error("Blocked IP address: " + literal));
+      const allowedHosts = opts.allowedHosts || new Set([parsedUrl.hostname, ...ALLOWED_REDIRECT_HOSTS]);
+      const maxBytes = opts.maxBytes || MAX_DOWNLOAD_BYTES;
+      const req = https.get(url, {
         headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36" },
-        timeout: timeoutMs
+        timeout: timeoutMs,
+        lookup: safeLookup
       }, (res) => {
         if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
-          return httpGetBuffer(new URL(res.headers.location, url).toString(), timeoutMs, redirects + 1).then(resolve, reject);
+          res.resume();
+          const redirectUrl = new URL(res.headers.location, url);
+          if (redirectUrl.protocol !== "https:") return reject(new Error("HTTPS only — redirect not https"));
+          if (!opts.anyRedirectHost && !allowedHosts.has(redirectUrl.hostname)) return reject(new Error(`Redirect to disallowed host: ${redirectUrl.hostname}`));
+          return httpGetBuffer(redirectUrl.toString(), timeoutMs, redirects + 1, { ...opts, allowedHosts }).then(resolve, reject);
         }
         if (res.statusCode !== 200) return reject(new Error(`HTTP ${res.statusCode}`));
         const chunks = [];
-        res.on("data", c => chunks.push(c));
+        let totalSize = 0;
+        res.on("data", c => {
+          totalSize += c.length;
+          if (totalSize > maxBytes) { req.destroy(); return reject(new Error(`Response body exceeds ${maxBytes} bytes — abort`)); }
+          chunks.push(c);
+        });
         res.on("end", () => resolve(Buffer.concat(chunks)));
       });
       req.on("error", reject);
@@ -1288,10 +1385,18 @@ function httpGetBuffer(url, timeoutMs = 15000, redirects = 0) {
   });
 }
 
-async function httpGetText(url, timeoutMs = 2500) {
-  try { return (await httpGetBuffer(url, timeoutMs)).toString("utf8"); }
+async function httpGetText(url, timeoutMs = 2500, opts = {}) {
+  try { return (await httpGetBuffer(url, timeoutMs, 0, { maxBytes: MAX_RESPONSE_BYTES, ...opts })).toString("utf8"); }
   catch (e) { return ""; }
 }
+
+const MAX_ZIP_ENTRIES       = 5000;
+const MAX_ZIP_TOTAL_BYTES   = 200 * 1024 * 1024;  // 200 MB total uncompressed
+const MAX_ZIP_FILE_BYTES    = 50  * 1024 * 1024;   // 50 MB per file
+const MAX_ZIP_RATIO         = 100;                 // compression ratio cap
+const RESERVED_NAMES = new Set(["CON","PRN","AUX","NUL",
+  "COM1","COM2","COM3","COM4","COM5","COM6","COM7","COM8","COM9",
+  "LPT1","LPT2","LPT3","LPT4","LPT5","LPT6","LPT7","LPT8","LPT9"]);
 
 function extractCrxOrZip(buf, destDir) {
   const zipStart = buf.indexOf(Buffer.from([0x50, 0x4b, 0x03, 0x04]));
@@ -1303,30 +1408,84 @@ function extractCrxOrZip(buf, destDir) {
   }
   if (eocd === -1) throw new Error("Corrupt ZIP");
   const totalEntries = z.readUInt16LE(eocd + 10);
+  if (totalEntries > MAX_ZIP_ENTRIES) throw new Error(`Dangerous zip: ${totalEntries} entries exceeds cap of ${MAX_ZIP_ENTRIES}`);
   let cdOffset = z.readUInt32LE(eocd + 16);
+  if (cdOffset >= z.length) throw new Error("Dangerous zip: central directory offset out of bounds");
+  const destResolved = path.resolve(destDir) + path.sep;
   fs.mkdirSync(destDir, { recursive: true });
+  let totalUncompressed = 0;
   for (let i = 0; i < totalEntries; i++) {
-    if (z.readUInt32LE(cdOffset) !== 0x02014b50) break;
+    if (cdOffset + 46 > z.length) throw new Error("Dangerous zip: truncated central directory");
+    if (z.readUInt32LE(cdOffset) !== 0x02014b50) throw new Error("Dangerous zip: bad central directory signature");
     const method = z.readUInt16LE(cdOffset + 10);
     const compSize = z.readUInt32LE(cdOffset + 20);
+    const uncompSize = z.readUInt32LE(cdOffset + 24);
     const nameLen = z.readUInt16LE(cdOffset + 28);
     const extraLen = z.readUInt16LE(cdOffset + 30);
     const commentLen = z.readUInt16LE(cdOffset + 32);
+    const externalAttr = z.readUInt32LE(cdOffset + 38);
     const localOffset = z.readUInt32LE(cdOffset + 42);
+
+    // Bounds-check localOffset
+    if (localOffset + 30 >= z.length) throw new Error("Dangerous zip: local header offset out of bounds");
+
     const name = z.subarray(cdOffset + 46, cdOffset + 46 + nameLen).toString("utf8");
     cdOffset += 46 + nameLen + extraLen + commentLen;
+
+    // Reject symlink-flag entries (Unix symlink: upper byte of externalAttr has 0xa0)
+    const isSymlink = ((externalAttr >> 16) & 0xf0) === 0xa0;
+    if (isSymlink) throw new Error(`Dangerous zip: symlink entry blocked — ${name}`);
+
     const safeName = name.replace(/\\/g, "/").replace(/^\/+/, "");
-    if (!safeName || safeName.includes("..")) continue;
-    const targetPath = path.join(destDir, safeName);
+
+    // Reject empty names
+    if (!safeName) throw new Error("Dangerous zip: empty entry name");
+
+    // Reject names containing ":" (drive letters, alternate data streams)
+    if (safeName.includes(":")) throw new Error(`Dangerous zip: colon in entry name blocked — ${safeName}`);
+
+    // Reject Windows reserved device names
+    const baseName = path.basename(safeName).split(".")[0].toUpperCase();
+    if (RESERVED_NAMES.has(baseName)) throw new Error(`Dangerous zip: reserved device name blocked — ${safeName}`);
+
+    // Reject names ending in dot or space (Windows trailing char issues)
+    if (/[.\s]$/.test(safeName.replace(/\/+$/, ""))) throw new Error(`Dangerous zip: trailing dot/space blocked — ${safeName}`);
+
+    // Path traversal check: resolve and verify within destDir
+    const targetPath = path.resolve(destDir, safeName);
+    if (!targetPath.startsWith(destResolved)) throw new Error(`Dangerous zip: path traversal blocked — ${safeName}`);
+
     if (safeName.endsWith("/")) { fs.mkdirSync(targetPath, { recursive: true }); continue; }
+
     const lNameLen = z.readUInt16LE(localOffset + 26);
     const lExtraLen = z.readUInt16LE(localOffset + 28);
     const dataStart = localOffset + 30 + lNameLen + lExtraLen;
+
+    // Bounds-check data region
+    if (dataStart + compSize > z.length) throw new Error("Dangerous zip: compressed data exceeds buffer bounds");
+
     const compData = z.subarray(dataStart, dataStart + compSize);
     let outData;
-    if (method === 0) outData = compData;
-    else if (method === 8) outData = zlib.inflateRawSync(compData);
-    else continue;
+    if (method === 0) {
+      outData = compData;
+    } else if (method === 8) {
+      outData = zlib.inflateRawSync(compData, { maxOutputLength: MAX_ZIP_FILE_BYTES });
+    } else {
+      throw new Error(`Dangerous zip: unsupported compression method ${method}`);
+    }
+
+    // Per-file size cap
+    if (outData.length > MAX_ZIP_FILE_BYTES) throw new Error(`Dangerous zip: file too large (${outData.length} bytes) — ${safeName}`);
+
+    // Compression ratio cap
+    if (compData.length > 0 && outData.length / compData.length > MAX_ZIP_RATIO) {
+      throw new Error(`Dangerous zip: compression ratio ${(outData.length / compData.length).toFixed(1)}:1 exceeds cap — bomb detected`);
+    }
+
+    // Total uncompressed size cap
+    totalUncompressed += outData.length;
+    if (totalUncompressed > MAX_ZIP_TOTAL_BYTES) throw new Error(`Dangerous zip: total uncompressed size exceeds ${MAX_ZIP_TOTAL_BYTES} bytes`);
+
     fs.mkdirSync(path.dirname(targetPath), { recursive: true });
     fs.writeFileSync(targetPath, outData);
   }
@@ -1402,16 +1561,120 @@ function configureSession(ses, isPrivate = false) {
     }
   );
 
-  ses.setPermissionRequestHandler((wc, perm, cb) => {
+  // SEC-05: Permission sets — default-deny with explicit allow/prompt categories
+  const PROMPT_PERMISSIONS = new Set([
+    "media", "geolocation", "notifications", "clipboard-read",
+    "display-capture", "midi", "midi-sysex", "camera", "microphone"
+  ]);
+  const AUTO_ALLOW_PERMISSIONS = new Set([
+    "fullscreen", "pointerLock", "clipboard-sanitized-write", "window-management"
+  ]);
+  const DEVICE_PERMISSIONS = new Set([
+    "hid", "serial", "usb", "bluetooth"
+  ]);
+
+  ses.setPermissionRequestHandler((wc, perm, cb, details) => {
     const ctx = contextForWebContents(wc);
     const blockNotif = ctx ? ctx.state.settings.blockNotifications : state.settings.blockNotifications;
+    const st = ctx ? ctx.state : state;
+    const {tab} = wc ? findTabAndContextByWcId(wc.id) : { tab: null };
+
+    // Track media activity for tab indicators
     if (wc && (perm === "media" || perm === "display-capture")) {
-      // Conservatively retain the page until its next full navigation.
-      const {tab} = findTabAndContextByWcId(wc.id);
       if (tab) tab.mediaActive = true;
     }
+
+    // 1. Notifications blocked by user setting
     if (perm === "notifications" && blockNotif) return cb(false);
-    cb(true);
+
+    // 2. Auto-allow low-risk permissions
+    if (AUTO_ALLOW_PERMISSIONS.has(perm)) return cb(true);
+
+    // 3. Deny device permissions (HID/serial/USB/Bluetooth) unless granted by chooser
+    if (DEVICE_PERMISSIONS.has(perm)) return cb(false);
+
+    // 4. Determine requesting origin for per-origin decisions
+    const requestingUrl = (details && details.requestingUrl) || (wc && wc.getURL ? wc.getURL() : "");
+    let origin = "";
+    try { origin = new URL(requestingUrl).origin; } catch {}
+    if (!origin || origin === "null") return cb(false);
+
+    // 5. Cross-origin iframe check: if request is NOT from main frame, deny
+    const isMainFrame = details ? details.isMainFrame !== false : true;
+    if (!isMainFrame) {
+      // Sub-frame requests from a different origin are denied
+      const topUrl = wc && wc.getURL ? wc.getURL() : "";
+      let topOrigin = "";
+      try { topOrigin = new URL(topUrl).origin; } catch {}
+      if (origin !== topOrigin) return cb(false);
+    }
+
+    // 6. Check if permission needs prompting
+    if (!PROMPT_PERMISSIONS.has(perm)) return cb(false); // Unknown permission: default deny
+
+    // 7. Check stored per-origin decisions (skip for private tabs)
+    if (!st.permissionDecisions) st.permissionDecisions = {};
+    const isPrivateTab = tab && tab.isPrivate;
+    if (!isPrivateTab && st.permissionDecisions[origin] && st.permissionDecisions[origin][perm] !== undefined) {
+      return cb(st.permissionDecisions[origin][perm]);
+    }
+
+    // 8. Show permission prompt in privileged UI (dialog.showMessageBox)
+    const permLabels = {
+      media: "camera and microphone", camera: "camera", microphone: "microphone",
+      geolocation: "your location", notifications: "notifications",
+      "clipboard-read": "clipboard contents", "display-capture": "screen sharing",
+      midi: "MIDI devices", "midi-sysex": "MIDI system-exclusive access"
+    };
+    const permLabel = permLabels[perm] || perm;
+    dialog.showMessageBox(mainWin, {
+      type: "question",
+      buttons: ["Allow", "Block"],
+      defaultId: 1,
+      cancelId: 1,
+      title: "Permission Request",
+      message: `${origin}\nwants to access ${permLabel}.`,
+      detail: "This permission can be changed later in Settings.",
+      checkboxLabel: "Remember this decision",
+      checkboxChecked: false
+    }).then(({ response, checkboxChecked }) => {
+      const granted = response === 0;
+      // Store decision per-origin if checkbox checked and NOT private tab
+      if (checkboxChecked && !isPrivateTab) {
+        if (!st.permissionDecisions[origin]) st.permissionDecisions[origin] = {};
+        st.permissionDecisions[origin][perm] = granted;
+        if (!isPrivate) savePersisted(true);
+      }
+      cb(granted);
+    }).catch(() => cb(false));
+  });
+
+  // SEC-05: Permission check handler in main.js — default-deny, consistent with request handler
+  ses.setPermissionCheckHandler((wc, permission, requestingOrigin) => {
+    // Auto-allow low-risk permissions
+    if (AUTO_ALLOW_PERMISSIONS.has(permission)) return true;
+    // Deny device permissions unless explicitly granted
+    if (DEVICE_PERMISSIONS.has(permission)) return false;
+    // For prompted permissions, check stored decisions
+    if (PROMPT_PERMISSIONS.has(permission)) {
+      const ctx = wc ? contextForWebContents(wc) : null;
+      const st = ctx ? ctx.state : state;
+      if (!st.permissionDecisions) return false;
+      let origin = "";
+      try { origin = new URL(requestingOrigin).origin; } catch {}
+      if (!origin || origin === "null") return false;
+      const {tab} = wc ? findTabAndContextByWcId(wc.id) : { tab: null };
+      if (tab && tab.isPrivate) return false; // Private tabs never have stored grants
+      return !!(st.permissionDecisions[origin] && st.permissionDecisions[origin][permission]);
+    }
+    // Block notifications if setting is on
+    if (permission === "notifications") {
+      const ctx = wc ? contextForWebContents(wc) : null;
+      const blockNotif = ctx ? ctx.state.settings.blockNotifications : state.settings.blockNotifications;
+      return !blockNotif;
+    }
+    // Default deny for unknown permissions
+    return false;
   });
 
   ses.webRequest.onBeforeSendHeaders({ urls: ["http://*/*", "https://*/*"] }, (details, cb) => {
@@ -1587,13 +1850,7 @@ function extractUnreadCount(title) {
 /* ==========================================================================
    ISSUE 3 & ISSUE 4: KEEP AWAKE / NEVER SLEEP & AUTO-CLOSE ELIGIBILITY
    ========================================================================== */
-function normalizeHost(urlOrHost) {
-  if (!urlOrHost) return "";
-  try {
-    if (/^https?:\/\//i.test(urlOrHost)) return new URL(urlOrHost).hostname.toLowerCase();
-  } catch (e) {}
-  return String(urlOrHost).trim().toLowerCase().replace(/^https?:\/\//, "").split("/")[0].split(":")[0];
-}
+// normalizeHost — now imported as hostOf from ./lib/url-policy.js (CLEAN-03)
 
 function isDomainKeptAwake(urlOrHost, domains = state.keepAwakeDomains) {
   const host = normalizeHost(urlOrHost);
@@ -1708,6 +1965,24 @@ function broadcastState(immediate = false) {
 }
 
 function isInternalUrl(url) { return !url || url.startsWith("argon://"); }
+
+/**
+ * URL-scheme allow-list (SEC-09).
+ * Returns "allow" (safe to load), "internal" (argon:// or empty),
+ * or "deny" (blocked scheme).
+ * @param {string} url
+ * @param {{ userInitiated?: boolean }} [opts]
+ */
+function classifyUrl(url, opts) {
+  if (!url) return "internal";
+  const s = String(url);
+  if (/^argon:\/\//i.test(s)) return "internal";
+  if (/^https?:/i.test(s)) return "allow";
+  if (/^file:/i.test(s)) return (opts && opts.userInitiated) ? "allow" : "deny";
+  if (/^view-source:/i.test(s)) return (opts && opts.userInitiated) ? "allow" : "deny";
+  // Always deny dangerous or unnecessary schemes
+  return "deny";
+}
 
 function getTargetWebTab() {
   const act = state.tabs.find(t => t.id === state.activeTabId);
@@ -1886,7 +2161,7 @@ function attachShortcuts(wc, ctx) {
       if (mod && !input.shift && k === "d") { event.preventDefault(); toggleBookmarkForActive(); return; }
       if (mod && !input.shift && k === "h") { event.preventDefault(); mainWin.webContents.send("argon:command", "panel", "history"); return; }
       if (mod && k === "j") { event.preventDefault(); mainWin.webContents.send("argon:command", "panel", "downloads"); return; }
-      if (mod && k === "u") { event.preventDefault(); const t = getTargetWebTab(); if (t) createTab("view-source:" + t.url, { active: true }); return; }
+      if (mod && k === "u") { event.preventDefault(); const t = getTargetWebTab(); if (t) createTab("view-source:" + t.url, { active: true, userInitiated: true }); return; }
       if (mod && !input.shift && k === "p") { event.preventDefault(); const v = views.get(state.activeTabId); if (v) v.webContents.print(); return; }
       if (mod && input.shift && k === "h") { event.preventDefault(); startHideElement(); return; }
       if (mod && input.shift && k === "p") { event.preventDefault(); togglePiP(); return; }
@@ -2147,6 +2422,8 @@ function createViewForTab(tab) {
 }
 
 function createTab(url = "argon://newtab", opts = {}) {
+  const verdict = classifyUrl(url, opts);
+  if (verdict === "deny") { console.warn("[SEC-09] blocked createTab for scheme:", url); return createTab("argon://newtab", { ...opts, active: opts.active }); }
   const id = nextTabId++;
   const isNew = url === "argon://newtab";
   const isSet = url === "argon://settings";
@@ -2182,7 +2459,9 @@ function createTab(url = "argon://newtab", opts = {}) {
   return tab;
 }
 
-function navigateTab(id, url) {
+function navigateTab(id, url, opts) {
+  const verdict = classifyUrl(url, opts);
+  if (verdict === "deny") { console.warn("[SEC-09] blocked navigateTab for scheme:", url); return; }
   const tab = state.tabs.find(t => t.id === id);
   if (!tab) return;
   if (/\.pdf(\?.*|#.*)?$/i.test(url) || /^file:\/\/\/.*\.pdf/i.test(url)) {
@@ -2596,7 +2875,8 @@ function toggleBookmarkForActive() {
 async function refreshLiveFolder(folderId) {
   const f = state.pinFolders.find(x => x.id === folderId);
   if (!f || !f.feedUrl) return;
-  const xml = await httpGetText(f.feedUrl, 4000);
+  if (!f.feedUrl.startsWith("https:")) { console.warn("[SEC-08] blocked non-HTTPS feedUrl:", f.feedUrl); return; }
+  const xml = await httpGetText(f.feedUrl, 4000, { anyRedirectHost: true });
   if (!xml) return;
   const items = [];
   const itemRe = /<(?:item|entry)[\s>]([\s\S]*?)<\/(?:item|entry)>/gi;
@@ -2605,7 +2885,11 @@ async function refreshLiveFolder(folderId) {
     const block = m[1];
     const tMatch = block.match(/<title[^>]*>(?:<!\[CDATA\[)?([\s\S]*?)(?:\]\]>)?<\/title>/i);
     const lMatch = block.match(/<link[^>]*href=["']([^"']+)["']/i) || block.match(/<link[^>]*>([^<]+)<\/link>/i);
-    if (tMatch && lMatch) items.push({ title: tMatch[1].replace(/<[^>]+>/g, "").trim().slice(0, 80), url: lMatch[1].trim() });
+    if (tMatch && lMatch) {
+      const itemUrl = lMatch[1].trim();
+      if (!/^https?:/i.test(itemUrl)) { console.warn("[SEC-08] dropped non-http feed item URL:", itemUrl); continue; }
+      items.push({ title: tMatch[1].replace(/<[^>]+>/g, "").trim().slice(0, 80), url: itemUrl });
+    }
   }
   f.feedItems = items; savePersisted(); broadcastState(true);
 }
@@ -2773,10 +3057,12 @@ async function stageCrxFromStore(input) {
   try {
     const crxUrl = extMgr.buildCrxDownloadUrl(extId);
     const buf = await httpGetBuffer(crxUrl, 25000);
+    const {verifyCrx3} = require("./services/builtin-update.cjs");
+    const verifiedPayload = verifyCrx3(buf, extId);
     const stageId = "stg_" + Date.now() + "_" + extId.slice(0, 6);
     const stageDir = path.join(EXT_DIR, ".staging", stageId);
     if (fs.existsSync(stageDir)) fs.rmSync(stageDir, { recursive: true, force: true });
-    extractCrxOrZip(buf, stageDir);
+    extractCrxOrZip(verifiedPayload, stageDir);
     const info = extMgr.inspectExtensionManifest(stageDir);
     if (!info.ok) {
       fs.rmSync(stageDir, { recursive: true, force: true });
@@ -2821,7 +3107,8 @@ async function stageLocalCrxFile() {
       fs.rmSync(stageDir, { recursive: true, force: true });
       return { ok: false, error: info.error };
     }
-    const staged = { stageId, dir: stageDir, storeId: "", source: "crx", info };
+    const localWarning = "⚠ Unverified source: this extension was loaded from a local file and has not been signature-checked.";
+    const staged = { stageId, dir: stageDir, storeId: "", source: "crx", info, warning: localWarning, unverified: true };
     stagedExtensions.set(stageId, staged);
     return {
       ok: true,
@@ -3400,6 +3687,15 @@ function openWindowForProfile(profileId = profileRegistry.activeProfileId, opts 
         ambient: String(state.settings.ambientBackdrop || "pc-wallpaper")
       }
     });
+    // SEC-02: Prevent the privileged UI window from navigating to untrusted content.
+    // If a file drop, crafted link, or script manages to trigger navigation, these
+    // guards ensure the UI window stays on chrome.html and never loads attacker HTML.
+    win.webContents.on("will-navigate", (e) => e.preventDefault());
+    win.webContents.on("will-frame-navigate", (e) => e.preventDefault());
+    win.webContents.on("will-redirect", (e) => e.preventDefault());
+    win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+    win.webContents.on("will-attach-webview", (e) => e.preventDefault());
+
     win.on("resize", () => withContext(ctx, () => { closeActiveExtPopup(); layoutViews(); }));
     win.on("move", () => closeActiveExtPopup());
     const reposition = () => {
@@ -3522,34 +3818,111 @@ setInterval(() => {
   }
 }, 45000);
 
+// ── SEC-03: IPC sender verification wrappers ──
+
+/** Channels that page-content (preload-page.js) is allowed to call. */
+const PAGE_CHANNELS = new Set([
+  "argon:getPageConfig",
+  "argon:glance",
+  "argon:hideSelector",
+  "argon:progress",
+  "argon:pipState",
+  "argon:swipeBack",
+  "argon:formEdited",
+  "argon:scrollPosition",
+  "argon:cwsRequestInstall",
+]);
+
+/**
+ * Determine whether a webContents belongs to a known tab view
+ * (as opposed to the chrome UI webContents).
+ */
+function isKnownTabView(wc) {
+  for (const ctx of windowContexts.values()) {
+    for (const v of ctx.views.values()) {
+      if (v.webContents === wc) return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Determine whether a webContents is the chrome UI of a known window.
+ */
+function isChromeUI(wc) {
+  for (const ctx of windowContexts.values()) {
+    if (ctx.mainWin && !ctx.mainWin.isDestroyed() && ctx.mainWin.webContents === wc) return true;
+  }
+  return false;
+}
+
+/**
+ * secureHandle(channel, policy, fn)
+ * Wraps ipcMain.handle with sender verification.
+ *   policy "ui"   – sender must be chrome UI webContents (top frame, packaged URL)
+ *   policy "page" – sender must be a known tab view AND channel in PAGE_CHANNELS
+ *   policy "any"  – either chrome UI or known tab view (for channels like getRamUsage
+ *                   that have no event sender or are safe for any in-app caller)
+ */
+function secureHandle(channel, policy, fn) {
+  ipcMain.handle(channel, (event, ...args) => {
+    if (policy === "ui") {
+      if (!event.senderFrame || !event.senderFrame.url.startsWith("file://")) return;
+      if (!isChromeUI(event.sender)) return;
+    } else if (policy === "page") {
+      if (!PAGE_CHANNELS.has(channel)) return;
+      if (!isKnownTabView(event.sender)) return;
+    }
+    // policy "any" skips sender checks (safe channels like getRamUsage)
+    return fn(event, ...args);
+  });
+}
+
+/**
+ * secureOn(channel, policy, fn)
+ * Same as secureHandle but for ipcMain.on (fire-and-forget messages).
+ */
+function secureOn(channel, policy, fn) {
+  ipcMain.on(channel, (event, ...args) => {
+    if (policy === "ui") {
+      if (!event.senderFrame || !event.senderFrame.url.startsWith("file://")) return;
+      if (!isChromeUI(event.sender)) return;
+    } else if (policy === "page") {
+      if (!PAGE_CHANNELS.has(channel)) return;
+      if (!isKnownTabView(event.sender)) return;
+    }
+    return fn(event, ...args);
+  });
+}
+
 // IPC Handlers (routed to the calling BrowserWindow's ProfileContext)
-ipcMain.handle("argon:getState", (e) => withContext(contextForEvent(e), () => publicState()));
-ipcMain.handle("argon:getRamUsage", () => getRamUsageMB());
-ipcMain.handle("argon:freeRamNow", (e) => withContext(contextForEvent(e), () => freeRamNow()));
-ipcMain.handle("argon:createTab", (e, url, opts) => withContext(contextForEvent(e), () => createTab(url, opts)));
-ipcMain.handle("argon:newWindow", (e) => withContext(contextForEvent(e), () => { openWindowForProfile(currentProfileId, { forceNew: true }); }));
-ipcMain.handle("argon:navigateTab", (e, id, url) => withContext(contextForEvent(e), () => navigateTab(id, url)));
-ipcMain.handle("argon:activateTab", (e, id) => withContext(contextForEvent(e), () => activateTab(id)));
-ipcMain.handle("argon:closeTab", (e, id) => withContext(contextForEvent(e), () => closeTab(id, "manual")));
-ipcMain.handle("argon:closeOtherTabs", (e, keepId) => withContext(contextForEvent(e), () => {
+secureHandle("argon:getState", "ui", (e) => withContext(contextForEvent(e), () => publicState()));
+secureHandle("argon:getRamUsage", "any", () => getRamUsageMB());
+secureHandle("argon:freeRamNow", "ui", (e) => withContext(contextForEvent(e), () => freeRamNow()));
+secureHandle("argon:createTab", "ui", (e, url, opts) => withContext(contextForEvent(e), () => createTab(url, opts)));
+secureHandle("argon:newWindow", "ui", (e) => withContext(contextForEvent(e), () => { openWindowForProfile(currentProfileId, { forceNew: true }); }));
+secureHandle("argon:navigateTab", "ui", (e, id, url) => withContext(contextForEvent(e), () => navigateTab(id, url)));
+secureHandle("argon:activateTab", "ui", (e, id) => withContext(contextForEvent(e), () => activateTab(id)));
+secureHandle("argon:closeTab", "ui", (e, id) => withContext(contextForEvent(e), () => closeTab(id, "manual")));
+secureHandle("argon:closeOtherTabs", "ui", (e, keepId) => withContext(contextForEvent(e), () => {
   const keep = state.tabs.find(t => t.id === keepId);
   if (!keep) return;
   for (const t of [...state.tabs]) {
     if (t.id !== keepId && !t.pinned && t.spaceId === keep.spaceId) closeTab(t.id, "manual");
   }
 }));
-ipcMain.handle("argon:closeInactiveNow", (e) => withContext(contextForEvent(e), () => {
+secureHandle("argon:closeInactiveNow", "ui", (e) => withContext(contextForEvent(e), () => {
   const eligible = getEligibleInactiveTabs();
   if (!eligible.length) { toast("No eligible inactive tabs to close"); return 0; }
   for (const t of eligible) closeTab(t.id, "auto-inactive");
   toast(`Closed ${eligible.length} inactive tab${eligible.length > 1 ? "s" : ""} · Undo (Ctrl+Shift+T)`);
   return eligible.length;
 }));
-ipcMain.handle("argon:duplicateTab", (e, id) => withContext(contextForEvent(e), () => {
+secureHandle("argon:duplicateTab", "ui", (e, id) => withContext(contextForEvent(e), () => {
   const t = state.tabs.find(x => x.id === id);
   if (t) createTab(t.url, { spaceId: t.spaceId, isPrivate: t.isPrivate, active: true });
 }));
-ipcMain.handle("argon:moveTabToSpace", (e, id, spaceId) => withContext(contextForEvent(e), () => {
+secureHandle("argon:moveTabToSpace", "ui", (e, id, spaceId) => withContext(contextForEvent(e), () => {
   const t = state.tabs.find(x => x.id === id);
   if (t && state.spaces.some(s => s.id === spaceId)) {
     t.spaceId = spaceId;
@@ -3557,7 +3930,7 @@ ipcMain.handle("argon:moveTabToSpace", (e, id, spaceId) => withContext(contextFo
     else broadcastState(true);
   }
 }));
-ipcMain.handle("argon:reorderTabs", (e, fromId, toId) => withContext(contextForEvent(e), () => {
+secureHandle("argon:reorderTabs", "ui", (e, fromId, toId) => withContext(contextForEvent(e), () => {
   const fi = state.tabs.findIndex(t => t.id === fromId);
   const ti = state.tabs.findIndex(t => t.id === toId);
   if (fi === -1 || ti === -1 || fi === ti) return;
@@ -3565,23 +3938,23 @@ ipcMain.handle("argon:reorderTabs", (e, fromId, toId) => withContext(contextForE
   state.tabs.splice(ti, 0, moved);
   broadcastState(true);
 }));
-ipcMain.handle("argon:sleepTabNow", (e, id) => withContext(contextForEvent(e), () => {
+secureHandle("argon:sleepTabNow", "ui", (e, id) => withContext(contextForEvent(e), () => {
   const t = state.tabs.find(x => x.id === id);
   if (t) toast(sleepTab(t, true) ? "Tab paused" : "This tab is in use.");
 }));
-ipcMain.handle("argon:reopenClosed", (e, index) => withContext(contextForEvent(e), () => reopenClosedTab(index)));
-ipcMain.handle("argon:clearClosed", (e) => withContext(contextForEvent(e), () => { state.closedStack = []; savePersisted(true); broadcastState(true); }));
-ipcMain.handle("argon:chromeEditing", (event, value) => withContext(contextForEvent(event), () => { if (event.sender === mainWin.webContents) chromeEditing = !!value; }));
-ipcMain.handle("argon:pinTab", (e, id, pinned, scope, folderId) => withContext(contextForEvent(e), () => {
+secureHandle("argon:reopenClosed", "ui", (e, index) => withContext(contextForEvent(e), () => reopenClosedTab(index)));
+secureHandle("argon:clearClosed", "ui", (e) => withContext(contextForEvent(e), () => { state.closedStack = []; savePersisted(true); broadcastState(true); }));
+secureHandle("argon:chromeEditing", "ui", (event, value) => withContext(contextForEvent(event), () => { if (event.sender === mainWin.webContents) chromeEditing = !!value; }));
+secureHandle("argon:pinTab", "ui", (e, id, pinned, scope, folderId) => withContext(contextForEvent(e), () => {
   const t = state.tabs.find(x => x.id === id);
   if (t && !t.isPrivate) { t.pinned = !!pinned; if (scope) t.pinScope = scope; t.pinFolderId = folderId || null; broadcastState(true); }
 }));
-ipcMain.handle("argon:muteTab", (e, id) => withContext(contextForEvent(e), () => {
+secureHandle("argon:muteTab", "ui", (e, id) => withContext(contextForEvent(e), () => {
   const t = state.tabs.find(x => x.id === id);
   const v = views.get(id);
   if (t && v) { t.muted = !t.muted; v.webContents.setAudioMuted(t.muted); broadcastState(true); }
 }));
-ipcMain.handle("argon:nav", (e, action, index) => withContext(contextForEvent(e), () => {
+secureHandle("argon:nav", "ui", (e, action, index) => withContext(contextForEvent(e), () => {
   const tab = getTargetWebTab();
   if (!tab) return;
   const wc = views.get(tab.id).webContents;
@@ -3592,7 +3965,7 @@ ipcMain.handle("argon:nav", (e, action, index) => withContext(contextForEvent(e)
   else if (action === "reload") wc.reload();
   else if (action === "goto" && typeof index === "number") wc.navigationHistory.goToIndex(index);
 }));
-ipcMain.handle("argon:getNavHistory", (e) => withContext(contextForEvent(e), () => {
+secureHandle("argon:getNavHistory", "ui", (e) => withContext(contextForEvent(e), () => {
   const tab = getTargetWebTab();
   if (!tab) return [];
   const nh = views.get(tab.id).webContents.navigationHistory;
@@ -3603,16 +3976,16 @@ ipcMain.handle("argon:getNavHistory", (e) => withContext(contextForEvent(e), () 
   }
   return out;
 }));
-ipcMain.handle("argon:toggleMedia", (e, id) => withContext(contextForEvent(e), () => {
+secureHandle("argon:toggleMedia", "ui", (e, id) => withContext(contextForEvent(e), () => {
   const v = views.get(id);
   if (v) v.webContents.executeJavaScript("document.querySelectorAll('video,audio').forEach(m=>m.paused?m.play():m.pause())").catch(() => {});
 }));
-ipcMain.handle("argon:switchSpace", (e, id) => withContext(contextForEvent(e), () => switchSpace(id)));
-ipcMain.handle("argon:addSpace", (e, name, color, emoji, isolated) => withContext(contextForEvent(e), () => {
+secureHandle("argon:switchSpace", "ui", (e, id) => withContext(contextForEvent(e), () => switchSpace(id)));
+secureHandle("argon:addSpace", "ui", (e, name, color, emoji, isolated) => withContext(contextForEvent(e), () => {
   const sp = { id: "s" + Date.now(), name: String(name || "Space").slice(0, 24), color: color || "#e4e4e7", emoji: String(emoji || "").slice(0, 4), isolated: !!isolated };
   state.spaces.push(sp); savePersisted(); switchSpace(sp.id); if (sp.isolated) return loadAllSavedExtensions();
 }));
-ipcMain.handle("argon:updateSpace", (e, id, patch) => withContext(contextForEvent(e), () => {
+secureHandle("argon:updateSpace", "ui", (e, id, patch) => withContext(contextForEvent(e), () => {
   const sp = state.spaces.find(s => s.id === id);
   if (!sp || !patch) return;
   if (patch.name) sp.name = String(patch.name).slice(0, 24);
@@ -3621,7 +3994,7 @@ ipcMain.handle("argon:updateSpace", (e, id, patch) => withContext(contextForEven
   if (typeof patch.isolated === "boolean") { sp.isolated = patch.isolated; if (sp.isolated) return loadAllSavedExtensions(); }
   savePersisted(); broadcastState(true);
 }));
-ipcMain.handle("argon:deleteSpace", (e, id) => withContext(contextForEvent(e), () => {
+secureHandle("argon:deleteSpace", "ui", (e, id) => withContext(contextForEvent(e), () => {
   state.spaces = state.spaces.filter(s => s.id !== id);
   // Preserve every tab instead of orphaning it — untag tabs from deleted tag
   for (const t of state.tabs) {
@@ -3632,7 +4005,7 @@ ipcMain.handle("argon:deleteSpace", (e, id) => withContext(contextForEvent(e), (
   if (state.currentSpace) switchSpace(state.currentSpace);
   else broadcastState(true);
 }));
-ipcMain.handle("argon:reorderSpaces", (e, fromId, toId) => withContext(contextForEvent(e), () => {
+secureHandle("argon:reorderSpaces", "ui", (e, fromId, toId) => withContext(contextForEvent(e), () => {
   const fi = state.spaces.findIndex(s => s.id === fromId);
   const ti = state.spaces.findIndex(s => s.id === toId);
   if (fi === -1 || ti === -1 || fi === ti) return;
@@ -3641,7 +4014,7 @@ ipcMain.handle("argon:reorderSpaces", (e, fromId, toId) => withContext(contextFo
   savePersisted();
   broadcastState(true);
 }));
-ipcMain.handle("argon:getNetworkPrivacyStatus", (e) => withContext(contextForEvent(e), async () => {
+secureHandle("argon:getNetworkPrivacyStatus", "ui", (e) => withContext(contextForEvent(e), async () => {
   const ses = session.fromPartition(getPartition(state.currentSpace, false, 0, currentProfileId));
   let proxyInfo = "DIRECT";
   try { proxyInfo = await ses.resolveProxy("https://example.com"); } catch (err) {}
@@ -3654,12 +4027,12 @@ ipcMain.handle("argon:getNetworkPrivacyStatus", (e) => withContext(contextForEve
     vpnExtensions: vpnExts
   };
 }));
-ipcMain.handle("argon:toggleSplit", (e, tabId) => withContext(contextForEvent(e), () => toggleSplit(tabId)));
-ipcMain.handle("argon:setSplitRatio", (e, ratio) => withContext(contextForEvent(e), () => { state.splitRatios[state.currentSpace] = Math.max(0.22, Math.min(0.78, Number(ratio) || 0.5)); savePersisted(); layoutViews(); }));
-ipcMain.handle("argon:openGlance", (e, url) => withContext(contextForEvent(e), () => openGlance(url)));
-ipcMain.handle("argon:closeGlance", (e) => withContext(contextForEvent(e), () => closeGlance()));
-ipcMain.handle("argon:promoteGlance", (e) => withContext(contextForEvent(e), () => promoteGlance()));
-ipcMain.handle("argon:glanceNav", (e, action) => withContext(contextForEvent(e), () => {
+secureHandle("argon:toggleSplit", "ui", (e, tabId) => withContext(contextForEvent(e), () => toggleSplit(tabId)));
+secureHandle("argon:setSplitRatio", "ui", (e, ratio) => withContext(contextForEvent(e), () => { state.splitRatios[state.currentSpace] = Math.max(0.22, Math.min(0.78, Number(ratio) || 0.5)); savePersisted(); layoutViews(); }));
+secureHandle("argon:openGlance", "ui", (e, url) => withContext(contextForEvent(e), () => openGlance(url)));
+secureHandle("argon:closeGlance", "ui", (e) => withContext(contextForEvent(e), () => closeGlance()));
+secureHandle("argon:promoteGlance", "ui", (e) => withContext(contextForEvent(e), () => promoteGlance()));
+secureHandle("argon:glanceNav", "ui", (e, action) => withContext(contextForEvent(e), () => {
   if (!glanceView) return;
   const wc = glanceView.webContents;
   if (action === "back" && wc.navigationHistory.canGoBack()) wc.navigationHistory.goBack();
@@ -3668,7 +4041,7 @@ ipcMain.handle("argon:glanceNav", (e, action) => withContext(contextForEvent(e),
 }));
 
 // Privacy & Ad Blocker
-ipcMain.handle("argon:toggleSiteAdBlock", (e, host) => withContext(contextForEvent(e), () => {
+secureHandle("argon:toggleSiteAdBlock", "ui", (e, host) => withContext(contextForEvent(e), () => {
   if (!host) return;
   if (state.adBlockPausedSites.includes(host)) { state.adBlockPausedSites = state.adBlockPausedSites.filter(h => h !== host); toast(`Ad Blocker enabled on ${host}`); }
   else { state.adBlockPausedSites.push(host); toast(`Ad Blocker paused on ${host}`); }
@@ -3677,16 +4050,16 @@ ipcMain.handle("argon:toggleSiteAdBlock", (e, host) => withContext(contextForEve
   if (tab) views.get(tab.id).webContents.reload();
   broadcastState(true);
 }));
-ipcMain.handle("argon:addCustomBlockDomain", (e, domain) => withContext(contextForEvent(e), () => {
+secureHandle("argon:addCustomBlockDomain", "ui", (e, domain) => withContext(contextForEvent(e), () => {
   const clean = String(domain || "").trim().toLowerCase().replace(/^https?:\/\//, "").split("/")[0];
   if (!clean || !clean.includes(".")) return;
   if (!state.customBlockedDomains.includes(clean)) { state.customBlockedDomains.push(clean); savePersisted(); broadcastState(true); toast(`Blocking ${clean}`); }
 }));
-ipcMain.handle("argon:removeCustomBlockDomain", (e, domain) => withContext(contextForEvent(e), () => {
+secureHandle("argon:removeCustomBlockDomain", "ui", (e, domain) => withContext(contextForEvent(e), () => {
   state.customBlockedDomains = state.customBlockedDomains.filter(d => d !== domain);
   savePersisted(); broadcastState(true);
 }));
-ipcMain.handle("argon:clearBrowsingData", (e) => withContext(contextForEvent(e), async () => {
+secureHandle("argon:clearBrowsingData", "ui", (e) => withContext(contextForEvent(e), async () => {
   state.history = [];
   const pid = sanitizeProfileId(currentProfileId);
   const parts = new Set([`persist:argon-p-${pid}-shared`]);
@@ -3700,14 +4073,14 @@ ipcMain.handle("argon:clearBrowsingData", (e) => withContext(contextForEvent(e),
   }
   savePersisted(); broadcastState(true); toast("Cleared cookies, cache, storage & history");
 }));
-ipcMain.handle("argon:installUBlock", (e, variant) => withContext(contextForEvent(e), () => installChromeStoreExtension(variant === "classic" ? "cjpalhdlnbpafiamejdnhcphjbkeiagm" : "ddkjiahejlhfcafbddmgiahcphecmpfh")));
+secureHandle("argon:installUBlock", "ui", (e, variant) => withContext(contextForEvent(e), () => installChromeStoreExtension(variant === "classic" ? "cjpalhdlnbpafiamejdnhcphjbkeiagm" : "ddkjiahejlhfcafbddmgiahcphecmpfh")));
 
 // Custom CSS Per Website IPC Handlers (Issue 2)
-ipcMain.handle("argon:getCustomCss", (e, host) => withContext(contextForEvent(e), () => {
+secureHandle("argon:getCustomCss", "ui", (e, host) => withContext(contextForEvent(e), () => {
   const clean = normalizeHost(host);
   return clean && Array.isArray(state.customCss[clean]) ? state.customCss[clean] : [];
 }));
-ipcMain.handle("argon:saveCustomCss", (e, host, rules) => withContext(contextForEvent(e), async () => {
+secureHandle("argon:saveCustomCss", "ui", (e, host, rules) => withContext(contextForEvent(e), async () => {
   const clean = normalizeHost(host);
   if (!clean || !Array.isArray(rules)) return { ok: false, error: "Invalid domain or rules" };
   const sanitized = [];
@@ -3732,39 +4105,39 @@ ipcMain.handle("argon:saveCustomCss", (e, host, rules) => withContext(contextFor
   toast(`Saved Custom CSS for ${clean}`);
   return { ok: true };
 }));
-ipcMain.handle("argon:previewCustomCss", (e, host, cssText) => withContext(contextForEvent(e), async () => {
+secureHandle("argon:previewCustomCss", "ui", (e, host, cssText) => withContext(contextForEvent(e), async () => {
   await applyPreviewCustomCssForHost(host, cssText);
   return { ok: true };
 }));
-ipcMain.handle("argon:clearPreviewCustomCss", (e, host) => withContext(contextForEvent(e), async () => {
+secureHandle("argon:clearPreviewCustomCss", "ui", (e, host) => withContext(contextForEvent(e), async () => {
   await clearPreviewCustomCssForHost(host);
   return { ok: true };
 }));
 
 // Folders & Groups
-ipcMain.handle("argon:addPinFolder", (e, name, feedUrl) => withContext(contextForEvent(e), async () => {
+secureHandle("argon:addPinFolder", "ui", (e, name, feedUrl) => withContext(contextForEvent(e), async () => {
   const f = { id: "pf_" + Date.now(), spaceId: state.currentSpace, name: String(name || "Folder").slice(0, 24), collapsed: false, feedUrl: feedUrl || "", feedItems: [] };
   state.pinFolders.push(f); savePersisted(); broadcastState(true);
   if (f.feedUrl) await refreshLiveFolder(f.id);
 }));
-ipcMain.handle("argon:togglePinFolder", (e, id) => withContext(contextForEvent(e), () => { const f = state.pinFolders.find(x => x.id === id); if (f) { f.collapsed = !f.collapsed; savePersisted(); broadcastState(true); } }));
-ipcMain.handle("argon:deletePinFolder", (e, id) => withContext(contextForEvent(e), () => { state.pinFolders = state.pinFolders.filter(x => x.id !== id); state.tabs.forEach(t => { if (t.pinFolderId === id) t.pinFolderId = null; }); savePersisted(); broadcastState(true); }));
-ipcMain.handle("argon:refreshLiveFolder", (e, id) => withContext(contextForEvent(e), () => refreshLiveFolder(id)));
-ipcMain.handle("argon:addTabGroup", (e, name, color, tabIds) => withContext(contextForEvent(e), () => {
+secureHandle("argon:togglePinFolder", "ui", (e, id) => withContext(contextForEvent(e), () => { const f = state.pinFolders.find(x => x.id === id); if (f) { f.collapsed = !f.collapsed; savePersisted(); broadcastState(true); } }));
+secureHandle("argon:deletePinFolder", "ui", (e, id) => withContext(contextForEvent(e), () => { state.pinFolders = state.pinFolders.filter(x => x.id !== id); state.tabs.forEach(t => { if (t.pinFolderId === id) t.pinFolderId = null; }); savePersisted(); broadcastState(true); }));
+secureHandle("argon:refreshLiveFolder", "ui", (e, id) => withContext(contextForEvent(e), () => refreshLiveFolder(id)));
+secureHandle("argon:addTabGroup", "ui", (e, name, color, tabIds) => withContext(contextForEvent(e), () => {
   const g = { id: "tg_" + Date.now(), spaceId: state.currentSpace, name: String(name || "Group").slice(0, 24), color: color || "#a1a1aa", collapsed: false };
   state.tabGroups.push(g);
   if (Array.isArray(tabIds)) tabIds.forEach(tid => { const t = state.tabs.find(x => x.id === tid); if (t) t.groupId = g.id; });
   savePersisted(); broadcastState(true);
 }));
-ipcMain.handle("argon:toggleTabGroup", (e, id) => withContext(contextForEvent(e), () => { const g = state.tabGroups.find(x => x.id === id); if (g) { g.collapsed = !g.collapsed; savePersisted(); broadcastState(true); } }));
-ipcMain.handle("argon:assignTabGroup", (e, tabId, groupId) => withContext(contextForEvent(e), () => { const t = state.tabs.find(x => x.id === tabId); if (t) { t.groupId = groupId || null; broadcastState(true); } }));
+secureHandle("argon:toggleTabGroup", "ui", (e, id) => withContext(contextForEvent(e), () => { const g = state.tabGroups.find(x => x.id === id); if (g) { g.collapsed = !g.collapsed; savePersisted(); broadcastState(true); } }));
+secureHandle("argon:assignTabGroup", "ui", (e, tabId, groupId) => withContext(contextForEvent(e), () => { const t = state.tabs.find(x => x.id === tabId); if (t) { t.groupId = groupId || null; broadcastState(true); } }));
 
 // Page Tools & PDF Viewer
-ipcMain.handle("argon:suggest", (e, q) => withContext(contextForEvent(e), () => fetchSuggestions(q)));
+secureHandle("argon:suggest", "ui", (e, q) => withContext(contextForEvent(e), () => fetchSuggestions(q)));
 function validSearchTemplate(value) {
   try { return typeof value === "string" && value.includes("%s") && new URL(value.replace("%s","test")).protocol === "https:"; } catch { return false; }
 }
-ipcMain.handle("argon:saveSearchConfig", (event, config) => withContext(contextForEvent(event), () => {
+secureHandle("argon:saveSearchConfig", "ui", (event, config) => withContext(contextForEvent(event), () => {
   if (event.sender !== mainWin.webContents || !config || !Array.isArray(config.providers) || !Array.isArray(config.shortcuts)) return false;
   const valid = list => list.length <= 50 && list.every(x => x && typeof x.name === "string" && x.name.trim() && typeof x.kw === "string" && /^[a-z0-9_-]+$/i.test(x.kw) && validSearchTemplate(x.url)) && new Set(list.map(x => x.kw.toLowerCase())).size === list.length;
   if (!valid(config.providers) || !valid(config.shortcuts)) return false;
@@ -3772,24 +4145,24 @@ ipcMain.handle("argon:saveSearchConfig", (event, config) => withContext(contextF
   if (state.settings.searchEngine.startsWith("custom:") && !config.providers.some(x => "custom:"+x.kw === state.settings.searchEngine)) state.settings.searchEngine = "duckduckgo";
   savePersisted(); broadcastState(true); return true;
 }));
-ipcMain.handle("argon:toggleReader", (e) => withContext(contextForEvent(e), () => runReaderMode()));
-ipcMain.handle("argon:capturePage", (e) => withContext(contextForEvent(e), () => captureActivePage()));
-ipcMain.handle("argon:zoom", (e, delta) => withContext(contextForEvent(e), () => adjustZoom(delta)));
-ipcMain.handle("argon:resetSiteZoom", (e, host) => withContext(contextForEvent(e), () => { if (typeof host !== "string") return; delete state.zoomFactors[host]; savePersisted(true); for (const t of state.tabs) { try { if (!t.isPrivate && new URL(t.url).hostname === host) views.get(t.id)?.webContents.setZoomFactor(1); } catch {} } broadcastState(true); }));
-ipcMain.handle("argon:translatePage", (e, always) => withContext(contextForEvent(e), () => translateActivePage(always)));
-ipcMain.handle("argon:toggleDarkenPage", (e) => withContext(contextForEvent(e), () => toggleDarkenActive()));
-ipcMain.handle("argon:startHideElement", (e) => withContext(contextForEvent(e), () => startHideElement()));
-ipcMain.handle("argon:undoHideElement", (e) => withContext(contextForEvent(e), () => undoHideElement()));
-ipcMain.handle("argon:togglePiP", (e) => withContext(contextForEvent(e), () => togglePiP()));
-ipcMain.handle("argon:openDevTools", (e) => withContext(contextForEvent(e), () => openDevTools()));
-ipcMain.handle("argon:findInPage", (e, text, opts) => withContext(contextForEvent(e), () => { const t = getTargetWebTab(); if (t && text) views.get(t.id).webContents.findInPage(text, opts || {}); }));
-ipcMain.handle("argon:stopFind", (e) => withContext(contextForEvent(e), () => { const t = getTargetWebTab(); if (t) views.get(t.id).webContents.stopFindInPage("clearSelection"); }));
+secureHandle("argon:toggleReader", "ui", (e) => withContext(contextForEvent(e), () => runReaderMode()));
+secureHandle("argon:capturePage", "ui", (e) => withContext(contextForEvent(e), () => captureActivePage()));
+secureHandle("argon:zoom", "ui", (e, delta) => withContext(contextForEvent(e), () => adjustZoom(delta)));
+secureHandle("argon:resetSiteZoom", "ui", (e, host) => withContext(contextForEvent(e), () => { if (typeof host !== "string") return; delete state.zoomFactors[host]; savePersisted(true); for (const t of state.tabs) { try { if (!t.isPrivate && new URL(t.url).hostname === host) views.get(t.id)?.webContents.setZoomFactor(1); } catch {} } broadcastState(true); }));
+secureHandle("argon:translatePage", "ui", (e, always) => withContext(contextForEvent(e), () => translateActivePage(always)));
+secureHandle("argon:toggleDarkenPage", "ui", (e) => withContext(contextForEvent(e), () => toggleDarkenActive()));
+secureHandle("argon:startHideElement", "ui", (e) => withContext(contextForEvent(e), () => startHideElement()));
+secureHandle("argon:undoHideElement", "ui", (e) => withContext(contextForEvent(e), () => undoHideElement()));
+secureHandle("argon:togglePiP", "ui", (e) => withContext(contextForEvent(e), () => togglePiP()));
+secureHandle("argon:openDevTools", "ui", (e) => withContext(contextForEvent(e), () => openDevTools()));
+secureHandle("argon:findInPage", "ui", (e, text, opts) => withContext(contextForEvent(e), () => { const t = getTargetWebTab(); if (t && text) views.get(t.id).webContents.findInPage(text, opts || {}); }));
+secureHandle("argon:stopFind", "ui", (e) => withContext(contextForEvent(e), () => { const t = getTargetWebTab(); if (t) views.get(t.id).webContents.stopFindInPage("clearSelection"); }));
 const pdfJobs = new Map();
-ipcMain.handle("argon:cancelPdf", (event) => {
+secureHandle("argon:cancelPdf", "ui", (event) => {
   const job = pdfJobs.get(event.sender.id);
   if (job) job.cancel();
 });
-ipcMain.handle("argon:convertPdf", async (event, options = {}) => {
+secureHandle("argon:convertPdf", "ui", async (event, options = {}) => {
   const ctx = contextForEvent(event);
   const win = ctx?.mainWin;
   if (!win || event.sender !== win.webContents) return {error:"INVALID"};
@@ -3832,11 +4205,11 @@ ipcMain.handle("argon:convertPdf", async (event, options = {}) => {
   return {ok:true};
 });
 
-ipcMain.handle("argon:openPdfTools", e => withContext(contextForEvent(e), () => openPdfFileDialog(true)));
-ipcMain.handle("argon:openPdfDialog", (e) => withContext(contextForEvent(e), () => openPdfFileDialog()));
-ipcMain.handle("argon:openPdfPath", (e, filePath) => withContext(contextForEvent(e), () => loadPdfIntoViewer(filePath)));
-ipcMain.handle("argon:openPdfSanAi", (e, urlOrPath) => withContext(contextForEvent(e), () => loadPdfIntoViewer(urlOrPath, { sanAiOnly: true })));
-ipcMain.handle("argon:pickAmbientImage", (e) => withContext(contextForEvent(e), async () => {
+secureHandle("argon:openPdfTools", "ui", e => withContext(contextForEvent(e), () => openPdfFileDialog(true)));
+secureHandle("argon:openPdfDialog", "ui", (e) => withContext(contextForEvent(e), () => openPdfFileDialog()));
+secureHandle("argon:openPdfPath", "ui", (e, filePath) => withContext(contextForEvent(e), () => loadPdfIntoViewer(filePath)));
+secureHandle("argon:openPdfSanAi", "ui", (e, urlOrPath) => withContext(contextForEvent(e), () => loadPdfIntoViewer(urlOrPath, { sanAiOnly: true })));
+secureHandle("argon:pickAmbientImage", "ui", (e) => withContext(contextForEvent(e), async () => {
   const res = await dialog.showOpenDialog(mainWin, {
     title: "Choose Ambient Backdrop Image",
     properties: ["openFile"],
@@ -3857,23 +4230,23 @@ ipcMain.handle("argon:pickAmbientImage", (e) => withContext(contextForEvent(e), 
     return { ok: false, error: err.message };
   }
 }));
-ipcMain.handle("argon:getPreinstallStatus", () => currentPreinstallStatus);
-ipcMain.handle("argon:getSystemWallpaper", () => readSystemWallpaperDataUrl(false));
-ipcMain.handle("argon:refreshSystemWallpaper", (e) => withContext(contextForEvent(e), () => {
+secureHandle("argon:getPreinstallStatus", "ui", () => currentPreinstallStatus);
+secureHandle("argon:getSystemWallpaper", "ui", () => readSystemWallpaperDataUrl(false));
+secureHandle("argon:refreshSystemWallpaper", "ui", (e) => withContext(contextForEvent(e), () => {
   const url = readSystemWallpaperDataUrl(true);
   broadcastState(true);
   return { ok: Boolean(url), dataUrl: url };
 }));
-ipcMain.handle("argon:retryPreinstallExtensions", (e) => withContext(contextForEvent(e), () => ensurePreinstalledExtensions(0)));
-ipcMain.handle("argon:loadPdfFile", (e, p) => withContext(contextForEvent(e), () => loadPdfIntoViewer(p)));
-ipcMain.handle("argon:exportSanAiPdf", (e, htmlBody, title) => withContext(contextForEvent(e), () => exportSanAiPdf(htmlBody, title)));
+secureHandle("argon:retryPreinstallExtensions", "ui", (e) => withContext(contextForEvent(e), () => ensurePreinstalledExtensions(0)));
+secureHandle("argon:loadPdfFile", "ui", (e, p) => withContext(contextForEvent(e), () => loadPdfIntoViewer(p)));
+secureHandle("argon:exportSanAiPdf", "ui", (e, htmlBody, title) => withContext(contextForEvent(e), () => exportSanAiPdf(htmlBody, title)));
 
 // Bookmarks, History, Downloads, Extensions
-ipcMain.handle("argon:toggleBookmark", (e) => withContext(contextForEvent(e), () => toggleBookmarkForActive()));
-ipcMain.handle("argon:removeBookmark", (e, url) => withContext(contextForEvent(e), () => { state.bookmarks = state.bookmarks.filter(b => b.url !== url); savePersisted(); broadcastState(true); }));
-ipcMain.handle("argon:clearHistory", (e, since = 0) => withContext(contextForEvent(e), () => { state.history = state.history.filter(h => h.visitedAt < since); savePersisted(true); broadcastState(true); toast("History cleared"); }));
-ipcMain.handle("argon:removeHistory", (e, url) => withContext(contextForEvent(e), () => { state.history = state.history.filter(h => h.url !== url); savePersisted(true); broadcastState(true); }));
-ipcMain.handle("argon:downloadAction", (event, id, action) => withContext(contextForEvent(event), () => {
+secureHandle("argon:toggleBookmark", "ui", (e) => withContext(contextForEvent(e), () => toggleBookmarkForActive()));
+secureHandle("argon:removeBookmark", "ui", (e, url) => withContext(contextForEvent(e), () => { state.bookmarks = state.bookmarks.filter(b => b.url !== url); savePersisted(); broadcastState(true); }));
+secureHandle("argon:clearHistory", "ui", (e, since = 0) => withContext(contextForEvent(e), () => { state.history = state.history.filter(h => h.visitedAt < since); savePersisted(true); broadcastState(true); toast("History cleared"); }));
+secureHandle("argon:removeHistory", "ui", (e, url) => withContext(contextForEvent(e), () => { state.history = state.history.filter(h => h.url !== url); savePersisted(true); broadcastState(true); }));
+secureHandle("argon:downloadAction", "ui", (event, id, action) => withContext(contextForEvent(event), () => {
   if (event.sender !== mainWin.webContents) return;
   const d = state.downloads.find(x => x.id === id); if (!d) return;
   const item = downloadItems.get(id);
@@ -3889,12 +4262,40 @@ ipcMain.handle("argon:downloadAction", (event, id, action) => withContext(contex
   if (action === "reveal" && d.state === "completed" && d.savePath) shell.showItemInFolder(d.savePath);
   broadcastState(true);
 }));
-ipcMain.handle("argon:clearDownloads", (e) => withContext(contextForEvent(e), () => { const priv = !!state.tabs.find(t => t.id === state.activeTabId)?.isPrivate; state.downloads = state.downloads.filter(d => d.private !== priv || downloadItems.has(d.id)); savePersisted(true); broadcastState(true); }));
-ipcMain.handle("argon:openDownload", (_, p) => { if (p) shell.openPath(p); });
-ipcMain.handle("argon:showDownload", (_, p) => { if (p) shell.showItemInFolder(p); });
-ipcMain.handle("argon:openChromeWebStore", (e) => withContext(contextForEvent(e), () => createTab("https://chromewebstore.google.com/", { active: true })));
-ipcMain.handle("argon:installStoreExtension", (e, input) => withContext(contextForEvent(e), () => installChromeStoreExtension(input)));
-ipcMain.handle("argon:loadExtension", (e) => withContext(contextForEvent(e), async () => {
+secureHandle("argon:clearDownloads", "ui", (e) => withContext(contextForEvent(e), () => { const priv = !!state.tabs.find(t => t.id === state.activeTabId)?.isPrivate; state.downloads = state.downloads.filter(d => d.private !== priv || downloadItems.has(d.id)); savePersisted(true); broadcastState(true); }));
+// SEC-04: accept download ID, look up savePath from state, validate path containment, warn on dangerous extensions
+secureHandle("argon:openDownload", "ui", async (e, downloadId) => {
+  const d = withContext(contextForEvent(e), () => state.downloads.find(x => x.id === downloadId));
+  if (!d || d.state !== "completed" || !d.savePath) return;
+  const resolved = path.resolve(d.savePath);
+  if (!isInsideDownloadsDir(resolved)) return;
+  if (!fs.existsSync(resolved)) return;
+  const ext = path.extname(resolved).replace(/^\./, "").toLowerCase();
+  if (DANGEROUS_EXTENSIONS.has(ext)) {
+    const { response } = await dialog.showMessageBox(mainWin, {
+      type: "warning",
+      buttons: ["Open", "Cancel"],
+      defaultId: 1,
+      cancelId: 1,
+      title: "Open potentially dangerous file?",
+      message: `"${path.basename(resolved)}" is a ${ext.toUpperCase()} file and could harm your computer.`,
+      detail: "Only open files from sources you trust."
+    });
+    if (response !== 0) return;
+  }
+  shell.openPath(resolved);
+});
+secureHandle("argon:showDownload", "ui", (e, downloadId) => {
+  const d = withContext(contextForEvent(e), () => state.downloads.find(x => x.id === downloadId));
+  if (!d || d.state !== "completed" || !d.savePath) return;
+  const resolved = path.resolve(d.savePath);
+  if (!isInsideDownloadsDir(resolved)) return;
+  if (!fs.existsSync(resolved)) return;
+  shell.showItemInFolder(resolved);
+});
+secureHandle("argon:openChromeWebStore", "ui", (e) => withContext(contextForEvent(e), () => createTab("https://chromewebstore.google.com/", { active: true })));
+secureHandle("argon:installStoreExtension", "ui", (e, input) => withContext(contextForEvent(e), () => installChromeStoreExtension(input)));
+secureHandle("argon:loadExtension", "ui", (e) => withContext(contextForEvent(e), async () => {
   if (state.settings.developerTools !== true) return { ok: false, error: "Enable Developer Tools in About first." };
   const res = await dialog.showOpenDialog(mainWin, { properties: ["openDirectory"], title: "Select unpacked Chrome extension folder" });
   if (res.canceled || !res.filePaths.length) return;
@@ -3902,11 +4303,11 @@ ipcMain.handle("argon:loadExtension", (e) => withContext(contextForEvent(e), asy
   if (!state.extensionPaths.includes(dir)) state.extensionPaths.push(dir);
   savePersisted(); await loadAllSavedExtensions(); toast(state.loadedExtensions.some(x => x.path === res.filePaths[0]) ? "Loaded extension" : "Extension could not load. Check its files.");
 }));
-ipcMain.handle("argon:stageStoreExtension", (e, input) => withContext(contextForEvent(e), () => stageCrxFromStore(input)));
-ipcMain.handle("argon:stageCrxFile", (e) => withContext(contextForEvent(e), () => stageLocalCrxFile()));
-ipcMain.handle("argon:confirmStagedExtension", (e, stageId) => withContext(contextForEvent(e), () => confirmStagedExtension(stageId)));
-ipcMain.handle("argon:cancelStagedExtension", (e, stageId) => withContext(contextForEvent(e), () => cancelStagedExtension(stageId)));
-ipcMain.handle("argon:toggleExtensionEnabled", (e, extId, enabled) => withContext(contextForEvent(e), async () => {
+secureHandle("argon:stageStoreExtension", "ui", (e, input) => withContext(contextForEvent(e), () => stageCrxFromStore(input)));
+secureHandle("argon:stageCrxFile", "ui", (e) => withContext(contextForEvent(e), () => stageLocalCrxFile()));
+secureHandle("argon:confirmStagedExtension", "ui", (e, stageId) => withContext(contextForEvent(e), () => confirmStagedExtension(stageId)));
+secureHandle("argon:cancelStagedExtension", "ui", (e, stageId) => withContext(contextForEvent(e), () => cancelStagedExtension(stageId)));
+secureHandle("argon:toggleExtensionEnabled", "ui", (e, extId, enabled) => withContext(contextForEvent(e), async () => {
   const rec = state.extensionMeta[extId];
   if (!rec) return { ok: false };
   rec.enabled = Boolean(enabled);
@@ -3924,7 +4325,7 @@ ipcMain.handle("argon:toggleExtensionEnabled", (e, extId, enabled) => withContex
   toast(`${rec.enabled ? "Enabled" : "Disabled"} ${rec.name}`);
   return { ok: true };
 }));
-ipcMain.handle("argon:toggleExtensionPrivate", (e, extId, allow) => withContext(contextForEvent(e), async () => {
+secureHandle("argon:toggleExtensionPrivate", "ui", (e, extId, allow) => withContext(contextForEvent(e), async () => {
   const rec = state.extensionMeta[extId];
   if (!rec) return { ok: false };
   if (allow) {
@@ -3937,7 +4338,7 @@ ipcMain.handle("argon:toggleExtensionPrivate", (e, extId, allow) => withContext(
   broadcastState(true);
   return { ok: true };
 }));
-ipcMain.handle("argon:toggleExtensionPinned", (e, extId, pinned) => withContext(contextForEvent(e), () => {
+secureHandle("argon:toggleExtensionPinned", "ui", (e, extId, pinned) => withContext(contextForEvent(e), () => {
   const rec = state.extensionMeta[extId];
   if (!rec) return { ok: false };
   rec.pinnedToDock = Boolean(pinned);
@@ -3945,21 +4346,21 @@ ipcMain.handle("argon:toggleExtensionPinned", (e, extId, pinned) => withContext(
   broadcastState(true);
   return { ok: true };
 }));
-ipcMain.handle("argon:reorderDockExtensions", (e, orderList) => withContext(contextForEvent(e), () => {
+secureHandle("argon:reorderDockExtensions", "ui", (e, orderList) => withContext(contextForEvent(e), () => {
   state.settings.extDockOrder = Array.isArray(orderList) ? orderList.map(String) : [];
   savePersisted();
   broadcastState(true);
   return { ok: true };
 }));
-ipcMain.handle("argon:checkExtensionUpdates", (e) => withContext(contextForEvent(e), () => checkExtensionUpdates()));
-ipcMain.handle("argon:openExtensionPopup", (e, extId, boundsHint) => withContext(contextForEvent(e), () => openExtensionPopupWindow(extId, boundsHint)));
-ipcMain.handle("argon:openExtensionOptions", (e, extId) => withContext(contextForEvent(e), () => {
+secureHandle("argon:checkExtensionUpdates", "ui", (e) => withContext(contextForEvent(e), () => checkExtensionUpdates()));
+secureHandle("argon:openExtensionPopup", "ui", (e, extId, boundsHint) => withContext(contextForEvent(e), () => openExtensionPopupWindow(extId, boundsHint)));
+secureHandle("argon:openExtensionOptions", "ui", (e, extId) => withContext(contextForEvent(e), () => {
   const rec = state.extensionMeta[extId];
   if (!rec || !rec.optionsPage) return { ok: false, error: "No options page declared" };
   createTab(`chrome-extension://${encodeURIComponent(extId)}/${rec.optionsPage}`, { active: true, title: `${rec.name} Options` });
   return { ok: true };
 }));
-ipcMain.handle("argon:removeExtension", (e, id) => withContext(contextForEvent(e), async () => {
+secureHandle("argon:removeExtension", "ui", (e, id) => withContext(contextForEvent(e), async () => {
   const rec = state.extensionMeta[id] || state.loadedExtensions.find(x => x.id === id);
   if (!rec) return { ok: false };
   const ses = session.fromPartition(`persist:argon-p-${sanitizeProfileId(currentProfileId)}-shared`);
@@ -3975,7 +4376,7 @@ ipcMain.handle("argon:removeExtension", (e, id) => withContext(contextForEvent(e
   toast(`Removed ${rec.name}`);
   return { ok: true };
 }));
-ipcMain.handle("argon:installSiteAsApp", (e, tabId) => withContext(contextForEvent(e), () => {
+secureHandle("argon:installSiteAsApp", "ui", (e, tabId) => withContext(contextForEvent(e), () => {
   const t = state.tabs.find(x => x.id === tabId) || getTargetWebTab();
   if (!t || !/^https?:/i.test(t.url || "")) return { ok: false, error: "Open an HTTP/HTTPS website first" };
   try {
@@ -3992,14 +4393,14 @@ ipcMain.handle("argon:installSiteAsApp", (e, tabId) => withContext(contextForEve
     return { ok: false, error: err.message };
   }
 }));
-ipcMain.handle("argon:launchWebApp", (e, appId) => withContext(contextForEvent(e), () => launchWebAppWindow(appId)));
-ipcMain.handle("argon:removeWebApp", (e, appId) => withContext(contextForEvent(e), () => {
+secureHandle("argon:launchWebApp", "ui", (e, appId) => withContext(contextForEvent(e), () => launchWebAppWindow(appId)));
+secureHandle("argon:removeWebApp", "ui", (e, appId) => withContext(contextForEvent(e), () => {
   state.installedApps = state.installedApps.filter(a => a.id !== appId);
   savePersisted();
   broadcastState(true);
   return { ok: true };
 }));
-ipcMain.on("argon:cwsRequestInstall", (event, extId) => withContext(contextForWebContents(event.sender), () => {
+secureOn("argon:cwsRequestInstall", "page", (event, extId) => withContext(contextForWebContents(event.sender), () => {
   if (!extId || !/^[a-p]{32}$/i.test(String(extId))) return;
   const current = event.sender.getURL();
   if (!current.startsWith("https://chromewebstore.google.com/detail/") ||
@@ -4010,10 +4411,10 @@ ipcMain.on("argon:cwsRequestInstall", (event, extId) => withContext(contextForWe
 }));
 
 // Real Import & Sync
-ipcMain.handle("argon:importBrowser", (e, browserId) => withContext(contextForEvent(e), () => { const r = importChromiumBookmarks(browserId); toast(r.msg); return r; }));
-ipcMain.handle("argon:importHtmlBookmarks", (e) => withContext(contextForEvent(e), () => importHtmlBookmarks()));
-ipcMain.handle("argon:exportHtmlBookmarks", (e) => withContext(contextForEvent(e), () => exportHtmlBookmarks()));
-ipcMain.handle("argon:pickSyncFolder", (e) => withContext(contextForEvent(e), async () => {
+secureHandle("argon:importBrowser", "ui", (e, browserId) => withContext(contextForEvent(e), () => { const r = importChromiumBookmarks(browserId); toast(r.msg); return r; }));
+secureHandle("argon:importHtmlBookmarks", "ui", (e) => withContext(contextForEvent(e), () => importHtmlBookmarks()));
+secureHandle("argon:exportHtmlBookmarks", "ui", (e) => withContext(contextForEvent(e), () => exportHtmlBookmarks()));
+secureHandle("argon:pickSyncFolder", "ui", (e) => withContext(contextForEvent(e), async () => {
   const res = await dialog.showOpenDialog(mainWin, { properties: ["openDirectory"], title: "Choose Sync Folder (Dropbox, OneDrive, iCloud Drive, or Local)" });
   if (res.canceled || !res.filePaths.length) return;
   state.settings.syncFolder = res.filePaths[0];
@@ -4021,9 +4422,9 @@ ipcMain.handle("argon:pickSyncFolder", (e) => withContext(contextForEvent(e), as
   startSyncWatcher();
   toast("Live Folder Sync connected");
 }));
-ipcMain.handle("argon:syncNow", (e) => withContext(contextForEvent(e), () => mergeFromSyncFolder(false)));
+secureHandle("argon:syncNow", "ui", (e) => withContext(contextForEvent(e), () => mergeFromSyncFolder(false)));
 
-ipcMain.handle("argon:pickWallImage", (e) => withContext(contextForEvent(e), async () => {
+secureHandle("argon:pickWallImage", "ui", (e) => withContext(contextForEvent(e), async () => {
   const res = await dialog.showOpenDialog(mainWin, { properties: ["openFile"], filters: [{ name: "Images & GIFs", extensions: ["png", "jpg", "jpeg", "webp", "gif"] }] });
   if (res.canceled || !res.filePaths.length) return null;
   try {
@@ -4037,7 +4438,7 @@ ipcMain.handle("argon:pickWallImage", (e) => withContext(contextForEvent(e), asy
 }));
 
 // Keep Awake / Never Sleep IPC Handlers (Issue 3)
-ipcMain.handle("argon:toggleKeepAwake", (e, host) => withContext(contextForEvent(e), () => {
+secureHandle("argon:toggleKeepAwake", "ui", (e, host) => withContext(contextForEvent(e), () => {
   const clean = normalizeHost(host);
   if (!clean) return;
   if (state.keepAwakeDomains.includes(clean)) {
@@ -4049,7 +4450,7 @@ ipcMain.handle("argon:toggleKeepAwake", (e, host) => withContext(contextForEvent
   }
   savePersisted(); broadcastState(true);
 }));
-ipcMain.handle("argon:toggleTabNeverSleep", (e, tabId) => withContext(contextForEvent(e), () => {
+secureHandle("argon:toggleTabNeverSleep", "ui", (e, tabId) => withContext(contextForEvent(e), () => {
   const t = state.tabs.find(x => x.id === tabId);
   if (!t) return;
   t.neverSleep = !t.neverSleep;
@@ -4074,13 +4475,13 @@ function registerProfile(name, iconStr, color, avatarImage) {
   saveProfileRegistry();
   return prof;
 }
-ipcMain.handle("argon:createProfile", (e, ...args) => {
+secureHandle("argon:createProfile", "ui", (e, ...args) => {
   const prof = registerProfile(...args);
   openWindowForProfile(prof.id, {forceNew:true});
   for (const ctx of windowContexts.values()) withContext(ctx, () => broadcastState(true));
   return prof;
 });
-ipcMain.handle("argon:setupProfile", (event, id, name) => {
+secureHandle("argon:setupProfile", "ui", (event, id, name) => {
   const ctx = contextForEvent(event);
   if (!ctx || ctx.mainWin.webContents !== event.sender) return false;
   if (!id && typeof name === "string" && name.trim()) id = registerProfile(name).id;
@@ -4093,7 +4494,7 @@ ipcMain.handle("argon:setupProfile", (event, id, name) => {
   else setImmediate(closeSource);
   return true;
 });
-ipcMain.handle("argon:updateProfile", (_, id, patch) => {
+secureHandle("argon:updateProfile", "ui", (_, id, patch) => {
   const prof = profileRegistry.profiles.find(p => p.id === id);
   if (!prof || !patch) return;
   if (patch.name) prof.name = String(patch.name).trim().slice(0, 28);
@@ -4106,12 +4507,12 @@ ipcMain.handle("argon:updateProfile", (_, id, patch) => {
   saveProfileRegistry();
   for (const ctx of windowContexts.values()) withContext(ctx, () => broadcastState(true));
 });
-ipcMain.handle("argon:switchProfile", (_, id, openInNewWindow = false) => {
+secureHandle("argon:switchProfile", "ui", (_, id, openInNewWindow = false) => {
   if (!profileRegistry.profiles.some(p => p.id === id)) return;
   openWindowForProfile(id, { forceNew: !!openInNewWindow });
   for (const ctx of windowContexts.values()) withContext(ctx, () => broadcastState(true));
 });
-ipcMain.handle("argon:deleteProfile", async (_, id) => {
+secureHandle("argon:deleteProfile", "ui", async (_, id) => {
   if (profileRegistry.profiles.length <= 1) return { ok: false, msg: "Cannot delete the only profile" };
   const pid = sanitizeProfileId(id);
   const idx = profileRegistry.profiles.findIndex(p => p.id === pid);
@@ -4136,7 +4537,7 @@ ipcMain.handle("argon:deleteProfile", async (_, id) => {
   for (const ctx of windowContexts.values()) withContext(ctx, () => broadcastState(true));
   return { ok: true };
 });
-ipcMain.handle("argon:pickProfileAvatar", (e) => withContext(contextForEvent(e), async () => {
+secureHandle("argon:pickProfileAvatar", "ui", (e) => withContext(contextForEvent(e), async () => {
   const res = await dialog.showOpenDialog(mainWin, {
     title: "Choose Profile Photo or GIF",
     properties: ["openFile"],
@@ -4155,7 +4556,7 @@ ipcMain.handle("argon:pickProfileAvatar", (e) => withContext(contextForEvent(e),
     return { ok: false, error: err.message };
   }
 }));
-ipcMain.handle("argon:setAskProfileOnStartup", (_, val) => {
+secureHandle("argon:setAskProfileOnStartup", "ui", (_, val) => {
   profileRegistry.askOnStartup = !!val;
   saveProfileRegistry();
   for (const ctx of windowContexts.values()) withContext(ctx, () => broadcastState(true));
@@ -4171,7 +4572,7 @@ function applySettingEffects(k, v) {
       const wc = view.webContents;
       if (!wc.isDestroyed() && wc.isDevToolsOpened()) wc.closeDevTools();
     }
-    if (app.commandLine.hasSwitch("remote-debugging-port")) toast("Restart Argon to finish turning off remote debugging.");
+    // SEC-12: removed CDP port toast (switch no longer exists)
     savePersisted(true);
   }
   if (["glass", "theme", "solidColor", "solidColorLight", "solidColorDark", "solidColorSameInBoth"].includes(k)) applyWindowMaterial();
@@ -4183,23 +4584,23 @@ function applySettingEffects(k, v) {
   if (k === "customScrollbar") { for (const [id, view] of views.entries()) syncScrollbarCssForView(id, view.webContents); }
 }
 
-ipcMain.handle("argon:saveSetting", (e, k, v) => withContext(contextForEvent(e), () => { const prior=state.settings[k]; if (k === "accentShade" && !["blue-gray","graphite","slate","silver","warm","custom"].includes(v)) v = "blue-gray"; if (k === "glass" && !["liquid","translucent","solid"].includes(v)) v = "translucent"; state.settings[k]=v; if (!savePersisted()) { state.settings[k]=prior; throw new Error("Could not save local settings"); } applySettingEffects(k,v); layoutViews(); broadcastState(true); }));
-ipcMain.handle("argon:saveSettingsBatch", (e, patch) => withContext(contextForEvent(e), () => {
+secureHandle("argon:saveSetting", "ui", (e, k, v) => withContext(contextForEvent(e), () => { const prior=state.settings[k]; if (k === "accentShade" && !["blue-gray","graphite","slate","silver","warm","custom"].includes(v)) v = "blue-gray"; if (k === "glass" && !["liquid","translucent","solid"].includes(v)) v = "translucent"; state.settings[k]=v; if (!savePersisted()) { state.settings[k]=prior; throw new Error("Could not save local settings"); } applySettingEffects(k,v); layoutViews(); broadcastState(true); }));
+secureHandle("argon:saveSettingsBatch", "ui", (e, patch) => withContext(contextForEvent(e), () => {
   if (!patch || typeof patch !== "object") return;
   for (let [k, v] of Object.entries(patch)) { if (k === "accentShade" && !["blue-gray","graphite","slate","silver","warm","custom"].includes(v)) v = "blue-gray"; if (k === "glass" && !["liquid","translucent","solid"].includes(v)) v = "translucent"; state.settings[k] = v; applySettingEffects(k, v); }
   savePersisted(); layoutViews(); broadcastState(true);
 }));
-ipcMain.handle("argon:applyPreset", (e, preset) => withContext(contextForEvent(e), () => {
+secureHandle("argon:applyPreset", "ui", (e, preset) => withContext(contextForEvent(e), () => {
   hoverExpanded = false;
   if (preset === "arc") Object.assign(state.settings, { layout: "sidebar", sidebarSide: "left", roundedCard: true, glass: "liquid", lgBlur: 0, lgBlurPx: 0, lgLensStrength: 100, translucentTransparency: 100, translucentFrost: 25, translucentFrostPx: 10, translucentReadability: true, ambientBackdrop: "pc-wallpaper", theme: "system", accentShade: "blue-gray", roomy: false });
   else if (preset === "top") Object.assign(state.settings, { layout: "top", roundedCard: false, glass: "translucent", lgBlur: 0, lgBlurPx: 0, lgLensStrength: 100, translucentTransparency: 100, translucentFrost: 25, translucentFrostPx: 10, translucentReadability: true, ambientBackdrop: "pc-wallpaper" });
   else if (preset === "minimal") Object.assign(state.settings, { layout: "sidebar", roundedCard: true, glass: "solid", lgBlur: 0, lgBlurPx: 0, lgLensStrength: 100, translucentTransparency: 100, translucentFrost: 25, translucentFrostPx: 10, translucentReadability: true, ambientBackdrop: "pc-wallpaper", theme: "dark", bookmarksMode: "off" });
   savePersisted(); applyWindowMaterial(); layoutViews(); broadcastState(true);
 }));
-ipcMain.handle("argon:setSidebarWidth", (e, w) => withContext(contextForEvent(e), () => { state.settings.sidebarWidth = Math.max(180, Math.min(420, Number(w) || 244)); layoutViews(); }));
-ipcMain.handle("argon:setHoverExpand", (e, expanded) => withContext(contextForEvent(e), () => { if (state.settings.layout !== "icons") return; hoverExpanded = !!expanded; layoutViews(); }));
-ipcMain.handle("argon:setOverlayOpen", (e, open) => withContext(contextForEvent(e), () => { overlayOpen = !!open; layoutViews(); }));
-ipcMain.handle("argon:winControl", (e, cmd) => withContext(contextForEvent(e), () => {
+secureHandle("argon:setSidebarWidth", "ui", (e, w) => withContext(contextForEvent(e), () => { state.settings.sidebarWidth = Math.max(180, Math.min(420, Number(w) || 244)); layoutViews(); }));
+secureHandle("argon:setHoverExpand", "ui", (e, expanded) => withContext(contextForEvent(e), () => { if (state.settings.layout !== "icons") return; hoverExpanded = !!expanded; layoutViews(); }));
+secureHandle("argon:setOverlayOpen", "ui", (e, open) => withContext(contextForEvent(e), () => { overlayOpen = !!open; layoutViews(); }));
+secureHandle("argon:winControl", "ui", (e, cmd) => withContext(contextForEvent(e), () => {
   if (!mainWin) return;
   if (cmd === "min") mainWin.minimize();
   else if (cmd === "max") mainWin.isMaximized() ? mainWin.unmaximize() : mainWin.maximize();
@@ -4207,7 +4608,7 @@ ipcMain.handle("argon:winControl", (e, cmd) => withContext(contextForEvent(e), (
   else if (cmd === "fullscreen") mainWin.setFullScreen(!mainWin.isFullScreen());
 }));
 
-ipcMain.handle("argon:getPageConfig", (e, host) => withContext(contextForWebContents(e.sender), () => {
+secureHandle("argon:getPageConfig", "page", (e, host) => withContext(contextForWebContents(e.sender), () => {
   const pol = trackingSvc.getEffectiveSitePolicy(host, state.settings, state.sitePrivacy, state.adBlockPausedSites);
   return {
     glanceTrigger: state.settings.glanceTrigger,
@@ -4220,15 +4621,15 @@ ipcMain.handle("argon:getPageConfig", (e, host) => withContext(contextForWebCont
   };
 }));
 
-ipcMain.on("argon:glance", (e, url) => withContext(contextForWebContents(e.sender), () => openGlance(url)));
-ipcMain.on("argon:swipeBack", (e) => withContext(contextForWebContents(e.sender), () => {
+secureOn("argon:glance", "page", (e, url) => withContext(contextForWebContents(e.sender), () => openGlance(url)));
+secureOn("argon:swipeBack", "page", (e) => withContext(contextForWebContents(e.sender), () => {
   const tab = getTargetWebTab();
   if (!tab) return;
   const v = views.get(tab.id);
   if (v.webContents.navigationHistory.canGoBack()) v.webContents.navigationHistory.goBack();
   else if (tab.spawnedFromLink) closeTab(tab.id);
 }));
-ipcMain.on("argon:hideSelector", (event, { host, selector }) => withContext(contextForWebContents(event.sender), () => {
+secureOn("argon:hideSelector", "page", (event, { host, selector }) => withContext(contextForWebContents(event.sender), () => {
   if (!host || !selector) return;
   if (!state.hiddenSelectors[host]) state.hiddenSelectors[host] = [];
   if (!state.hiddenSelectors[host].includes(selector)) state.hiddenSelectors[host].push(selector);
@@ -4236,7 +4637,7 @@ ipcMain.on("argon:hideSelector", (event, { host, selector }) => withContext(cont
   event.sender.send("argon:applyHidden", state.hiddenSelectors[host]);
   toast(`Hidden element on ${host}`);
 }));
-ipcMain.on("argon:progress", (event, pct) => withContext(contextForWebContents(event.sender), () => {
+secureOn("argon:progress", "page", (event, pct) => withContext(contextForWebContents(event.sender), () => {
   for (const [id, v] of views.entries()) {
     if (v.webContents === event.sender) {
       const t = state.tabs.find(x => x.id === id);
@@ -4245,17 +4646,17 @@ ipcMain.on("argon:progress", (event, pct) => withContext(contextForWebContents(e
     }
   }
 }));
-ipcMain.on("argon:formEdited", event => {
+secureOn("argon:formEdited", "page", event => {
   const {tab} = findTabAndContextByWcId(event.sender.id);
   if (tab) tab.formEdited = true;
 });
-ipcMain.on("argon:scrollPosition", (event, x, y) => {
+secureOn("argon:scrollPosition", "page", (event, x, y) => {
   const {tab} = findTabAndContextByWcId(event.sender.id);
   if (tab && Number.isFinite(x) && Number.isFinite(y)) {
     tab.savedPosition = {url:tab.url, x, y, zoom:event.sender.getZoomFactor()};
   }
 });
-ipcMain.on("argon:pipState", (event, active) => withContext(contextForWebContents(event.sender), () => {
+secureOn("argon:pipState", "page", (event, active) => withContext(contextForWebContents(event.sender), () => {
   for (const [id, v] of views.entries()) {
     if (v.webContents === event.sender) {
       const t = state.tabs.find(x => x.id === id);
@@ -4271,27 +4672,27 @@ ipcMain.on("argon:pipState", (event, active) => withContext(contextForWebContent
    ========================================================================== */
 
 // Feature 1: Passkeys
-ipcMain.handle("argon:getPasskeyStatus", (e) => withContext(contextForEvent(e), () =>
+secureHandle("argon:getPasskeyStatus", "ui", (e) => withContext(contextForEvent(e), () =>
   activeCtx.passkeyService.getStatus(state.settings.passkeys, state.loadedExtensions)
 ));
-ipcMain.handle("argon:savePasskeyConfig", (e, patch) => withContext(contextForEvent(e), () => {
+secureHandle("argon:savePasskeyConfig", "ui", (e, patch) => withContext(contextForEvent(e), () => {
   state.settings.passkeys = passkeysSvc.sanitizePasskeyConfig({ ...state.settings.passkeys, ...(patch || {}) });
   savePersisted(true); broadcastState(true);
   return state.settings.passkeys;
 }));
 
 // Feature 2: Password Managers (Bitwarden & KeePassXC)
-ipcMain.handle("argon:getPasswordManagers", (e) => withContext(contextForEvent(e), () =>
+secureHandle("argon:getPasswordManagers", "ui", (e) => withContext(contextForEvent(e), () =>
   passwordMgrSvc.getProviderStatuses(state.loadedExtensions, state.settings.disabledPasswordManagers)
 ));
-ipcMain.handle("argon:installPasswordManager", (e, providerId) => withContext(contextForEvent(e), async () => {
+secureHandle("argon:installPasswordManager", "ui", (e, providerId) => withContext(contextForEvent(e), async () => {
   const spec = passwordMgrSvc.KNOWN_PROVIDERS[providerId];
   if (!spec) return { ok: false, error: "Unknown provider" };
   state.settings.disabledPasswordManagers = (state.settings.disabledPasswordManagers || []).filter(x => x !== providerId);
   savePersisted(true);
   return await installChromeStoreExtension(spec.storeId);
 }));
-ipcMain.handle("argon:togglePasswordManager", (e, providerId, enabled) => withContext(contextForEvent(e), () => {
+secureHandle("argon:togglePasswordManager", "ui", (e, providerId, enabled) => withContext(contextForEvent(e), () => {
   const gate = enforceAuthGate(activeCtx, "passwordManagerConfig");
   if (!gate.ok) return gate;
   const set = new Set(state.settings.disabledPasswordManagers || []);
@@ -4300,21 +4701,21 @@ ipcMain.handle("argon:togglePasswordManager", (e, providerId, enabled) => withCo
   savePersisted(true); broadcastState(true);
   return { ok: true };
 }));
-ipcMain.handle("argon:getKeePassManifestGuide", () => passwordMgrSvc.buildWindowsHostExportInstructions());
+secureHandle("argon:getKeePassManifestGuide", "ui", () => passwordMgrSvc.buildWindowsHostExportInstructions());
 
 // Feature 3: Biometric & Local OS Authentication
-ipcMain.handle("argon:getAuthStatus", (e) => withContext(contextForEvent(e), async () => {
+secureHandle("argon:getAuthStatus", "ui", (e) => withContext(contextForEvent(e), async () => {
   const osInfo = await biometricsSvc.checkOsAuthAvailability();
   return activeCtx.authService.getPublicStatus(state.settings.auth, Boolean(state.authPassphraseRecord), osInfo);
 }));
-ipcMain.handle("argon:saveAuthSettings", (e, patch) => withContext(contextForEvent(e), () => {
+secureHandle("argon:saveAuthSettings", "ui", (e, patch) => withContext(contextForEvent(e), () => {
   const gate = enforceAuthGate(activeCtx, "sensitiveSettings");
   if (!gate.ok) return gate;
   state.settings.auth = biometricsSvc.sanitizeAuthSettings({ ...state.settings.auth, ...(patch || {}) });
   savePersisted(true); broadcastState(true);
   return { ok: true, settings: state.settings.auth };
 }));
-ipcMain.handle("argon:setAuthPassphrase", (e, passphrase) => withContext(contextForEvent(e), () => {
+secureHandle("argon:setAuthPassphrase", "ui", (e, passphrase) => withContext(contextForEvent(e), () => {
   const gate = enforceAuthGate(activeCtx, "sensitiveSettings");
   if (!gate.ok) return gate;
   try {
@@ -4326,17 +4727,17 @@ ipcMain.handle("argon:setAuthPassphrase", (e, passphrase) => withContext(context
     return { ok: false, error: err.message };
   }
 }));
-ipcMain.handle("argon:unlockWithOs", (e, reason) => withContext(contextForEvent(e), async () => {
+secureHandle("argon:unlockWithOs", "ui", (e, reason) => withContext(contextForEvent(e), async () => {
   const res = await activeCtx.authService.unlockWithOs(reason || "Unlock Argon Browser", state.settings.auth);
   broadcastState(true);
   return res;
 }));
-ipcMain.handle("argon:unlockWithPassphrase", (e, passphrase) => withContext(contextForEvent(e), () => {
+secureHandle("argon:unlockWithPassphrase", "ui", (e, passphrase) => withContext(contextForEvent(e), () => {
   const res = activeCtx.authService.unlockWithPassphrase(passphrase, state.authPassphraseRecord, state.settings.auth);
   broadcastState(true);
   return res;
 }));
-ipcMain.handle("argon:lockArgonAuth", (e) => withContext(contextForEvent(e), () => {
+secureHandle("argon:lockArgonAuth", "ui", (e) => withContext(contextForEvent(e), () => {
   activeCtx.authService.lock();
   broadcastState(true);
   toast("Argon local lock engaged");
@@ -4344,7 +4745,7 @@ ipcMain.handle("argon:lockArgonAuth", (e) => withContext(contextForEvent(e), () 
 }));
 
 // Feature 4: Advanced Tracking Protection
-ipcMain.handle("argon:setTrackingPreset", (e, preset) => withContext(contextForEvent(e), () => {
+secureHandle("argon:setTrackingPreset", "ui", (e, preset) => withContext(contextForEvent(e), () => {
   if (!["standard", "strict", "custom"].includes(preset)) return { ok: false };
   state.settings.trackingPreset = preset;
   if (preset === "standard") {
@@ -4356,7 +4757,7 @@ ipcMain.handle("argon:setTrackingPreset", (e, preset) => withContext(contextForE
   toast(`Tracking Protection: ${preset}`);
   return { ok: true };
 }));
-ipcMain.handle("argon:setSitePrivacy", (e, host, patch) => withContext(contextForEvent(e), () => {
+secureHandle("argon:setSitePrivacy", "ui", (e, host, patch) => withContext(contextForEvent(e), () => {
   const clean = normalizeHost(host);
   if (!clean) return { ok: false };
   if (!patch) delete state.sitePrivacy[clean];
@@ -4367,7 +4768,7 @@ ipcMain.handle("argon:setSitePrivacy", (e, host, patch) => withContext(contextFo
   broadcastState(true);
   return { ok: true };
 }));
-ipcMain.handle("argon:saveCustomFilterList", (e, rawText) => withContext(contextForEvent(e), () => {
+secureHandle("argon:saveCustomFilterList", "ui", (e, rawText) => withContext(contextForEvent(e), () => {
   const parsed = trackingSvc.parseCustomFilterList(rawText, 2000);
   state.customFilterListRaw = String(rawText || "").slice(0, 120000);
   state.customFilterDomains = parsed.domains;
@@ -4377,25 +4778,25 @@ ipcMain.handle("argon:saveCustomFilterList", (e, rawText) => withContext(context
 }));
 
 // Feature 5: End-to-End Encrypted Synchronization
-ipcMain.handle("argon:initE2EESync", (e, deviceName) => withContext(contextForEvent(e), () => {
+secureHandle("argon:initE2EESync", "ui", (e, deviceName) => withContext(contextForEvent(e), () => {
   return ensureSyncInitialized(activeCtx, deviceName || "Argon Desktop");
 }));
-ipcMain.handle("argon:runE2EESync", (e) => withContext(contextForEvent(e), () => {
+secureHandle("argon:runE2EESync", "ui", (e) => withContext(contextForEvent(e), () => {
   return runE2EESyncCycle(activeCtx);
 }));
-ipcMain.handle("argon:setE2EESyncCategories", (e, categories) => withContext(contextForEvent(e), () => {
+secureHandle("argon:setE2EESyncCategories", "ui", (e, categories) => withContext(contextForEvent(e), () => {
   const safe = (Array.isArray(categories) ? categories : []).filter(c => e2eeSyncSvc.ALLOWED_CATEGORIES.includes(c));
   state.syncMeta.categories = safe;
   savePersisted(true); broadcastState(true);
   return { ok: true, categories: safe };
 }));
-ipcMain.handle("argon:setE2EESyncPaused", (e, paused) => withContext(contextForEvent(e), () => {
+secureHandle("argon:setE2EESyncPaused", "ui", (e, paused) => withContext(contextForEvent(e), () => {
   state.settings.syncPaused = Boolean(paused);
   activeCtx.e2eeSync.status = paused ? e2eeSyncSvc.SYNC_STATES.WAITING : e2eeSyncSvc.SYNC_STATES.LOCAL_ENCRYPTED;
   savePersisted(true); broadcastState(true);
   return { ok: true };
 }));
-ipcMain.handle("argon:exportSyncPairingBundle", (e) => withContext(contextForEvent(e), () => {
+secureHandle("argon:exportSyncPairingBundle", "ui", (e) => withContext(contextForEvent(e), () => {
   const gate = enforceAuthGate(activeCtx, "syncKeyExport");
   if (!gate.ok) return gate;
   const sm = state.syncMeta;
@@ -4403,7 +4804,7 @@ ipcMain.handle("argon:exportSyncPairingBundle", (e) => withContext(contextForEve
   if (!myDev) return { ok: false, error: "Initialize E2EE Sync first" };
   return { ok: true, bundle: JSON.stringify({ proto: "argon-sync-device-v1", deviceId: myDev.deviceId, name: myDev.name, publicKey: myDev.publicKey, keyEpoch: sm.keyEpoch }) };
 }));
-ipcMain.handle("argon:pairSyncDevice", (e, bundleJson) => withContext(contextForEvent(e), () => {
+secureHandle("argon:pairSyncDevice", "ui", (e, bundleJson) => withContext(contextForEvent(e), () => {
   try {
     const b = JSON.parse(String(bundleJson || ""));
     if (b.proto !== "argon-sync-device-v1" || !b.deviceId || !b.publicKey) {
@@ -4419,7 +4820,7 @@ ipcMain.handle("argon:pairSyncDevice", (e, bundleJson) => withContext(contextFor
     return { ok: false, error: "Malformed JSON pairing bundle" };
   }
 }));
-ipcMain.handle("argon:revokeSyncDevice", (e, deviceId) => withContext(contextForEvent(e), () => {
+secureHandle("argon:revokeSyncDevice", "ui", (e, deviceId) => withContext(contextForEvent(e), () => {
   const gate = enforceAuthGate(activeCtx, "deviceRevocation");
   if (!gate.ok) return gate;
   const dev = state.syncMeta.devices.find(d => d.deviceId === deviceId);
@@ -4429,7 +4830,7 @@ ipcMain.handle("argon:revokeSyncDevice", (e, deviceId) => withContext(contextFor
   toast(`Revoked sync device "${dev.name}"`);
   return { ok: true };
 }));
-ipcMain.handle("argon:rotateSyncKey", (e) => withContext(contextForEvent(e), () => {
+secureHandle("argon:rotateSyncKey", "ui", (e) => withContext(contextForEvent(e), () => {
   const gate = enforceAuthGate(activeCtx, "syncKeyExport");
   if (!gate.ok) return gate;
   const newMsk = e2eeSyncSvc.generateMasterKey();
@@ -4443,7 +4844,7 @@ ipcMain.handle("argon:rotateSyncKey", (e) => withContext(contextForEvent(e), () 
   savePersisted(true); broadcastState(true);
   return { ok: true, recoveryCode, keyEpoch: state.syncMeta.keyEpoch };
 }));
-ipcMain.handle("argon:resolveSyncConflict", (e, conflictId, choice) => withContext(contextForEvent(e), () => {
+secureHandle("argon:resolveSyncConflict", "ui", (e, conflictId, choice) => withContext(contextForEvent(e), () => {
   const idx = activeCtx.e2eeSync.conflicts.findIndex(c => c.id === conflictId);
   if (idx === -1) return { ok: false, error: "Conflict not found" };
   const cf = activeCtx.e2eeSync.conflicts.splice(idx, 1)[0];
@@ -4461,7 +4862,7 @@ ipcMain.handle("argon:resolveSyncConflict", (e, conflictId, choice) => withConte
 }));
 
 // Feature 6: Coding Agent Integration (Argon MCP Server)
-ipcMain.handle("argon:toggleMcpServer", (e, enabled, port) => withContext(contextForEvent(e), async () => {
+secureHandle("argon:toggleMcpServer", "ui", (e, enabled, port) => withContext(contextForEvent(e), async () => {
   if (state.settings.developerTools !== true) return { ok: false, error: "Enable Developer Tools in About first." };
   const srv = ensureMcpServer(activeCtx);
   const nextPort = Number(port) || Number(state.settings.mcpPort) || mcpSvc.DEFAULT_MCP_PORT;
@@ -4480,7 +4881,7 @@ ipcMain.handle("argon:toggleMcpServer", (e, enabled, port) => withContext(contex
     return { ok: true };
   }
 }));
-ipcMain.handle("argon:createMcpClient", (e, name, permissions) => withContext(contextForEvent(e), () => {
+secureHandle("argon:createMcpClient", "ui", (e, name, permissions) => withContext(contextForEvent(e), () => {
   if (state.settings.developerTools !== true) return { ok: false, error: "Enable Developer Tools in About first." };
   const hasWrite = permissions && (permissions.navigate || permissions.interact || permissions.fill_forms || permissions.manage_tabs || permissions.downloads);
   if (hasWrite) {
@@ -4492,7 +4893,7 @@ ipcMain.handle("argon:createMcpClient", (e, name, permissions) => withContext(co
   savePersisted(true); broadcastState(true);
   return { ok: true, clientId: client.id, name: client.name, plainToken, tokenPreview: client.tokenPreview };
 }));
-ipcMain.handle("argon:updateMcpClientPerms", (e, clientId, permissions) => withContext(contextForEvent(e), () => {
+secureHandle("argon:updateMcpClientPerms", "ui", (e, clientId, permissions) => withContext(contextForEvent(e), () => {
   if (state.settings.developerTools !== true) return { ok: false, error: "Enable Developer Tools in About first." };
   const hasWrite = permissions && (permissions.navigate || permissions.interact || permissions.fill_forms || permissions.manage_tabs || permissions.downloads);
   if (hasWrite) {
@@ -4505,7 +4906,7 @@ ipcMain.handle("argon:updateMcpClientPerms", (e, clientId, permissions) => withC
   savePersisted(true); broadcastState(true);
   return { ok: true };
 }));
-ipcMain.handle("argon:revokeMcpClient", (e, clientId) => withContext(contextForEvent(e), () => {
+secureHandle("argon:revokeMcpClient", "ui", (e, clientId) => withContext(contextForEvent(e), () => {
   const c = state.mcpClients.find(x => x.id === clientId);
   if (!c) return { ok: false };
   c.revoked = true;
@@ -4516,7 +4917,7 @@ ipcMain.handle("argon:revokeMcpClient", (e, clientId) => withContext(contextForE
 }));
 
 // Feature 7: Cross-Device Handoff
-ipcMain.handle("argon:toggleHandoff", (e, enabled, allowLan) => withContext(contextForEvent(e), async () => {
+secureHandle("argon:toggleHandoff", "ui", (e, enabled, allowLan) => withContext(contextForEvent(e), async () => {
   const svc = ensureHandoffService(activeCtx);
   state.settings.handoffAllowLan = Boolean(allowLan);
   if (enabled) {
@@ -4531,17 +4932,17 @@ ipcMain.handle("argon:toggleHandoff", (e, enabled, allowLan) => withContext(cont
     return { ok: true };
   }
 }));
-ipcMain.handle("argon:refreshKdeConnect", (e) => withContext(contextForEvent(e), async () => {
+secureHandle("argon:refreshKdeConnect", "ui", (e) => withContext(contextForEvent(e), async () => {
   const res = await ensureHandoffService(activeCtx).refreshKdeConnect();
   broadcastState(true);
   return res;
 }));
-ipcMain.handle("argon:getHandoffPairingBundle", (e) => withContext(contextForEvent(e), () => {
+secureHandle("argon:getHandoffPairingBundle", "ui", (e) => withContext(contextForEvent(e), () => {
   const idObj = getOrCreateHandoffIdentity(activeCtx);
   const bundle = handoffSvc.buildPairingBundle(idObj, state.settings.handoffPort, handoffSvc.getLocalLanIp());
   return { ok: true, bundle: JSON.stringify(bundle), pairingCode: bundle.pairingCode };
 }));
-ipcMain.handle("argon:pairHandoffDevice", (e, bundleJson) => withContext(contextForEvent(e), () => {
+secureHandle("argon:pairHandoffDevice", "ui", (e, bundleJson) => withContext(contextForEvent(e), () => {
   try {
     const b = JSON.parse(String(bundleJson || ""));
     if (b.proto !== "argon-handoff-v1" || !b.deviceId || !b.signPublicKey || !b.dhPublicKey) {
@@ -4572,7 +4973,7 @@ ipcMain.handle("argon:pairHandoffDevice", (e, bundleJson) => withContext(context
     return { ok: false, error: "Invalid JSON pairing bundle" };
   }
 }));
-ipcMain.handle("argon:revokeHandoffDevice", (e, deviceId) => withContext(contextForEvent(e), () => {
+secureHandle("argon:revokeHandoffDevice", "ui", (e, deviceId) => withContext(contextForEvent(e), () => {
   const gate = enforceAuthGate(activeCtx, "deviceRevocation");
   if (!gate.ok) return gate;
   const d = state.handoffPairedDevices.find(x => x.deviceId === deviceId);
@@ -4580,7 +4981,7 @@ ipcMain.handle("argon:revokeHandoffDevice", (e, deviceId) => withContext(context
   savePersisted(true); broadcastState(true);
   return { ok: true };
 }));
-ipcMain.handle("argon:sendTabHandoff", (e, tabId, targetDeviceId, transport = "argon") => withContext(contextForEvent(e), async () => {
+secureHandle("argon:sendTabHandoff", "ui", (e, tabId, targetDeviceId, transport = "argon") => withContext(contextForEvent(e), async () => {
   const tab = state.tabs.find(t => t.id === tabId) || getTargetWebTab();
   if (!tab) return { ok: false, error: "No tab selected" };
   if (tab.isPrivate) return { ok: false, error: "Private tabs are blocked from Cross-Device Handoff" };
@@ -4602,7 +5003,7 @@ ipcMain.handle("argon:sendTabHandoff", (e, tabId, targetDeviceId, transport = "a
   if (res.ok) toast(`Sent tab to ${peer.name}`);
   return res;
 }));
-ipcMain.handle("argon:acceptIncomingHandoff", (e, msgId) => withContext(contextForEvent(e), () => {
+secureHandle("argon:acceptIncomingHandoff", "ui", (e, msgId) => withContext(contextForEvent(e), () => {
   const svc = ensureHandoffService(activeCtx);
   const item = svc.incomingQueue.find(x => x.msgId === msgId);
   if (!item) return { ok: false };
@@ -4613,7 +5014,7 @@ ipcMain.handle("argon:acceptIncomingHandoff", (e, msgId) => withContext(contextF
   broadcastState(true);
   return { ok: true };
 }));
-ipcMain.handle("argon:dismissIncomingHandoff", (e, msgId) => withContext(contextForEvent(e), () => {
+secureHandle("argon:dismissIncomingHandoff", "ui", (e, msgId) => withContext(contextForEvent(e), () => {
   ensureHandoffService(activeCtx).dismissIncoming(msgId);
   broadcastState(true);
   return { ok: true };
@@ -4629,5 +5030,24 @@ try {
     }
   });
 } catch (e) {}
-app.whenReady().then(createMainWindow);
+// SEC-13: Single-instance lock — prevent profile state corruption from two processes
+const gotTheLock = app.requestSingleInstanceLock();
+if (!gotTheLock) {
+  app.quit();
+} else {
+  app.on("second-instance", (_event, argv) => {
+    // Still starting up: the first window is about to appear anyway.
+    if (!app.isReady()) return;
+    const urls = argv.filter(arg => arg.startsWith("https:") || arg.startsWith("http:"));
+    // Closed to the tray (or no window left): bring one back, as the tray menu does.
+    const target = mainWin && !mainWin.isDestroyed() ? mainWin : createMainWindow();
+    if (!target) return;
+    if (target.isMinimized()) target.restore();
+    target.show();
+    target.focus();
+    withContext(windowContexts.get(target.id), () => { for (const url of urls) createTab(url, { active: true }); });
+  });
+
+  app.whenReady().then(createMainWindow);
+}
 app.on("window-all-closed", () => { if (process.platform !== "darwin") app.quit(); });

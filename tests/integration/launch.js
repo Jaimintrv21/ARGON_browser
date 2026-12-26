@@ -91,6 +91,37 @@ async function main() {
       console.log("  --  the stage is not open (profile already onboarded); its appearance was not checked");
     }
 
+    // Issue #55 (T-05): the onboarding stage must reach no network at all. Every request is
+    // blocked in the main process and recorded, then the stage is reloaded, so an attempt
+    // shows up even though nothing can leave the machine.
+    await app.evaluate(({ session }) => {
+      globalThis.__argonBlocked = [];
+      session.defaultSession.webRequest.onBeforeRequest((details, callback) => {
+        if (/^https?:/i.test(details.url)) {
+          globalThis.__argonBlocked.push(details.url);
+          return callback({ cancel: true });
+        }
+        callback({ cancel: false });
+      });
+    });
+
+    const pageRequests = [];
+    win.on("request", req => { if (/^https?:/i.test(req.url())) pageRequests.push(req.url()); });
+    await win.reload();
+    await win.waitForLoadState("domcontentloaded");
+    await new Promise(r => setTimeout(r, 2000));
+
+    const blocked = await app.evaluate(() => globalThis.__argonBlocked || []);
+    const stillOpen = await win.evaluate(() => {
+      const el = document.getElementById("onboardBack");
+      return !!el && el.classList.contains("open");
+    });
+    check("onboarding is still shown with the network blocked", () => assert.strictEqual(stillOpen, true));
+    check("the onboarding stage makes no network request", () => {
+      assert.deepStrictEqual(blocked, [], "main process saw: " + blocked.join(", "));
+      assert.deepStrictEqual(pageRequests, [], "the page asked for: " + pageRequests.join(", "));
+    });
+
     // Real process metrics, which is what issue #48's numbers rest on.
     const metrics = await app.evaluate(({ app: a }) => a.getAppMetrics().map(p => ({ type: p.type, keys: Object.keys(p.memory || {}) })));
     check("app.getAppMetrics reports processes", () => assert.ok(metrics.length > 0));
@@ -100,6 +131,18 @@ async function main() {
     // No crashed or killed renderer at startup.
     const crashed = metrics.filter(m => m.type === "Crashed");
     check("no process crashed on startup", () => assert.strictEqual(crashed.length, 0));
+    // Issue #59: state must be written atomically, so the real app must leave a complete
+    // state file and no temp file behind.
+    const stateDir = await app.evaluate(({ app: a }) => a.getPath("userData"));
+    check("the app wrote its state atomically", () => {
+      const candidates = [path.join(stateDir, "profiles", "default", "argon-state.json"), path.join(stateDir, "argon-state.json")];
+      const written = candidates.filter(p => fs.existsSync(p));
+      assert.ok(written.length > 0, "no state file was written under " + stateDir);
+      for (const p of written) {
+        assert.doesNotThrow(() => JSON.parse(fs.readFileSync(p, "utf8")), p + " is not complete JSON");
+        assert.ok(!fs.existsSync(p + ".tmp"), "a temp file was left behind next to " + p);
+      }
+    });
   } finally {
     await app.close();
     try { fs.rmSync(userData, { recursive: true, force: true }); } catch (err) {}

@@ -16,6 +16,19 @@ const { hostOfSender, isSafeSelector, hiddenFor, addHidden } = require("./lib/hi
 const { sidebarLayout, sidebarMode, expandedBounds, expandedWidth, topInset, EXPANDED_DEFAULT, EXPANDED_MIN, EXPANDED_MAX, TOP_BAR_H } = require("./lib/sidebar-layout");
 const { summarize: summarizeMemory } = require("./lib/mem-metrics");
 const ramMode = require("./lib/ram-mode");
+// Issue #59: state is written atomically and read with a backup fallback, and the catch
+// blocks in these paths report instead of swallowing.
+const { writeJsonAtomic, readJsonWithBackup, logError } = require("./lib/atomic-json");
+// Issue #58: plain folder sync is opt-in only, and never carries keys, tokens or custom CSS.
+const syncPolicy = require("./lib/sync-policy");
+// Issue #51 R6: the per-page config depends only on the host and on settings, so compute it
+// once per host instead of on every navigation.
+const { createPageConfigCache } = require("./lib/page-config-cache");
+// Issue #52 R7/R9: one sleep policy, and pressure judged from Argon own footprint as well as
+// from free system RAM.
+const memoryPressure = require("./lib/memory-pressure");
+// Issue #50 R5: an isolated space gets its extensions when it first has a tab, not at startup.
+const extSessions = require("./lib/extension-sessions");
 const passkeysSvc = require("./services/passkeys");
 const passwordMgrSvc = require("./services/password-managers");
 const biometricsSvc = require("./services/biometrics");
@@ -85,7 +98,7 @@ function loadAppIconNativeImage(preferPng = false) {
       if (!p || !fs.existsSync(p)) continue;
       const img = nativeImage.createFromPath(p);
       if (img && !img.isEmpty()) return img;
-    } catch (e) {}
+    } catch (e) { /* Issue #59: try the next icon path. A missing icon is cosmetic. */ }
   }
   return null;
 }
@@ -290,7 +303,12 @@ const DEFAULT_SETTINGS = {
   backForwardCache: true,
   killPageAnimations: true,
   lazyLoadMedia: true,
-  sleepMinutes: 5,
+  // Issue #52 R7: was 5, which paused tabs people were still using. memory-pressure.js owns
+  // the number so the pressure rule and this default cannot drift apart.
+  sleepMinutes: memoryPressure.DEFAULT_SLEEP_MINUTES,
+  // Issue #52 R9: pause background tabs once Argon own private bytes pass this. 0 turns the
+  // budget trigger off and leaves only the free-system-RAM one.
+  memoryBudgetMB: 1500,
   autoCloseEnabled: false,
   autoCloseMinutes: 0,
   autoCloseExcludedSpaces: [],
@@ -319,6 +337,9 @@ const DEFAULT_SETTINGS = {
   blockNotifications: true,
   httpsFirst: true,
   syncFolder: "",
+  // Issue #58: end-to-end encrypted sync is the supported mode. This writes a readable copy
+  // into the sync folder instead, and is off unless the user turns it on knowingly.
+  allowUnencryptedSync: false,
   syncCustomCss: false,
   lastSyncAt: 0,
   developerTools: false,
@@ -391,27 +412,27 @@ function loadProfileRegistry() {
       }
       profileRegistry.askOnStartup = !!raw.askOnStartup;
     }
-  } catch (e) {}
+  } catch (e) { logError("profiles.load", e); }
 
   // Migrate legacy single-profile userData/argon-state.json into profiles/default/ cleanly
   const defDir = profileDir("default");
   fs.mkdirSync(defDir, { recursive: true });
   const defData = profileDataFile("default");
   if (!fs.existsSync(defData) && fs.existsSync(LEGACY_DATA_FILE)) {
-    try { fs.copyFileSync(LEGACY_DATA_FILE, defData); } catch (e) {}
+    try { fs.copyFileSync(LEGACY_DATA_FILE, defData); } catch (e) { logError("profiles.migrateState", e); }
   }
   const defExt = profileExtDir("default");
   if (!fs.existsSync(defExt) && fs.existsSync(LEGACY_EXT_DIR)) {
-    try { fs.cpSync(LEGACY_EXT_DIR, defExt, { recursive: true }); } catch (e) {}
+    try { fs.cpSync(LEGACY_EXT_DIR, defExt, { recursive: true }); } catch (e) { logError("profiles.migrateExtensions", e); }
   }
   saveProfileRegistry();
 }
 
 function saveProfileRegistry() {
-  try {
-    fs.mkdirSync(PROFILES_DIR, { recursive: true });
-    fs.writeFileSync(PROFILES_FILE, JSON.stringify(profileRegistry, null, 2));
-  } catch (e) {}
+  fs.mkdirSync(PROFILES_DIR, { recursive: true });
+  const res = writeJsonAtomic(PROFILES_FILE, profileRegistry);
+  if (!res.ok) logError("profiles.save", res.error);
+  return res.ok;
 }
 
 function makeFreshState() {
@@ -946,8 +967,13 @@ function ensureHandoffService(ctx) {
 
 function loadPersisted() {
   try {
-    if (fs.existsSync(DATA_FILE)) {
-      const raw = JSON.parse(fs.readFileSync(DATA_FILE, "utf8"));
+    // Issue #59: a truncated live file falls back to the .bak rather than silently
+    // resetting to defaults, which looked to the user like losing everything.
+    const loaded = readJsonWithBackup(DATA_FILE);
+    if (!loaded.ok && !loaded.missing) logError("state.load", loaded.error);
+    if (loaded.ok) {
+      if (loaded.source === "backup") logError("state.load", "live file unreadable, recovered from backup");
+      const raw = loaded.data;
       if (Array.isArray(raw.spaces)) state.spaces = raw.spaces;
       if (raw.currentSpace && state.spaces.some(s => s.id === raw.currentSpace)) state.currentSpace = raw.currentSpace;
       else state.currentSpace = state.spaces.length ? state.spaces[0].id : "";
@@ -1052,7 +1078,7 @@ function loadPersisted() {
       if (raw.handoffIdentityWrapped) state.handoffIdentityWrapped = raw.handoffIdentityWrapped;
       if (Array.isArray(raw.handoffPairedDevices)) state.handoffPairedDevices = raw.handoffPairedDevices;
     }
-  } catch (e) {}
+  } catch (e) { logError("state.load", e); }
 }
 
 function buildPersistPayload() {
@@ -1100,23 +1126,22 @@ function savePersisted(skipSyncWrite = false) {
   try {
     fs.mkdirSync(path.dirname(DATA_FILE), { recursive: true });
     const payload = buildPersistPayload();
-    fs.writeFileSync(DATA_FILE, JSON.stringify(payload, null, 2));
-  } catch (e) { return false; }
+    const res = writeJsonAtomic(DATA_FILE, payload);
+    if (!res.ok) { logError("state.save", res.error); return false; }
+  } catch (e) { logError("state.save", e); return false; }
   try {
     const payload = buildPersistPayload();
-    if (!skipSyncWrite && state.settings.syncFolder && fs.existsSync(state.settings.syncFolder)) {
+    if (!skipSyncWrite && syncPolicy.shouldWritePlain(state.settings) && fs.existsSync(state.settings.syncFolder)) {
       syncWriteLock = Date.now() + 1500;
       const syncPayload = {
-        ...toSyncable(payload),
-        history: undefined,
-        downloads: undefined,
-        customCss: state.settings.syncCustomCss ? payload.customCss : undefined,
+        ...syncPolicy.sanitizePlainPayload(toSyncable(payload)),
         updatedAt: Date.now()
       };
-      fs.writeFileSync(path.join(state.settings.syncFolder, syncFileNameForProfile(currentProfileId)), JSON.stringify(syncPayload, null, 2));
+      const res = writeJsonAtomic(path.join(state.settings.syncFolder, syncFileNameForProfile(currentProfileId)), syncPayload);
+      if (!res.ok) { logError("sync.write", res.error); return false; }
       state.settings.lastSyncAt = syncPayload.updatedAt;
     }
-  } catch (e) {}
+  } catch (e) { logError("sync.write", e); }
   return true;
 }
 
@@ -1156,8 +1181,47 @@ function mergeFromSyncFolder(silent = false) {
   } catch (e) { toast("Folder Sync ignored an invalid sync file"); return false; }
 }
 
+// Issue #58: a folder may still hold readable argon-sync*.json files from before plain sync
+// became opt-in. Offer to move them into encrypted sync. Nothing is deleted until an
+// encrypted file is actually present: losing someone's bookmarks to a cleanup is worse than
+// leaving a readable file behind.
+async function migratePlainSyncFiles() {
+  const folder = state.settings.syncFolder;
+  if (!folder) return { action: "none" };
+  const plan = syncPolicy.planPlainMigration({ folder, settings: state.settings });
+  if (plan.action !== "offer-encrypt") return plan;
+
+  const names = plan.files.map(f => path.basename(f)).join(", ");
+  const encryptedReady = !!state.syncMeta?.enabled;
+  const choice = await dialog.showMessageBox(mainWin && !mainWin.isDestroyed() ? mainWin : undefined, {
+    type: "warning",
+    buttons: encryptedReady ? ["Keep them", "Encrypt and remove"] : ["OK"],
+    defaultId: 0,
+    cancelId: 0,
+    title: "Unencrypted sync files",
+    message: "This sync folder holds readable copies of your bookmarks and settings.",
+    detail: encryptedReady
+      ? names + " can be read by anything with access to this folder. Argon can encrypt your data and remove the plain copies."
+      : names + " can be read by anything with access to this folder. Set up encrypted sync first, then Argon can replace them."
+  });
+  if (!encryptedReady || choice.response !== 1) return { ...plan, action: "kept" };
+
+  const cycle = runE2EESyncCycle(activeCtx);
+  if (!cycle || cycle.ok === false) {
+    logError("sync.migrate", (cycle && cycle.error) || "encrypted sync did not run");
+    return { ...plan, action: "failed" };
+  }
+  const removed = [];
+  for (const file of plan.files) {
+    if (!syncPolicy.canRemovePlain(folder, file)) continue;
+    try { fs.rmSync(file, { force: true }); removed.push(file); }
+    catch (e) { logError("sync.migrate", e); }
+  }
+  return { ...plan, action: "migrated", removed };
+}
+
 function startSyncWatcher() {
-  if (syncWatcher) { try { syncWatcher.close(); } catch (e) {} syncWatcher = null; }
+  if (syncWatcher) { try { syncWatcher.close(); } catch (e) { logError("sync.watchClose", e); } syncWatcher = null; }
   const f = state.settings.syncFolder;
   if (!f || !fs.existsSync(f)) return;
   const targetName = syncFileNameForProfile(currentProfileId);
@@ -1173,7 +1237,7 @@ function startSyncWatcher() {
         }), 450);
       }
     });
-  } catch (e) {}
+  } catch (e) { logError("sync.watch", e); }
 }
 
 function toast(msg) {
@@ -2104,7 +2168,7 @@ async function syncScrollbarCssForView(tabId, wc) {
       const key = await wc.insertCSS(PAGE_SCROLLBAR_CSS);
       insertedScrollbarKeys.set(tabId, key);
     }
-  } catch (e) {}
+  } catch (e) { /* Issue #59: the view is gone mid-navigation. Expected, and cosmetic. */ }
 }
 
 /* ==========================================================================
@@ -2176,7 +2240,7 @@ async function syncCustomCssForView(tabId, wc, tabUrl) {
       const key = await wc.insertCSS(combined);
       insertedCustomCssKeys.set(tabId, [key]);
     }
-  } catch (e) {}
+  } catch (e) { /* Issue #59: the view is gone mid-navigation. Expected, and cosmetic. */ }
 }
 
 async function applyPreviewCustomCssForHost(host, cssText) {
@@ -2222,6 +2286,16 @@ async function clearPreviewCustomCssForHost(host) {
 function createViewForTab(tab) {
   if (isInternalUrl(tab.url)) return null;
   const ctx = activeCtx;
+  // Issue #50 R5: this space may not have had a tab when extensions were loaded. Kick the load
+  // off now; the view does not wait for it, so the very first page in a freshly opened isolated
+  // space can render before its content blocker is in place.
+  if (!tab.isPrivate) {
+    const space = state.spaces.find(sp => sp.id === tab.spaceId);
+    if (space && space.isolated) {
+      extLoaderFor(currentProfileId).ensureSpaceLoaded(space)
+        .catch(err => logError("extensions.loadSpace", err));
+    }
+  }
   const v = new WebContentsView({
     webPreferences: {
       partition: getPartition(tab.spaceId, tab.isPrivate, tab.id, currentProfileId),
@@ -2431,6 +2505,8 @@ function closeTab(id, closedReason = "manual") {
     views.delete(id); attachedSet.delete(id); insertedScrollbarKeys.delete(id); insertedCustomCssKeys.delete(id); previewCustomCssKeys.delete(id); if (activeCtx?.trackingTracker) activeCtx.trackingTracker.clearTab(id); if (activeCtx?.consoleLogs) activeCtx.consoleLogs.delete(id);
   }
   state.tabs.splice(idx, 1);
+  // Issue #50 R5: if that was the space last tab, let the next one load its extensions again.
+  forgetEmptyExtensionSpaces();
   if (tab.isPrivate && !state.tabs.some(t => t.isPrivate) && privatePartition) {
     closeGlance();
     const oldPartition = privatePartition; privatePartition = null;
@@ -2910,11 +2986,48 @@ async function unloadExtensionFromSession(ses, extId) {
 
 function isolatedExtensionSessions() {
   const prefix = "persist:argon-p-" + sanitizeProfileId(currentProfileId) + "-space-";
+  // Issue #50 R5: only spaces that actually have a tab. An isolated workspace nobody has
+  // opened was loading every extension into a session with nothing in it.
   return [...new Set([
-    ...state.spaces.filter(sp => sp.isolated).map(sp => session.fromPartition(prefix + sp.id)),
+    ...extSessions.spacesNeedingExtensions({ spaces: state.spaces, tabs: state.tabs })
+      .map(sp => session.fromPartition(prefix + sp.id)),
     ...Array.from(views.values()).filter(v => !v.webContents.isDestroyed())
       .map(v => v.webContents.session).filter(ses => ses.isPersistent())
   ])].filter(ses => ses !== session.fromPartition("persist:argon-p-" + sanitizeProfileId(currentProfileId) + "-shared"));
+}
+
+// Issue #50 R5: an isolated space's extensions are loaded the first time it has a tab. One
+// loader per profile, because the partition name contains the profile id.
+const extLoaders = new Map();
+function extLoaderFor(profileId) {
+  const key = sanitizeProfileId(profileId);
+  let loader = extLoaders.get(key);
+  if (!loader) {
+    loader = extSessions.createLazyLoader({
+      profileId: key,
+      loadInto: async (partition) => {
+        const ses = session.fromPartition(partition);
+        configureSession(ses, false);
+        for (const dir of state.extensionPaths) {
+          const meta = Object.values(state.extensionMeta).find(x => x.path === dir);
+          if (meta && meta.enabled === false) continue;
+          await loadExtensionIntoSession(ses, dir);
+        }
+      }
+    });
+    extLoaders.set(key, loader);
+  }
+  return loader;
+}
+
+// A space whose last tab is gone may have its session torn down, so the next tab must load
+// again rather than trust a stale "already done".
+function forgetEmptyExtensionSpaces() {
+  const occupied = new Set(state.tabs.map(t => t.spaceId));
+  const loader = extLoaderFor(currentProfileId);
+  for (const sp of state.spaces) {
+    if (sp.isolated && !occupied.has(sp.id)) loader.forgetSpace(sp.id);
+  }
 }
 
 const { attachExtensionHost } = require("./services/chrome-extension-host");
@@ -3156,7 +3269,7 @@ function cancelStagedExtension(stageId) {
   const stg = stagedExtensions.get(stageId);
   stagedExtensions.delete(stageId);
   if (stg?.dir && fs.existsSync(stg.dir)) {
-    try { fs.rmSync(stg.dir, { recursive: true, force: true }); } catch (e) {}
+    try { fs.rmSync(stg.dir, { recursive: true, force: true }); } catch (e) { logError("extensions.cancelStaged", e); }
   }
   return { ok: true };
 }
@@ -3451,9 +3564,9 @@ function openExtensionPopupWindow(extId, anchor = null) {
       });
       popupWin.setBounds(next, false);
       if (desiredW <= 800 && desiredH <= 600) {
-        popupWin.webContents.insertCSS("html, body { overflow-x: hidden; }").catch(() => {});
+        popupWin.webContents.insertCSS("html, body { overflow-x: hidden; }").catch(err => logError("extensions.popupCss", err));
       }
-    } catch (e) {}
+    } catch (e) { logError("extensions.popup", e); }
   };
   const popupUrl = `chrome-extension://${encodeURIComponent(extId)}/${rec.popupFull || rec.popup}`;
   const owner = activeCtx;
@@ -3702,7 +3815,7 @@ function openWindowForProfile(profileId = profileRegistry.activeProfileId, opts 
     win.on("closed", () => {
       withContext(ctx, () => {
         savePersisted(true);
-        if (syncWatcher) { try { syncWatcher.close(); } catch (e) {} syncWatcher = null; }
+        if (syncWatcher) { try { syncWatcher.close(); } catch (e) { logError("sync.watchClose", e); } syncWatcher = null; }
         if (ctx.mcpServer) { ctx.mcpServer.stop().catch(() => {}); }
         if (ctx.handoffService) { ctx.handoffService.stop().catch(() => {}); }
         if (activeExtPopupWin && !activeExtPopupWin.isDestroyed()) activeExtPopupWin.close();
@@ -3780,12 +3893,18 @@ setInterval(() => {
   }
   lastLifecycleTick = now;
   const os = require("node:os");
-  const pressure = os.freemem() < Math.min(1024 ** 3, os.totalmem() * 0.08);
+  // Issue #52 R9: free system RAM alone missed the case where the machine is roomy but Argon
+  // itself has grown large, which is the case a browser can actually do something about.
+  const assessment = memoryPressure.assess({
+    freeBytes: os.freemem(),
+    totalBytes: os.totalmem(),
+    privateKB: getRamUsageDetail().privateMB * 1024,
+    budgetMB: Number(state.settings.memoryBudgetMB)
+  });
 
   for (const ctx of windowContexts.values()) {
     withContext(ctx, () => {
-      const configured = Number(state.settings.sleepMinutes);
-      const mins = configured > 0 ? Math.min(configured, pressure ? 1 : state.settings.lowRamMode ? 3 : configured) : 0;
+      const mins = memoryPressure.sleepMinutesFor(state.settings, assessment.level);
       const autoCloseMins = state.settings.autoCloseEnabled ? (Number(state.settings.autoCloseMinutes) || 0) : 0;
       const thresholdMs = autoCloseMins * 60000;
       let autoClosedCount = 0;
@@ -4408,6 +4527,7 @@ secureHandle("argon:pickSyncFolder", "ui", (e) => withContext(contextForEvent(e)
   state.settings.syncFolder = res.filePaths[0];
   mergeFromSyncFolder(true);
   startSyncWatcher();
+  migratePlainSyncFiles().catch(e => logError("sync.migrate", e));
   toast("Live Folder Sync connected");
 }));
 secureHandle("argon:syncNow", "ui", (e) => withContext(contextForEvent(e), () => mergeFromSyncFolder(false)));
@@ -4572,18 +4692,18 @@ function applySettingEffects(k, v) {
   if (k === "customScrollbar") { for (const [id, view] of views.entries()) syncScrollbarCssForView(id, view.webContents); }
 }
 
-secureHandle("argon:saveSetting", "ui", (e, k, v) => withContext(contextForEvent(e), () => { const prior=state.settings[k]; if (k === "accentShade" && !["blue-gray","graphite","slate","silver","warm","custom"].includes(v)) v = "blue-gray"; if (k === "glass" && !["liquid","translucent","solid"].includes(v)) v = "translucent"; state.settings[k]=v; if (!savePersisted()) { state.settings[k]=prior; throw new Error("Could not save local settings"); } applySettingEffects(k,v); layoutViews(); broadcastState(true); }));
+secureHandle("argon:saveSetting", "ui", (e, k, v) => withContext(contextForEvent(e), () => { const prior=state.settings[k]; if (k === "accentShade" && !["blue-gray","graphite","slate","silver","warm","custom"].includes(v)) v = "blue-gray"; if (k === "glass" && !["liquid","translucent","solid"].includes(v)) v = "translucent"; state.settings[k]=v; if (!savePersisted()) { state.settings[k]=prior; throw new Error("Could not save local settings"); } pageConfigCache.invalidateAll(); applySettingEffects(k,v); layoutViews(); broadcastState(true); }));
 secureHandle("argon:saveSettingsBatch", "ui", (e, patch) => withContext(contextForEvent(e), () => {
   if (!patch || typeof patch !== "object") return;
   for (let [k, v] of Object.entries(patch)) { if (k === "accentShade" && !["blue-gray","graphite","slate","silver","warm","custom"].includes(v)) v = "blue-gray"; if (k === "glass" && !["liquid","translucent","solid"].includes(v)) v = "translucent"; state.settings[k] = v; applySettingEffects(k, v); }
-  savePersisted(); layoutViews(); broadcastState(true);
+  savePersisted(); pageConfigCache.invalidateAll(); layoutViews(); broadcastState(true);
 }));
 secureHandle("argon:applyPreset", "ui", (e, preset) => withContext(contextForEvent(e), () => {
   hoverExpanded = false;
   if (preset === "arc") Object.assign(state.settings, { layout: "sidebar", sidebarSide: "left", roundedCard: true, glass: "liquid", lgBlur: 0, lgBlurPx: 0, lgLensStrength: 100, translucentTransparency: 100, translucentFrost: 25, translucentFrostPx: 10, translucentReadability: true, ambientBackdrop: "pc-wallpaper", theme: "system", accentShade: "blue-gray", roomy: false });
   else if (preset === "top") Object.assign(state.settings, { layout: "top", roundedCard: false, glass: "translucent", lgBlur: 0, lgBlurPx: 0, lgLensStrength: 100, translucentTransparency: 100, translucentFrost: 25, translucentFrostPx: 10, translucentReadability: true, ambientBackdrop: "pc-wallpaper" });
   else if (preset === "minimal") Object.assign(state.settings, { layout: "sidebar", roundedCard: true, glass: "solid", lgBlur: 0, lgBlurPx: 0, lgLensStrength: 100, translucentTransparency: 100, translucentFrost: 25, translucentFrostPx: 10, translucentReadability: true, ambientBackdrop: "pc-wallpaper", theme: "dark", bookmarksMode: "off" });
-  savePersisted(); applyWindowMaterial(); layoutViews(); broadcastState(true);
+  savePersisted(); pageConfigCache.invalidateAll(); applyWindowMaterial(); layoutViews(); broadcastState(true);
 }));
 secureHandle("argon:setSidebarWidth", "ui", (e, w) => withContext(contextForEvent(e), () => { state.settings.sidebarWidth = Math.max(EXPANDED_MIN, Math.min(EXPANDED_MAX, Number(w) || EXPANDED_DEFAULT)); layoutViews(); }));
 secureHandle("argon:setHoverExpand", "ui", (e, expanded) => withContext(contextForEvent(e), () => { if (sidebarMode(state.settings) !== "compact") return; hoverExpanded = !!expanded; layoutViews(); broadcastState(); }));
@@ -4596,8 +4716,9 @@ secureHandle("argon:winControl", "ui", (e, cmd) => withContext(contextForEvent(e
   else if (cmd === "fullscreen") mainWin.setFullScreen(!mainWin.isFullScreen());
 }));
 
-secureHandle("argon:getPageConfig", "page", (e) => withContext(contextForWebContents(e.sender), () => {
-  const host = hostOfSender(e);
+const pageConfigCache = createPageConfigCache({ compute: (host) => computePageConfig(host) });
+
+function computePageConfig(host) {
   const pol = trackingSvc.getEffectiveSitePolicy(host, state.settings, state.sitePrivacy, state.adBlockPausedSites);
   return {
     glanceTrigger: state.settings.glanceTrigger,
@@ -4608,6 +4729,10 @@ secureHandle("argon:getPageConfig", "page", (e) => withContext(contextForWebCont
     killPageAnimations: !!state.settings.killPageAnimations,
     lazyLoadMedia: !!state.settings.lazyLoadMedia
   };
+}
+
+secureHandle("argon:getPageConfig", "page", (e) => withContext(contextForWebContents(e.sender), () => {
+  return pageConfigCache.get(hostOfSender(e));
 }));
 
 secureOn("argon:glance", "page", (e, url) => withContext(contextForWebContents(e.sender), () => openGlance(url)));
@@ -4623,6 +4748,7 @@ secureOn("argon:hideSelector", "page", (event, payload) => withContext(contextFo
   const list = addHidden(state.hiddenSelectors, host, payload?.selector);
   if (!list) return;
   savePersisted();
+  pageConfigCache.invalidate(host);
   event.sender.send("argon:applyHidden", list);
   toast(`Hidden element on ${host}`);
 }));
@@ -4751,6 +4877,7 @@ secureHandle("argon:setSitePrivacy", "ui", (e, host, patch) => withContext(conte
   if (!clean) return { ok: false };
   if (!patch) delete state.sitePrivacy[clean];
   else state.sitePrivacy[clean] = { ...(state.sitePrivacy[clean] || {}), ...patch };
+  pageConfigCache.invalidate(clean);
   savePersisted(true);
   const tab = getTargetWebTab();
   if (tab && normalizeHost(tab.url) === clean) views.get(tab.id)?.webContents.reload();

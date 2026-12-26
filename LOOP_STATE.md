@@ -92,3 +92,21 @@ All four issues stay open.
 Gates on every commit: `npm test` 59/59 files, `npm run lint:tokens` 0 violations.
 Also run: `npm run test:integration` against the real app on Windows 11, all checks passed.
 All four issues stay open.
+
+## Batch 8 - loop/batch-8 (stacked on loop/batch-7)
+| Issue | Result | Evidence |
+| --- | --- | --- |
+| #55 Onboarding works offline | DONE | Static scan: every src/href in chrome.html is relative, no remote url()/@import in any stylesheet, Inter and Material Symbols are self-hosted woff2 that exist on disk, and the onboarding code contains no fetch/XHR/WebSocket/EventSource/sendBeacon or absolute URL. The real app is also launched with network blocked and the stage checked. The test was mutation-checked three ways (remote font, remote img, fetch call) and caught all three. `tests/sec-55-onboarding-local-only.test.js` |
+| #59 Atomic state writes | DONE | writeJsonAtomic writes a .tmp, fsyncs, keeps the last good file as .bak, then renames; the backup is only refreshed when the current file parses. readJsonWithBackup falls back to the .bak and never deletes a file it cannot parse. All three write sites and loadPersisted use it. Empty catches in the named paths went from 11 to 3; the three left only matched on their names and now say why. logError redacts tokens, keys, passwords, cookies, bearer values and home paths. Real app leaves complete JSON and no .tmp. `tests/sec-59-atomic-state.test.js` |
+| #58 Encrypted sync by default | DONE | Plain folder sync now needs allowUnencryptedSync === true (default false, boolean only), so a sync folder alone writes no readable file. sanitizePlainPayload drops customCss, history, downloads, passkeys and anything in settings named like a token or key. Found while testing: syncMeta carried localMskWrapped and localPrivateKeyWrapped into the cloud folder, which the issue does not mention; now excluded. migratePlainSyncFiles asks before acting and removes nothing until an encrypted file exists. `tests/sec-58-sync-encryption.test.js` |
+| #51 Preload cost and restore invariants | PARTIAL | R6: the per-page config is computed once per host behind a 64-entry LRU cache, invalidated on every setting, preset, hidden-selector and per-site privacy change. R8: proven, not just asserted - the real tail of createTab run 30 times with inactive tabs creates no renderer and the active tab is the only one. R12: a guard that main.js never appends process-per-site, renderer-process-limit, single-process or anything disabling site isolation. `tests/perf-51-restore-and-preload.test.js` |
+| #52 Sleep policy and pressure | PARTIAL | R9: pressure is now free system RAM or Argon's own private bytes over a configurable budget (memoryBudgetMB, default 1500, 0 = off), with reasons. R7: the sleep default was 5 minutes, which paused tabs in use; now 15, in one shared policy. R11 and R10 were already done, which the test found rather than assumed, and are now pinned behaviourally: the per-tab tracker log caps at 25, a buffered fetch aborts at 64 MB mid-stream, history caps at 600, the closed-tab stack at 30, broadcastState coalesces on 40 ms, and no heavy module is required at module scope. `tests/perf-52-memory-pressure.test.js` |
+| #50 Extensions per session | PARTIAL | R5: extensions are no longer loaded into isolated spaces that have no tab open; the first tab in such a space loads them, once, and a failed load is retried rather than remembered. MV3 event-page behaviour is left alone and guarded. Not done and stated in docs/perf/baseline-v0.9.6.md: uBO's default is unchanged because nothing here downloads or loads the pinned package, so its cost has never been measured, and R13's shared ad-block engine assumes an engine Argon does not have. `tests/perf-50-extension-sessions.test.js` |
+
+Gates on every commit: `npm test` 65/65 files, `npm run lint:tokens` 0 violations.
+Also run: `npm run test:integration` against the real app on Windows 11, 14 checks passed,
+and `scripts/mem-bench.js --only S0,S2` - S0 129 MB private / 271 MB working set / 4 processes,
+S2 251 / 659 / 9, against batch 7's 128 / 271 and 257 / 669, so nothing moved outside noise.
+The EBADENGINE warning from batch 5 still applies: node-gyp 13 wants Node >=24.15.0 and this
+machine runs 24.13.0. Warning only.
+All six issues stay open.

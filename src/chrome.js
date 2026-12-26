@@ -2355,6 +2355,7 @@ const OLD_SETTING_NAMES = {
   "tabNumbers": "Tab index badges",
   "ramLive": "Current browser RAM usage",
   "lowRamMode": "Aggressive Low-RAM Mode",
+  "backForwardCache": "Back/forward cache (restart to apply)",
   "killPageAnimations": "Kill webpage animations",
   "lazyLoadMedia": "Lazy-load webpage images & iframes",
   "keepAwakeInput": "Never Sleep / Keep Awake websites",
@@ -2409,6 +2410,7 @@ const SETTINGS_SECTIONS = {
   "Memory": [
     ["ramLive", "Memory use", "See how much memory Argon is using.", "ramStat"],
     ["lowRamMode", "Save memory", "Pause idle tabs sooner to free memory.", "toggle"],
+    ["backForwardCache", "Instant back", "Keep the last page in memory so Back is instant.", "toggle"],
     ["killPageAnimations", "Stop page animations", "Reduce movement on websites.", "toggle"],
     ["lazyLoadMedia", "Load images when needed", "Delay loading images and embedded pages until they come into view.", "toggle"],
     ["sleepMinutes", "Sleep idle tabs", "Unload unused background tabs to free memory", "seg", [[2, "2 min"], [5, "5 min"], [15, "15 min"], [30, "30 min"], [0, "Never"]]],

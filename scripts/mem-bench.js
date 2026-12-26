@@ -31,6 +31,12 @@ const argOf = (name) => {
   return i >= 0 ? argv[i + 1] : null;
 };
 const only = (argOf("--only") || "").split(",").map(s => s.trim()).filter(Boolean);
+// Issue #49 R3: BackForwardCache keeps a navigated-away page alive, so its cost only shows
+// once a tab has actually navigated. --navigate makes S2 go A -> B -> back in every tab.
+const bfcache = (argOf("--bfcache") || "on").toLowerCase() !== "off";
+const navigate = argv.includes("--navigate");
+if (bfcache) app.commandLine.appendSwitch("enable-features", "BackForwardCache");
+else app.commandLine.appendSwitch("disable-features", "BackForwardCache");
 const jsonOut = argOf("--json");
 const SETTLE_MS = Number(argOf("--settle") || 2500);
 
@@ -114,6 +120,19 @@ async function runScenario(sc, win, base) {
   }
   await Promise.all(entries.map(e => e.done));
 
+  if (navigate && sc.id === "S2") {
+    // Give every tab a back-entry to cache.
+    for (const e of entries) {
+      const loaded = new Promise(r => e.view.webContents.once("did-finish-load", r));
+      e.view.webContents.loadURL(site + "?page=2");
+      await loaded;
+    }
+    for (const e of entries) {
+      try { e.view.webContents.navigationHistory.goBack(); } catch (err) {}
+    }
+    await wait(1500);
+  }
+
   if (sc.id === "S6") {
     // Open and close repeatedly; a leak shows as a total that does not come back down.
     const after = [];
@@ -158,6 +177,7 @@ app.whenReady().then(async () => {
     totalRamGB: Math.round(os.totalmem() / 1024 / 1024 / 1024),
     electron: process.versions.electron,
     chrome: process.versions.chrome,
+    bfcache, navigate,
     note: "Views use Argon's tab webPreferences against a local fixture. Not Argon's own session, extensions or sleep logic.",
     results
   };

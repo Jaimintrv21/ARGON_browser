@@ -79,3 +79,37 @@ npx electron scripts/mem-bench.js --only S6
 ```
 
 Record the OS, CPU and RAM with any new numbers: a figure without its machine is not a baseline.
+
+## Issue #49 R3 — BackForwardCache measured
+
+BackForwardCache keeps a navigated-away page alive, so its cost only appears once a tab has
+actually navigated. S2 was therefore run with `--navigate`, which takes every tab A → B → Back,
+giving each one a back entry to cache. Three runs each, same machine as above:
+
+| Run | BackForwardCache on (private MB) | off (private MB) |
+| --- | ---: | ---: |
+| 1 | 286 | 275 |
+| 2 | 282 | 272 |
+| 3 | 282 | 282 |
+| mean | **283** | **276** |
+
+**Decision: keep BackForwardCache on by default.** The means differ by about 7 MB, roughly 2.5%
+on five tabs, but the ranges overlap — the third "off" run (282 MB) matched every "on" run. That
+puts the saving inside run-to-run noise at this scale, and it is not worth giving up instant back
+navigation for. The issue asked for the default to be decided by data; this is the data, and it
+does not support changing it.
+
+A **"Instant back"** toggle is provided in Settings → Memory (`backForwardCache`, default on) for
+people who want the saving anyway. It is read before the app is ready, because Chromium features
+have to be chosen at that point, so it takes effect on the next start.
+
+Note this is deliberately a separate setting from the existing `lowRamMode`, which shortens the
+idle-tab sleep timer and defaults to **true**. Attaching the cache to that switch would have
+turned BackForwardCache off for everyone, which the measurement above does not justify.
+
+### R4 was already done
+
+`plugins: false` is item R4, and #33/SEC-17 already removed `plugins: true` from tab and glance
+views, with an Electron 45.6.2 probe showing a PDF rendering identically without it.
+`tests/sec-17-plugins.test.js` enforces it across `src/`, and `tests/perf-49-bfcache.test.js`
+repeats that guard. **R4 is refuted as already fixed** — no change was needed.

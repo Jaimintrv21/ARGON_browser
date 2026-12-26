@@ -67,3 +67,16 @@ Gates on every commit: `npm test` 51/51 files, `npm run lint:tokens` 0 violation
 Author should close after merge: #34, #38, #39. Keep open: #40.
 Remaining open issues: #41, #42, #43, #44, #45, #46, #47, #48, #49, #50, #51, #52, #55,
 #58, #59, #61, #65, #67, #68, #69, #71, #72, #73, #74.
+
+## Batch 6 — loop/batch-6 (stacked on loop/batch-5)
+| Issue | Result | Evidence |
+| --- | --- | --- |
+| #41 Extension platform | PARTIAL | electron-chrome-extensions 4.10.0 attached per session, Argon tab model wired, runtime permission requests put to the user, preinstall runs two at a time with a per-extension ready/failed state. Open: chrome.contextMenus not shown in Argon's own menu. `tests/ext-41-extension-host.test.js` |
+| #42 Built-in bundle + KeePassXC | PARTIAL | Versions and SHA-256 pinned from GitHub release digests; build fails on mismatch or an unpinned entry. Native-messaging policy, framing and cleanup done. Open: src may not call spawn under the child-process invariant, so the proxy is supplied by the caller; chrome.runtime.connectNative not wired (needs a real Electron run to prove the mechanism). `tests/ext-42-*.test.js` |
+| #43 Strict ad blocking | PARTIAL | Google country domains are one vendor again, so sign-in keeps its cookies; YouTube player-response pruning policy written and tested; the real videoplayback stream is pinned as never matching an ad pattern. Open: @ghostery/adblocker-electron not installed, filter lists not wired, scriptlets not injected. `tests/ads-43-youtube.test.js` |
+| #44 Google account | PARTIAL | PKCE, loopback-only auth URL with identity scopes and no secret, cookie-persistence and sign-out plans, refresh-token store that refuses without OS encryption, per-profile isolation. Open: no UI, no loopback listener, no token exchange, no live sign-in. `tests/google-44-account.test.js` |
+
+Gates on every commit: `npm test` 56/56 files, `npm run lint:tokens` 0 violations.
+Note: the node-gyp 13 override from batch 5 wants Node >=24.15.0; this machine runs
+24.13.0, so npm prints EBADENGINE for it. Warning only, but worth recording.
+All four issues stay open.

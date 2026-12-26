@@ -1,0 +1,6007 @@
+{
+ "note": "Issue #71 Phase 0. Fixed corpus for comparing blocking engines on identical input. Generated deterministically; do not edit by hand. expect: block = a tracker or ad host, allow = first-party or a host that only looks like a tracker, either = a tracking-shaped path on a first-party host, where blocking is a judgement call and is not scored.",
+ "generated": "2026-12-26",
+ "count": 1000,
+ "requests": [
+  {
+   "url": "https://doubleclick.net/pixel.gif",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "media",
+   "expect": "block"
+  },
+  {
+   "url": "https://cdn.doubleclick.net/collect?v=2",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "font",
+   "expect": "block"
+  },
+  {
+   "url": "https://static.doubleclick.net/track?id=1",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "script",
+   "expect": "block"
+  },
+  {
+   "url": "https://googlesyndication.com/collect?v=2",
+   "sourceUrl": "https://mozilla.org/article",
+   "resourceType": "media",
+   "expect": "block"
+  },
+  {
+   "url": "https://cdn.googlesyndication.com/collect?v=2",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "xhr",
+   "expect": "block"
+  },
+  {
+   "url": "https://static.googlesyndication.com/beacon",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "image",
+   "expect": "block"
+  },
+  {
+   "url": "https://google-analytics.com/beacon",
+   "sourceUrl": "https://archive.org/article",
+   "resourceType": "xhr",
+   "expect": "block"
+  },
+  {
+   "url": "https://cdn.google-analytics.com/ads/banner.js",
+   "sourceUrl": "https://github.com/article",
+   "resourceType": "sub_frame",
+   "expect": "block"
+  },
+  {
+   "url": "https://static.google-analytics.com/gpt.js",
+   "sourceUrl": "https://archive.org/article",
+   "resourceType": "image",
+   "expect": "block"
+  },
+  {
+   "url": "https://googletagmanager.com/beacon",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "font",
+   "expect": "block"
+  },
+  {
+   "url": "https://cdn.googletagmanager.com/track?id=1",
+   "sourceUrl": "https://github.com/article",
+   "resourceType": "media",
+   "expect": "block"
+  },
+  {
+   "url": "https://static.googletagmanager.com/collect?v=2",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "image",
+   "expect": "block"
+  },
+  {
+   "url": "https://adservice.google.com/pixel.gif",
+   "sourceUrl": "https://debian.org/article",
+   "resourceType": "sub_frame",
+   "expect": "block"
+  },
+  {
+   "url": "https://cdn.adservice.google.com/gpt.js",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "font",
+   "expect": "block"
+  },
+  {
+   "url": "https://static.adservice.google.com/collect?v=2",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "sub_frame",
+   "expect": "block"
+  },
+  {
+   "url": "https://scorecardresearch.com/collect?v=2",
+   "sourceUrl": "https://mozilla.org/article",
+   "resourceType": "xhr",
+   "expect": "block"
+  },
+  {
+   "url": "https://cdn.scorecardresearch.com/beacon",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "ping",
+   "expect": "block"
+  },
+  {
+   "url": "https://static.scorecardresearch.com/gpt.js",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "font",
+   "expect": "block"
+  },
+  {
+   "url": "https://criteo.com/track?id=1",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "stylesheet",
+   "expect": "block"
+  },
+  {
+   "url": "https://cdn.criteo.com/gpt.js",
+   "sourceUrl": "https://archive.org/article",
+   "resourceType": "xhr",
+   "expect": "block"
+  },
+  {
+   "url": "https://static.criteo.com/beacon",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "ping",
+   "expect": "block"
+  },
+  {
+   "url": "https://taboola.com/beacon",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "media",
+   "expect": "block"
+  },
+  {
+   "url": "https://cdn.taboola.com/gpt.js",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "script",
+   "expect": "block"
+  },
+  {
+   "url": "https://static.taboola.com/beacon",
+   "sourceUrl": "https://mozilla.org/article",
+   "resourceType": "stylesheet",
+   "expect": "block"
+  },
+  {
+   "url": "https://outbrain.com/ads/banner.js",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "script",
+   "expect": "block"
+  },
+  {
+   "url": "https://cdn.outbrain.com/ads/banner.js",
+   "sourceUrl": "https://debian.org/article",
+   "resourceType": "media",
+   "expect": "block"
+  },
+  {
+   "url": "https://static.outbrain.com/collect?v=2",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "script",
+   "expect": "block"
+  },
+  {
+   "url": "https://adnxs.com/collect?v=2",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "font",
+   "expect": "block"
+  },
+  {
+   "url": "https://cdn.adnxs.com/sdk.js",
+   "sourceUrl": "https://github.com/article",
+   "resourceType": "xhr",
+   "expect": "block"
+  },
+  {
+   "url": "https://static.adnxs.com/track?id=1",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "image",
+   "expect": "block"
+  },
+  {
+   "url": "https://rubiconproject.com/track?id=1",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "script",
+   "expect": "block"
+  },
+  {
+   "url": "https://cdn.rubiconproject.com/sdk.js",
+   "sourceUrl": "https://archive.org/article",
+   "resourceType": "xhr",
+   "expect": "block"
+  },
+  {
+   "url": "https://static.rubiconproject.com/gpt.js",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "stylesheet",
+   "expect": "block"
+  },
+  {
+   "url": "https://pubmatic.com/beacon",
+   "sourceUrl": "https://archive.org/article",
+   "resourceType": "font",
+   "expect": "block"
+  },
+  {
+   "url": "https://cdn.pubmatic.com/track?id=1",
+   "sourceUrl": "https://debian.org/article",
+   "resourceType": "media",
+   "expect": "block"
+  },
+  {
+   "url": "https://static.pubmatic.com/track?id=1",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "xhr",
+   "expect": "block"
+  },
+  {
+   "url": "https://openx.net/gpt.js",
+   "sourceUrl": "https://debian.org/article",
+   "resourceType": "sub_frame",
+   "expect": "block"
+  },
+  {
+   "url": "https://cdn.openx.net/pixel.gif",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "sub_frame",
+   "expect": "block"
+  },
+  {
+   "url": "https://static.openx.net/sdk.js",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "ping",
+   "expect": "block"
+  },
+  {
+   "url": "https://casalemedia.com/ads/banner.js",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "media",
+   "expect": "block"
+  },
+  {
+   "url": "https://cdn.casalemedia.com/ads/banner.js",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "sub_frame",
+   "expect": "block"
+  },
+  {
+   "url": "https://static.casalemedia.com/track?id=1",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "script",
+   "expect": "block"
+  },
+  {
+   "url": "https://amazon-adsystem.com/ads/banner.js",
+   "sourceUrl": "https://github.com/article",
+   "resourceType": "xhr",
+   "expect": "block"
+  },
+  {
+   "url": "https://cdn.amazon-adsystem.com/sdk.js",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "ping",
+   "expect": "block"
+  },
+  {
+   "url": "https://static.amazon-adsystem.com/gpt.js",
+   "sourceUrl": "https://archive.org/article",
+   "resourceType": "stylesheet",
+   "expect": "block"
+  },
+  {
+   "url": "https://connect.facebook.net/track?id=1",
+   "sourceUrl": "https://mozilla.org/article",
+   "resourceType": "ping",
+   "expect": "block"
+  },
+  {
+   "url": "https://cdn.connect.facebook.net/ads/banner.js",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "stylesheet",
+   "expect": "block"
+  },
+  {
+   "url": "https://static.connect.facebook.net/gpt.js",
+   "sourceUrl": "https://github.com/article",
+   "resourceType": "ping",
+   "expect": "block"
+  },
+  {
+   "url": "https://hotjar.com/ads/banner.js",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "font",
+   "expect": "block"
+  },
+  {
+   "url": "https://cdn.hotjar.com/pixel.gif",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "sub_frame",
+   "expect": "block"
+  },
+  {
+   "url": "https://static.hotjar.com/ads/banner.js",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "font",
+   "expect": "block"
+  },
+  {
+   "url": "https://mixpanel.com/collect?v=2",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "sub_frame",
+   "expect": "block"
+  },
+  {
+   "url": "https://cdn.mixpanel.com/sdk.js",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "stylesheet",
+   "expect": "block"
+  },
+  {
+   "url": "https://static.mixpanel.com/collect?v=2",
+   "sourceUrl": "https://mozilla.org/article",
+   "resourceType": "font",
+   "expect": "block"
+  },
+  {
+   "url": "https://segment.io/gpt.js",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "script",
+   "expect": "block"
+  },
+  {
+   "url": "https://cdn.segment.io/pixel.gif",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "sub_frame",
+   "expect": "block"
+  },
+  {
+   "url": "https://static.segment.io/pixel.gif",
+   "sourceUrl": "https://mozilla.org/article",
+   "resourceType": "sub_frame",
+   "expect": "block"
+  },
+  {
+   "url": "https://branch.io/collect?v=2",
+   "sourceUrl": "https://debian.org/article",
+   "resourceType": "media",
+   "expect": "block"
+  },
+  {
+   "url": "https://cdn.branch.io/ads/banner.js",
+   "sourceUrl": "https://github.com/article",
+   "resourceType": "image",
+   "expect": "block"
+  },
+  {
+   "url": "https://static.branch.io/gpt.js",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "xhr",
+   "expect": "block"
+  },
+  {
+   "url": "https://appsflyer.com/ads/banner.js",
+   "sourceUrl": "https://archive.org/article",
+   "resourceType": "sub_frame",
+   "expect": "block"
+  },
+  {
+   "url": "https://cdn.appsflyer.com/beacon",
+   "sourceUrl": "https://debian.org/article",
+   "resourceType": "sub_frame",
+   "expect": "block"
+  },
+  {
+   "url": "https://static.appsflyer.com/beacon",
+   "sourceUrl": "https://mozilla.org/article",
+   "resourceType": "image",
+   "expect": "block"
+  },
+  {
+   "url": "https://adjust.com/pixel.gif",
+   "sourceUrl": "https://github.com/article",
+   "resourceType": "sub_frame",
+   "expect": "block"
+  },
+  {
+   "url": "https://cdn.adjust.com/track?id=1",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "ping",
+   "expect": "block"
+  },
+  {
+   "url": "https://static.adjust.com/track?id=1",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "xhr",
+   "expect": "block"
+  },
+  {
+   "url": "https://chartbeat.com/ads/banner.js",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "xhr",
+   "expect": "block"
+  },
+  {
+   "url": "https://cdn.chartbeat.com/beacon",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "media",
+   "expect": "block"
+  },
+  {
+   "url": "https://static.chartbeat.com/beacon",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "xhr",
+   "expect": "block"
+  },
+  {
+   "url": "https://quantserve.com/track?id=1",
+   "sourceUrl": "https://debian.org/article",
+   "resourceType": "font",
+   "expect": "block"
+  },
+  {
+   "url": "https://cdn.quantserve.com/sdk.js",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "sub_frame",
+   "expect": "block"
+  },
+  {
+   "url": "https://static.quantserve.com/collect?v=2",
+   "sourceUrl": "https://debian.org/article",
+   "resourceType": "script",
+   "expect": "block"
+  },
+  {
+   "url": "https://bluekai.com/sdk.js",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "sub_frame",
+   "expect": "block"
+  },
+  {
+   "url": "https://cdn.bluekai.com/gpt.js",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "ping",
+   "expect": "block"
+  },
+  {
+   "url": "https://static.bluekai.com/track?id=1",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "script",
+   "expect": "block"
+  },
+  {
+   "url": "https://demdex.net/beacon",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "stylesheet",
+   "expect": "block"
+  },
+  {
+   "url": "https://cdn.demdex.net/pixel.gif",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "sub_frame",
+   "expect": "block"
+  },
+  {
+   "url": "https://static.demdex.net/beacon",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "sub_frame",
+   "expect": "block"
+  },
+  {
+   "url": "https://everesttech.net/collect?v=2",
+   "sourceUrl": "https://mozilla.org/article",
+   "resourceType": "ping",
+   "expect": "block"
+  },
+  {
+   "url": "https://cdn.everesttech.net/collect?v=2",
+   "sourceUrl": "https://mozilla.org/article",
+   "resourceType": "ping",
+   "expect": "block"
+  },
+  {
+   "url": "https://static.everesttech.net/pixel.gif",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "script",
+   "expect": "block"
+  },
+  {
+   "url": "https://2mdn.net/collect?v=2",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "media",
+   "expect": "block"
+  },
+  {
+   "url": "https://cdn.2mdn.net/sdk.js",
+   "sourceUrl": "https://debian.org/article",
+   "resourceType": "media",
+   "expect": "block"
+  },
+  {
+   "url": "https://static.2mdn.net/pixel.gif",
+   "sourceUrl": "https://archive.org/article",
+   "resourceType": "sub_frame",
+   "expect": "block"
+  },
+  {
+   "url": "https://moatads.com/collect?v=2",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "image",
+   "expect": "block"
+  },
+  {
+   "url": "https://cdn.moatads.com/track?id=1",
+   "sourceUrl": "https://archive.org/article",
+   "resourceType": "image",
+   "expect": "block"
+  },
+  {
+   "url": "https://static.moatads.com/sdk.js",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "stylesheet",
+   "expect": "block"
+  },
+  {
+   "url": "https://adsrvr.org/collect?v=2",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "media",
+   "expect": "block"
+  },
+  {
+   "url": "https://cdn.adsrvr.org/track?id=1",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "sub_frame",
+   "expect": "block"
+  },
+  {
+   "url": "https://static.adsrvr.org/sdk.js",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "xhr",
+   "expect": "block"
+  },
+  {
+   "url": "https://example.com/static/app.js",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "stylesheet",
+   "expect": "allow"
+  },
+  {
+   "url": "https://example.com/static/app.js",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "script",
+   "expect": "allow"
+  },
+  {
+   "url": "https://example.com/style.css",
+   "sourceUrl": "https://debian.org/article",
+   "resourceType": "image",
+   "expect": "allow"
+  },
+  {
+   "url": "https://example.com/style.css",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "ping",
+   "expect": "allow"
+  },
+  {
+   "url": "https://example.com/index.html",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "script",
+   "expect": "allow"
+  },
+  {
+   "url": "https://example.com/favicon.ico",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "ping",
+   "expect": "allow"
+  },
+  {
+   "url": "https://example.com/static/app.js",
+   "sourceUrl": "https://archive.org/article",
+   "resourceType": "script",
+   "expect": "allow"
+  },
+  {
+   "url": "https://example.com/static/app.js",
+   "sourceUrl": "https://archive.org/article",
+   "resourceType": "font",
+   "expect": "allow"
+  },
+  {
+   "url": "https://example.com/static/app.js",
+   "sourceUrl": "https://archive.org/article",
+   "resourceType": "stylesheet",
+   "expect": "allow"
+  },
+  {
+   "url": "https://example.com/",
+   "sourceUrl": "https://github.com/article",
+   "resourceType": "script",
+   "expect": "allow"
+  },
+  {
+   "url": "https://example.com/",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "sub_frame",
+   "expect": "allow"
+  },
+  {
+   "url": "https://example.com/static/app.js",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "font",
+   "expect": "allow"
+  },
+  {
+   "url": "https://example.com/",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "ping",
+   "expect": "allow"
+  },
+  {
+   "url": "https://example.com/assets/logo.svg",
+   "sourceUrl": "https://debian.org/article",
+   "resourceType": "font",
+   "expect": "allow"
+  },
+  {
+   "url": "https://wikipedia.org/api/v1/items",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "sub_frame",
+   "expect": "allow"
+  },
+  {
+   "url": "https://wikipedia.org/index.html",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "font",
+   "expect": "allow"
+  },
+  {
+   "url": "https://wikipedia.org/index.html",
+   "sourceUrl": "https://archive.org/article",
+   "resourceType": "stylesheet",
+   "expect": "allow"
+  },
+  {
+   "url": "https://wikipedia.org/index.html",
+   "sourceUrl": "https://mozilla.org/article",
+   "resourceType": "sub_frame",
+   "expect": "allow"
+  },
+  {
+   "url": "https://wikipedia.org/api/v1/items",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "xhr",
+   "expect": "allow"
+  },
+  {
+   "url": "https://wikipedia.org/index.html",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "xhr",
+   "expect": "allow"
+  },
+  {
+   "url": "https://wikipedia.org/favicon.ico",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "image",
+   "expect": "allow"
+  },
+  {
+   "url": "https://wikipedia.org/static/app.js",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "sub_frame",
+   "expect": "allow"
+  },
+  {
+   "url": "https://wikipedia.org/style.css",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "ping",
+   "expect": "allow"
+  },
+  {
+   "url": "https://wikipedia.org/static/app.js",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "script",
+   "expect": "allow"
+  },
+  {
+   "url": "https://wikipedia.org/",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "image",
+   "expect": "allow"
+  },
+  {
+   "url": "https://wikipedia.org/",
+   "sourceUrl": "https://mozilla.org/article",
+   "resourceType": "script",
+   "expect": "allow"
+  },
+  {
+   "url": "https://wikipedia.org/style.css",
+   "sourceUrl": "https://debian.org/article",
+   "resourceType": "xhr",
+   "expect": "allow"
+  },
+  {
+   "url": "https://wikipedia.org/index.html",
+   "sourceUrl": "https://archive.org/article",
+   "resourceType": "stylesheet",
+   "expect": "allow"
+  },
+  {
+   "url": "https://github.com/style.css",
+   "sourceUrl": "https://debian.org/article",
+   "resourceType": "script",
+   "expect": "allow"
+  },
+  {
+   "url": "https://github.com/style.css",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "font",
+   "expect": "allow"
+  },
+  {
+   "url": "https://github.com/assets/logo.svg",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "sub_frame",
+   "expect": "allow"
+  },
+  {
+   "url": "https://github.com/favicon.ico",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "media",
+   "expect": "allow"
+  },
+  {
+   "url": "https://github.com/",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "xhr",
+   "expect": "allow"
+  },
+  {
+   "url": "https://github.com/assets/logo.svg",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "sub_frame",
+   "expect": "allow"
+  },
+  {
+   "url": "https://github.com/index.html",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "sub_frame",
+   "expect": "allow"
+  },
+  {
+   "url": "https://github.com/static/app.js",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "font",
+   "expect": "allow"
+  },
+  {
+   "url": "https://github.com/style.css",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "media",
+   "expect": "allow"
+  },
+  {
+   "url": "https://github.com/index.html",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "xhr",
+   "expect": "allow"
+  },
+  {
+   "url": "https://github.com/index.html",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "ping",
+   "expect": "allow"
+  },
+  {
+   "url": "https://github.com/",
+   "sourceUrl": "https://mozilla.org/article",
+   "resourceType": "image",
+   "expect": "allow"
+  },
+  {
+   "url": "https://github.com/static/app.js",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "font",
+   "expect": "allow"
+  },
+  {
+   "url": "https://github.com/style.css",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "xhr",
+   "expect": "allow"
+  },
+  {
+   "url": "https://mozilla.org/favicon.ico",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "sub_frame",
+   "expect": "allow"
+  },
+  {
+   "url": "https://mozilla.org/index.html",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "font",
+   "expect": "allow"
+  },
+  {
+   "url": "https://mozilla.org/",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "stylesheet",
+   "expect": "allow"
+  },
+  {
+   "url": "https://mozilla.org/",
+   "sourceUrl": "https://mozilla.org/article",
+   "resourceType": "media",
+   "expect": "allow"
+  },
+  {
+   "url": "https://mozilla.org/favicon.ico",
+   "sourceUrl": "https://mozilla.org/article",
+   "resourceType": "image",
+   "expect": "allow"
+  },
+  {
+   "url": "https://mozilla.org/index.html",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "media",
+   "expect": "allow"
+  },
+  {
+   "url": "https://mozilla.org/assets/logo.svg",
+   "sourceUrl": "https://github.com/article",
+   "resourceType": "sub_frame",
+   "expect": "allow"
+  },
+  {
+   "url": "https://mozilla.org/",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "image",
+   "expect": "allow"
+  },
+  {
+   "url": "https://mozilla.org/index.html",
+   "sourceUrl": "https://mozilla.org/article",
+   "resourceType": "sub_frame",
+   "expect": "allow"
+  },
+  {
+   "url": "https://mozilla.org/style.css",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "sub_frame",
+   "expect": "allow"
+  },
+  {
+   "url": "https://mozilla.org/favicon.ico",
+   "sourceUrl": "https://archive.org/article",
+   "resourceType": "sub_frame",
+   "expect": "allow"
+  },
+  {
+   "url": "https://mozilla.org/style.css",
+   "sourceUrl": "https://mozilla.org/article",
+   "resourceType": "font",
+   "expect": "allow"
+  },
+  {
+   "url": "https://mozilla.org/",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "xhr",
+   "expect": "allow"
+  },
+  {
+   "url": "https://mozilla.org/",
+   "sourceUrl": "https://mozilla.org/article",
+   "resourceType": "image",
+   "expect": "allow"
+  },
+  {
+   "url": "https://python.org/assets/logo.svg",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "font",
+   "expect": "allow"
+  },
+  {
+   "url": "https://python.org/",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "image",
+   "expect": "allow"
+  },
+  {
+   "url": "https://python.org/",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "sub_frame",
+   "expect": "allow"
+  },
+  {
+   "url": "https://python.org/",
+   "sourceUrl": "https://github.com/article",
+   "resourceType": "stylesheet",
+   "expect": "allow"
+  },
+  {
+   "url": "https://python.org/api/v1/items",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "script",
+   "expect": "allow"
+  },
+  {
+   "url": "https://python.org/assets/logo.svg",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "xhr",
+   "expect": "allow"
+  },
+  {
+   "url": "https://python.org/assets/logo.svg",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "xhr",
+   "expect": "allow"
+  },
+  {
+   "url": "https://python.org/api/v1/items",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "script",
+   "expect": "allow"
+  },
+  {
+   "url": "https://python.org/api/v1/items",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "script",
+   "expect": "allow"
+  },
+  {
+   "url": "https://python.org/assets/logo.svg",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "font",
+   "expect": "allow"
+  },
+  {
+   "url": "https://python.org/api/v1/items",
+   "sourceUrl": "https://github.com/article",
+   "resourceType": "media",
+   "expect": "allow"
+  },
+  {
+   "url": "https://python.org/",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "image",
+   "expect": "allow"
+  },
+  {
+   "url": "https://python.org/index.html",
+   "sourceUrl": "https://github.com/article",
+   "resourceType": "image",
+   "expect": "allow"
+  },
+  {
+   "url": "https://python.org/",
+   "sourceUrl": "https://archive.org/article",
+   "resourceType": "stylesheet",
+   "expect": "allow"
+  },
+  {
+   "url": "https://kernel.org/",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "xhr",
+   "expect": "allow"
+  },
+  {
+   "url": "https://kernel.org/static/app.js",
+   "sourceUrl": "https://mozilla.org/article",
+   "resourceType": "ping",
+   "expect": "allow"
+  },
+  {
+   "url": "https://kernel.org/favicon.ico",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "script",
+   "expect": "allow"
+  },
+  {
+   "url": "https://kernel.org/",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "font",
+   "expect": "allow"
+  },
+  {
+   "url": "https://kernel.org/index.html",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "xhr",
+   "expect": "allow"
+  },
+  {
+   "url": "https://kernel.org/static/app.js",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "script",
+   "expect": "allow"
+  },
+  {
+   "url": "https://kernel.org/",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "font",
+   "expect": "allow"
+  },
+  {
+   "url": "https://kernel.org/style.css",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "image",
+   "expect": "allow"
+  },
+  {
+   "url": "https://kernel.org/style.css",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "script",
+   "expect": "allow"
+  },
+  {
+   "url": "https://kernel.org/api/v1/items",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "stylesheet",
+   "expect": "allow"
+  },
+  {
+   "url": "https://kernel.org/index.html",
+   "sourceUrl": "https://mozilla.org/article",
+   "resourceType": "media",
+   "expect": "allow"
+  },
+  {
+   "url": "https://kernel.org/static/app.js",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "script",
+   "expect": "allow"
+  },
+  {
+   "url": "https://kernel.org/",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "stylesheet",
+   "expect": "allow"
+  },
+  {
+   "url": "https://kernel.org/assets/logo.svg",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "font",
+   "expect": "allow"
+  },
+  {
+   "url": "https://archive.org/favicon.ico",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "stylesheet",
+   "expect": "allow"
+  },
+  {
+   "url": "https://archive.org/",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "font",
+   "expect": "allow"
+  },
+  {
+   "url": "https://archive.org/style.css",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "sub_frame",
+   "expect": "allow"
+  },
+  {
+   "url": "https://archive.org/favicon.ico",
+   "sourceUrl": "https://archive.org/article",
+   "resourceType": "image",
+   "expect": "allow"
+  },
+  {
+   "url": "https://archive.org/index.html",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "script",
+   "expect": "allow"
+  },
+  {
+   "url": "https://archive.org/style.css",
+   "sourceUrl": "https://archive.org/article",
+   "resourceType": "stylesheet",
+   "expect": "allow"
+  },
+  {
+   "url": "https://archive.org/assets/logo.svg",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "stylesheet",
+   "expect": "allow"
+  },
+  {
+   "url": "https://archive.org/favicon.ico",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "font",
+   "expect": "allow"
+  },
+  {
+   "url": "https://archive.org/index.html",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "sub_frame",
+   "expect": "allow"
+  },
+  {
+   "url": "https://archive.org/favicon.ico",
+   "sourceUrl": "https://debian.org/article",
+   "resourceType": "sub_frame",
+   "expect": "allow"
+  },
+  {
+   "url": "https://archive.org/index.html",
+   "sourceUrl": "https://debian.org/article",
+   "resourceType": "font",
+   "expect": "allow"
+  },
+  {
+   "url": "https://archive.org/api/v1/items",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "font",
+   "expect": "allow"
+  },
+  {
+   "url": "https://archive.org/favicon.ico",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "image",
+   "expect": "allow"
+  },
+  {
+   "url": "https://archive.org/",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "xhr",
+   "expect": "allow"
+  },
+  {
+   "url": "https://openstreetmap.org/",
+   "sourceUrl": "https://github.com/article",
+   "resourceType": "stylesheet",
+   "expect": "allow"
+  },
+  {
+   "url": "https://openstreetmap.org/index.html",
+   "sourceUrl": "https://mozilla.org/article",
+   "resourceType": "sub_frame",
+   "expect": "allow"
+  },
+  {
+   "url": "https://openstreetmap.org/favicon.ico",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "image",
+   "expect": "allow"
+  },
+  {
+   "url": "https://openstreetmap.org/index.html",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "sub_frame",
+   "expect": "allow"
+  },
+  {
+   "url": "https://openstreetmap.org/assets/logo.svg",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "xhr",
+   "expect": "allow"
+  },
+  {
+   "url": "https://openstreetmap.org/favicon.ico",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "stylesheet",
+   "expect": "allow"
+  },
+  {
+   "url": "https://openstreetmap.org/",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "xhr",
+   "expect": "allow"
+  },
+  {
+   "url": "https://openstreetmap.org/",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "sub_frame",
+   "expect": "allow"
+  },
+  {
+   "url": "https://openstreetmap.org/api/v1/items",
+   "sourceUrl": "https://github.com/article",
+   "resourceType": "ping",
+   "expect": "allow"
+  },
+  {
+   "url": "https://openstreetmap.org/index.html",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "image",
+   "expect": "allow"
+  },
+  {
+   "url": "https://openstreetmap.org/",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "image",
+   "expect": "allow"
+  },
+  {
+   "url": "https://openstreetmap.org/style.css",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "xhr",
+   "expect": "allow"
+  },
+  {
+   "url": "https://openstreetmap.org/style.css",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "image",
+   "expect": "allow"
+  },
+  {
+   "url": "https://openstreetmap.org/",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "sub_frame",
+   "expect": "allow"
+  },
+  {
+   "url": "https://gnu.org/style.css",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "sub_frame",
+   "expect": "allow"
+  },
+  {
+   "url": "https://gnu.org/api/v1/items",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "xhr",
+   "expect": "allow"
+  },
+  {
+   "url": "https://gnu.org/favicon.ico",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "sub_frame",
+   "expect": "allow"
+  },
+  {
+   "url": "https://gnu.org/",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "font",
+   "expect": "allow"
+  },
+  {
+   "url": "https://gnu.org/index.html",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "script",
+   "expect": "allow"
+  },
+  {
+   "url": "https://gnu.org/",
+   "sourceUrl": "https://github.com/article",
+   "resourceType": "ping",
+   "expect": "allow"
+  },
+  {
+   "url": "https://gnu.org/api/v1/items",
+   "sourceUrl": "https://debian.org/article",
+   "resourceType": "script",
+   "expect": "allow"
+  },
+  {
+   "url": "https://gnu.org/static/app.js",
+   "sourceUrl": "https://archive.org/article",
+   "resourceType": "ping",
+   "expect": "allow"
+  },
+  {
+   "url": "https://gnu.org/",
+   "sourceUrl": "https://github.com/article",
+   "resourceType": "image",
+   "expect": "allow"
+  },
+  {
+   "url": "https://gnu.org/index.html",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "image",
+   "expect": "allow"
+  },
+  {
+   "url": "https://gnu.org/assets/logo.svg",
+   "sourceUrl": "https://debian.org/article",
+   "resourceType": "sub_frame",
+   "expect": "allow"
+  },
+  {
+   "url": "https://gnu.org/favicon.ico",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "stylesheet",
+   "expect": "allow"
+  },
+  {
+   "url": "https://gnu.org/style.css",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "font",
+   "expect": "allow"
+  },
+  {
+   "url": "https://gnu.org/static/app.js",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "sub_frame",
+   "expect": "allow"
+  },
+  {
+   "url": "https://debian.org/favicon.ico",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "image",
+   "expect": "allow"
+  },
+  {
+   "url": "https://debian.org/favicon.ico",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "ping",
+   "expect": "allow"
+  },
+  {
+   "url": "https://debian.org/favicon.ico",
+   "sourceUrl": "https://archive.org/article",
+   "resourceType": "script",
+   "expect": "allow"
+  },
+  {
+   "url": "https://debian.org/static/app.js",
+   "sourceUrl": "https://archive.org/article",
+   "resourceType": "ping",
+   "expect": "allow"
+  },
+  {
+   "url": "https://debian.org/api/v1/items",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "stylesheet",
+   "expect": "allow"
+  },
+  {
+   "url": "https://debian.org/api/v1/items",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "image",
+   "expect": "allow"
+  },
+  {
+   "url": "https://debian.org/api/v1/items",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "sub_frame",
+   "expect": "allow"
+  },
+  {
+   "url": "https://debian.org/style.css",
+   "sourceUrl": "https://debian.org/article",
+   "resourceType": "image",
+   "expect": "allow"
+  },
+  {
+   "url": "https://debian.org/style.css",
+   "sourceUrl": "https://github.com/article",
+   "resourceType": "script",
+   "expect": "allow"
+  },
+  {
+   "url": "https://debian.org/",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "xhr",
+   "expect": "allow"
+  },
+  {
+   "url": "https://debian.org/",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "ping",
+   "expect": "allow"
+  },
+  {
+   "url": "https://debian.org/favicon.ico",
+   "sourceUrl": "https://mozilla.org/article",
+   "resourceType": "ping",
+   "expect": "allow"
+  },
+  {
+   "url": "https://debian.org/favicon.ico",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "stylesheet",
+   "expect": "allow"
+  },
+  {
+   "url": "https://debian.org/favicon.ico",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "font",
+   "expect": "allow"
+  },
+  {
+   "url": "https://adventure.example.com/static/app.js",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "media",
+   "expect": "allow"
+  },
+  {
+   "url": "https://adventure.example.com/favicon.ico",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "stylesheet",
+   "expect": "allow"
+  },
+  {
+   "url": "https://adventure.example.com/index.html",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "ping",
+   "expect": "allow"
+  },
+  {
+   "url": "https://adventure.example.com/favicon.ico",
+   "sourceUrl": "https://mozilla.org/article",
+   "resourceType": "xhr",
+   "expect": "allow"
+  },
+  {
+   "url": "https://adventure.example.com/api/v1/items",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "sub_frame",
+   "expect": "allow"
+  },
+  {
+   "url": "https://adventure.example.com/",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "media",
+   "expect": "allow"
+  },
+  {
+   "url": "https://adelaide.example.au/static/app.js",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "font",
+   "expect": "allow"
+  },
+  {
+   "url": "https://adelaide.example.au/style.css",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "ping",
+   "expect": "allow"
+  },
+  {
+   "url": "https://adelaide.example.au/",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "xhr",
+   "expect": "allow"
+  },
+  {
+   "url": "https://adelaide.example.au/style.css",
+   "sourceUrl": "https://github.com/article",
+   "resourceType": "media",
+   "expect": "allow"
+  },
+  {
+   "url": "https://adelaide.example.au/favicon.ico",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "image",
+   "expect": "allow"
+  },
+  {
+   "url": "https://adelaide.example.au/",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "stylesheet",
+   "expect": "allow"
+  },
+  {
+   "url": "https://badminton.example.org/favicon.ico",
+   "sourceUrl": "https://archive.org/article",
+   "resourceType": "sub_frame",
+   "expect": "allow"
+  },
+  {
+   "url": "https://badminton.example.org/static/app.js",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "stylesheet",
+   "expect": "allow"
+  },
+  {
+   "url": "https://badminton.example.org/index.html",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "font",
+   "expect": "allow"
+  },
+  {
+   "url": "https://badminton.example.org/favicon.ico",
+   "sourceUrl": "https://mozilla.org/article",
+   "resourceType": "media",
+   "expect": "allow"
+  },
+  {
+   "url": "https://badminton.example.org/api/v1/items",
+   "sourceUrl": "https://debian.org/article",
+   "resourceType": "sub_frame",
+   "expect": "allow"
+  },
+  {
+   "url": "https://badminton.example.org/favicon.ico",
+   "sourceUrl": "https://github.com/article",
+   "resourceType": "font",
+   "expect": "allow"
+  },
+  {
+   "url": "https://readspace.example.io/assets/logo.svg",
+   "sourceUrl": "https://mozilla.org/article",
+   "resourceType": "ping",
+   "expect": "allow"
+  },
+  {
+   "url": "https://readspace.example.io/favicon.ico",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "stylesheet",
+   "expect": "allow"
+  },
+  {
+   "url": "https://readspace.example.io/style.css",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "font",
+   "expect": "allow"
+  },
+  {
+   "url": "https://readspace.example.io/",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "image",
+   "expect": "allow"
+  },
+  {
+   "url": "https://readspace.example.io/favicon.ico",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "sub_frame",
+   "expect": "allow"
+  },
+  {
+   "url": "https://readspace.example.io/favicon.ico",
+   "sourceUrl": "https://archive.org/article",
+   "resourceType": "xhr",
+   "expect": "allow"
+  },
+  {
+   "url": "https://gradient.example.dev/style.css",
+   "sourceUrl": "https://debian.org/article",
+   "resourceType": "media",
+   "expect": "allow"
+  },
+  {
+   "url": "https://gradient.example.dev/",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "stylesheet",
+   "expect": "allow"
+  },
+  {
+   "url": "https://gradient.example.dev/index.html",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "stylesheet",
+   "expect": "allow"
+  },
+  {
+   "url": "https://gradient.example.dev/style.css",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "font",
+   "expect": "allow"
+  },
+  {
+   "url": "https://gradient.example.dev/style.css",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "image",
+   "expect": "allow"
+  },
+  {
+   "url": "https://gradient.example.dev/api/v1/items",
+   "sourceUrl": "https://mozilla.org/article",
+   "resourceType": "script",
+   "expect": "allow"
+  },
+  {
+   "url": "https://adamspolls.example.uk/assets/logo.svg",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "ping",
+   "expect": "allow"
+  },
+  {
+   "url": "https://adamspolls.example.uk/assets/logo.svg",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "xhr",
+   "expect": "allow"
+  },
+  {
+   "url": "https://adamspolls.example.uk/",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "media",
+   "expect": "allow"
+  },
+  {
+   "url": "https://adamspolls.example.uk/assets/logo.svg",
+   "sourceUrl": "https://debian.org/article",
+   "resourceType": "image",
+   "expect": "allow"
+  },
+  {
+   "url": "https://adamspolls.example.uk/",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "media",
+   "expect": "allow"
+  },
+  {
+   "url": "https://adamspolls.example.uk/",
+   "sourceUrl": "https://mozilla.org/article",
+   "resourceType": "sub_frame",
+   "expect": "allow"
+  },
+  {
+   "url": "https://pixelart.example.net/static/app.js",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "xhr",
+   "expect": "allow"
+  },
+  {
+   "url": "https://pixelart.example.net/api/v1/items",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "script",
+   "expect": "allow"
+  },
+  {
+   "url": "https://pixelart.example.net/api/v1/items",
+   "sourceUrl": "https://debian.org/article",
+   "resourceType": "stylesheet",
+   "expect": "allow"
+  },
+  {
+   "url": "https://pixelart.example.net/assets/logo.svg",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "xhr",
+   "expect": "allow"
+  },
+  {
+   "url": "https://pixelart.example.net/favicon.ico",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "media",
+   "expect": "allow"
+  },
+  {
+   "url": "https://pixelart.example.net/favicon.ico",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "font",
+   "expect": "allow"
+  },
+  {
+   "url": "https://trackside.example.com/",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "script",
+   "expect": "allow"
+  },
+  {
+   "url": "https://trackside.example.com/style.css",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "image",
+   "expect": "allow"
+  },
+  {
+   "url": "https://trackside.example.com/",
+   "sourceUrl": "https://github.com/article",
+   "resourceType": "font",
+   "expect": "allow"
+  },
+  {
+   "url": "https://trackside.example.com/api/v1/items",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "image",
+   "expect": "allow"
+  },
+  {
+   "url": "https://trackside.example.com/favicon.ico",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "sub_frame",
+   "expect": "allow"
+  },
+  {
+   "url": "https://trackside.example.com/style.css",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "ping",
+   "expect": "allow"
+  },
+  {
+   "url": "https://metrics-handbook.example.org/static/app.js",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "image",
+   "expect": "allow"
+  },
+  {
+   "url": "https://metrics-handbook.example.org/",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "media",
+   "expect": "allow"
+  },
+  {
+   "url": "https://metrics-handbook.example.org/api/v1/items",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "stylesheet",
+   "expect": "allow"
+  },
+  {
+   "url": "https://metrics-handbook.example.org/api/v1/items",
+   "sourceUrl": "https://archive.org/article",
+   "resourceType": "sub_frame",
+   "expect": "allow"
+  },
+  {
+   "url": "https://metrics-handbook.example.org/static/app.js",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "ping",
+   "expect": "allow"
+  },
+  {
+   "url": "https://metrics-handbook.example.org/",
+   "sourceUrl": "https://debian.org/article",
+   "resourceType": "media",
+   "expect": "allow"
+  },
+  {
+   "url": "https://analytics-tutorial.example.org/favicon.ico",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "media",
+   "expect": "allow"
+  },
+  {
+   "url": "https://analytics-tutorial.example.org/static/app.js",
+   "sourceUrl": "https://mozilla.org/article",
+   "resourceType": "image",
+   "expect": "allow"
+  },
+  {
+   "url": "https://analytics-tutorial.example.org/index.html",
+   "sourceUrl": "https://archive.org/article",
+   "resourceType": "script",
+   "expect": "allow"
+  },
+  {
+   "url": "https://analytics-tutorial.example.org/index.html",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "sub_frame",
+   "expect": "allow"
+  },
+  {
+   "url": "https://analytics-tutorial.example.org/style.css",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "script",
+   "expect": "allow"
+  },
+  {
+   "url": "https://analytics-tutorial.example.org/favicon.ico",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "ping",
+   "expect": "allow"
+  },
+  {
+   "url": "https://example.com/telemetry",
+   "sourceUrl": "https://archive.org/article",
+   "resourceType": "media",
+   "expect": "either"
+  },
+  {
+   "url": "https://example.com/pixel.gif",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "image",
+   "expect": "either"
+  },
+  {
+   "url": "https://example.com/beacon",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "script",
+   "expect": "either"
+  },
+  {
+   "url": "https://example.com/telemetry",
+   "sourceUrl": "https://debian.org/article",
+   "resourceType": "font",
+   "expect": "either"
+  },
+  {
+   "url": "https://example.com/track?id=1",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "stylesheet",
+   "expect": "either"
+  },
+  {
+   "url": "https://wikipedia.org/analytics.js",
+   "sourceUrl": "https://archive.org/article",
+   "resourceType": "font",
+   "expect": "either"
+  },
+  {
+   "url": "https://wikipedia.org/beacon",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "media",
+   "expect": "either"
+  },
+  {
+   "url": "https://wikipedia.org/telemetry",
+   "sourceUrl": "https://mozilla.org/article",
+   "resourceType": "image",
+   "expect": "either"
+  },
+  {
+   "url": "https://wikipedia.org/telemetry",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "font",
+   "expect": "either"
+  },
+  {
+   "url": "https://wikipedia.org/beacon",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "ping",
+   "expect": "either"
+  },
+  {
+   "url": "https://github.com/telemetry",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "font",
+   "expect": "either"
+  },
+  {
+   "url": "https://github.com/beacon",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "stylesheet",
+   "expect": "either"
+  },
+  {
+   "url": "https://github.com/collect?v=2",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "xhr",
+   "expect": "either"
+  },
+  {
+   "url": "https://github.com/telemetry",
+   "sourceUrl": "https://debian.org/article",
+   "resourceType": "font",
+   "expect": "either"
+  },
+  {
+   "url": "https://github.com/track?id=1",
+   "sourceUrl": "https://github.com/article",
+   "resourceType": "xhr",
+   "expect": "either"
+  },
+  {
+   "url": "https://mozilla.org/track?id=1",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "font",
+   "expect": "either"
+  },
+  {
+   "url": "https://mozilla.org/analytics.js",
+   "sourceUrl": "https://github.com/article",
+   "resourceType": "sub_frame",
+   "expect": "either"
+  },
+  {
+   "url": "https://mozilla.org/pixel.gif",
+   "sourceUrl": "https://archive.org/article",
+   "resourceType": "media",
+   "expect": "either"
+  },
+  {
+   "url": "https://mozilla.org/beacon",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "font",
+   "expect": "either"
+  },
+  {
+   "url": "https://mozilla.org/beacon",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "stylesheet",
+   "expect": "either"
+  },
+  {
+   "url": "https://python.org/telemetry",
+   "sourceUrl": "https://debian.org/article",
+   "resourceType": "xhr",
+   "expect": "either"
+  },
+  {
+   "url": "https://python.org/telemetry",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "stylesheet",
+   "expect": "either"
+  },
+  {
+   "url": "https://python.org/collect?v=2",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "script",
+   "expect": "either"
+  },
+  {
+   "url": "https://python.org/collect?v=2",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "script",
+   "expect": "either"
+  },
+  {
+   "url": "https://python.org/telemetry",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "font",
+   "expect": "either"
+  },
+  {
+   "url": "https://kernel.org/analytics.js",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "sub_frame",
+   "expect": "either"
+  },
+  {
+   "url": "https://kernel.org/analytics.js",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "font",
+   "expect": "either"
+  },
+  {
+   "url": "https://kernel.org/track?id=1",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "xhr",
+   "expect": "either"
+  },
+  {
+   "url": "https://kernel.org/analytics.js",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "script",
+   "expect": "either"
+  },
+  {
+   "url": "https://kernel.org/telemetry",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "stylesheet",
+   "expect": "either"
+  },
+  {
+   "url": "https://archive.org/beacon",
+   "sourceUrl": "https://mozilla.org/article",
+   "resourceType": "font",
+   "expect": "either"
+  },
+  {
+   "url": "https://archive.org/beacon",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "image",
+   "expect": "either"
+  },
+  {
+   "url": "https://archive.org/track?id=1",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "image",
+   "expect": "either"
+  },
+  {
+   "url": "https://archive.org/track?id=1",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "media",
+   "expect": "either"
+  },
+  {
+   "url": "https://archive.org/analytics.js",
+   "sourceUrl": "https://archive.org/article",
+   "resourceType": "xhr",
+   "expect": "either"
+  },
+  {
+   "url": "https://openstreetmap.org/analytics.js",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "script",
+   "expect": "either"
+  },
+  {
+   "url": "https://openstreetmap.org/analytics.js",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "media",
+   "expect": "either"
+  },
+  {
+   "url": "https://openstreetmap.org/analytics.js",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "ping",
+   "expect": "either"
+  },
+  {
+   "url": "https://openstreetmap.org/pixel.gif",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "stylesheet",
+   "expect": "either"
+  },
+  {
+   "url": "https://openstreetmap.org/beacon",
+   "sourceUrl": "https://archive.org/article",
+   "resourceType": "font",
+   "expect": "either"
+  },
+  {
+   "url": "https://gnu.org/track?id=1",
+   "sourceUrl": "https://debian.org/article",
+   "resourceType": "font",
+   "expect": "either"
+  },
+  {
+   "url": "https://gnu.org/analytics.js",
+   "sourceUrl": "https://archive.org/article",
+   "resourceType": "font",
+   "expect": "either"
+  },
+  {
+   "url": "https://gnu.org/collect?v=2",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "font",
+   "expect": "either"
+  },
+  {
+   "url": "https://gnu.org/telemetry",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "font",
+   "expect": "either"
+  },
+  {
+   "url": "https://gnu.org/beacon",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "font",
+   "expect": "either"
+  },
+  {
+   "url": "https://debian.org/beacon",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "sub_frame",
+   "expect": "either"
+  },
+  {
+   "url": "https://debian.org/telemetry",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "stylesheet",
+   "expect": "either"
+  },
+  {
+   "url": "https://debian.org/pixel.gif",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "sub_frame",
+   "expect": "either"
+  },
+  {
+   "url": "https://debian.org/collect?v=2",
+   "sourceUrl": "https://mozilla.org/article",
+   "resourceType": "script",
+   "expect": "either"
+  },
+  {
+   "url": "https://debian.org/collect?v=2",
+   "sourceUrl": "https://archive.org/article",
+   "resourceType": "script",
+   "expect": "either"
+  },
+  {
+   "url": "https://github.com/index.html",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "font",
+   "expect": "allow"
+  },
+  {
+   "url": "https://openstreetmap.org/",
+   "sourceUrl": "https://github.com/article",
+   "resourceType": "stylesheet",
+   "expect": "allow"
+  },
+  {
+   "url": "https://mozilla.org/favicon.ico",
+   "sourceUrl": "https://github.com/article",
+   "resourceType": "sub_frame",
+   "expect": "allow"
+  },
+  {
+   "url": "https://pixelart.example.net/favicon.ico",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "script",
+   "expect": "allow"
+  },
+  {
+   "url": "https://readspace.example.io/api/v1/items",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "stylesheet",
+   "expect": "allow"
+  },
+  {
+   "url": "https://github.com/static/app.js",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "sub_frame",
+   "expect": "allow"
+  },
+  {
+   "url": "https://readspace.example.io/static/app.js",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "stylesheet",
+   "expect": "allow"
+  },
+  {
+   "url": "https://github.com/api/v1/items",
+   "sourceUrl": "https://debian.org/article",
+   "resourceType": "script",
+   "expect": "allow"
+  },
+  {
+   "url": "https://segment.io/sdk.js",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "media",
+   "expect": "block"
+  },
+  {
+   "url": "https://mozilla.org/favicon.ico",
+   "sourceUrl": "https://mozilla.org/article",
+   "resourceType": "script",
+   "expect": "allow"
+  },
+  {
+   "url": "https://adelaide.example.au/assets/logo.svg",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "script",
+   "expect": "allow"
+  },
+  {
+   "url": "https://branch.io/pixel.gif",
+   "sourceUrl": "https://debian.org/article",
+   "resourceType": "ping",
+   "expect": "block"
+  },
+  {
+   "url": "https://adservice.google.com/ads/banner.js",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "image",
+   "expect": "block"
+  },
+  {
+   "url": "https://python.org/",
+   "sourceUrl": "https://debian.org/article",
+   "resourceType": "xhr",
+   "expect": "allow"
+  },
+  {
+   "url": "https://adelaide.example.au/static/app.js",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "xhr",
+   "expect": "allow"
+  },
+  {
+   "url": "https://amazon-adsystem.com/sdk.js",
+   "sourceUrl": "https://archive.org/article",
+   "resourceType": "image",
+   "expect": "block"
+  },
+  {
+   "url": "https://criteo.com/track?id=1",
+   "sourceUrl": "https://debian.org/article",
+   "resourceType": "ping",
+   "expect": "block"
+  },
+  {
+   "url": "https://scorecardresearch.com/gpt.js",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "ping",
+   "expect": "block"
+  },
+  {
+   "url": "https://trackside.example.com/favicon.ico",
+   "sourceUrl": "https://github.com/article",
+   "resourceType": "media",
+   "expect": "allow"
+  },
+  {
+   "url": "https://openstreetmap.org/assets/logo.svg",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "image",
+   "expect": "allow"
+  },
+  {
+   "url": "https://archive.org/api/v1/items",
+   "sourceUrl": "https://archive.org/article",
+   "resourceType": "script",
+   "expect": "allow"
+  },
+  {
+   "url": "https://openstreetmap.org/static/app.js",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "sub_frame",
+   "expect": "allow"
+  },
+  {
+   "url": "https://everesttech.net/track?id=1",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "script",
+   "expect": "block"
+  },
+  {
+   "url": "https://openstreetmap.org/",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "script",
+   "expect": "allow"
+  },
+  {
+   "url": "https://github.com/index.html",
+   "sourceUrl": "https://mozilla.org/article",
+   "resourceType": "sub_frame",
+   "expect": "allow"
+  },
+  {
+   "url": "https://openstreetmap.org/assets/logo.svg",
+   "sourceUrl": "https://mozilla.org/article",
+   "resourceType": "sub_frame",
+   "expect": "allow"
+  },
+  {
+   "url": "https://adventure.example.com/api/v1/items",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "sub_frame",
+   "expect": "allow"
+  },
+  {
+   "url": "https://readspace.example.io/favicon.ico",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "ping",
+   "expect": "allow"
+  },
+  {
+   "url": "https://example.com/index.html",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "stylesheet",
+   "expect": "allow"
+  },
+  {
+   "url": "https://gnu.org/",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "media",
+   "expect": "allow"
+  },
+  {
+   "url": "https://outbrain.com/ads/banner.js",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "ping",
+   "expect": "block"
+  },
+  {
+   "url": "https://quantserve.com/beacon",
+   "sourceUrl": "https://debian.org/article",
+   "resourceType": "media",
+   "expect": "block"
+  },
+  {
+   "url": "https://everesttech.net/beacon",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "script",
+   "expect": "block"
+  },
+  {
+   "url": "https://adelaide.example.au/index.html",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "media",
+   "expect": "allow"
+  },
+  {
+   "url": "https://adsrvr.org/ads/banner.js",
+   "sourceUrl": "https://mozilla.org/article",
+   "resourceType": "sub_frame",
+   "expect": "block"
+  },
+  {
+   "url": "https://pixelart.example.net/static/app.js",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "script",
+   "expect": "allow"
+  },
+  {
+   "url": "https://openstreetmap.org/api/v1/items",
+   "sourceUrl": "https://debian.org/article",
+   "resourceType": "xhr",
+   "expect": "allow"
+  },
+  {
+   "url": "https://google-analytics.com/track?id=1",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "script",
+   "expect": "block"
+  },
+  {
+   "url": "https://adamspolls.example.uk/style.css",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "media",
+   "expect": "allow"
+  },
+  {
+   "url": "https://metrics-handbook.example.org/static/app.js",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "ping",
+   "expect": "allow"
+  },
+  {
+   "url": "https://adelaide.example.au/style.css",
+   "sourceUrl": "https://github.com/article",
+   "resourceType": "script",
+   "expect": "allow"
+  },
+  {
+   "url": "https://example.com/assets/logo.svg",
+   "sourceUrl": "https://archive.org/article",
+   "resourceType": "media",
+   "expect": "allow"
+  },
+  {
+   "url": "https://moatads.com/collect?v=2",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "image",
+   "expect": "block"
+  },
+  {
+   "url": "https://adjust.com/pixel.gif",
+   "sourceUrl": "https://github.com/article",
+   "resourceType": "font",
+   "expect": "block"
+  },
+  {
+   "url": "https://github.com/api/v1/items",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "font",
+   "expect": "allow"
+  },
+  {
+   "url": "https://example.com/index.html",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "stylesheet",
+   "expect": "allow"
+  },
+  {
+   "url": "https://pixelart.example.net/index.html",
+   "sourceUrl": "https://archive.org/article",
+   "resourceType": "media",
+   "expect": "allow"
+  },
+  {
+   "url": "https://archive.org/favicon.ico",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "media",
+   "expect": "allow"
+  },
+  {
+   "url": "https://wikipedia.org/api/v1/items",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "ping",
+   "expect": "allow"
+  },
+  {
+   "url": "https://kernel.org/index.html",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "script",
+   "expect": "allow"
+  },
+  {
+   "url": "https://hotjar.com/ads/banner.js",
+   "sourceUrl": "https://mozilla.org/article",
+   "resourceType": "stylesheet",
+   "expect": "block"
+  },
+  {
+   "url": "https://outbrain.com/pixel.gif",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "ping",
+   "expect": "block"
+  },
+  {
+   "url": "https://mixpanel.com/sdk.js",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "xhr",
+   "expect": "block"
+  },
+  {
+   "url": "https://debian.org/assets/logo.svg",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "sub_frame",
+   "expect": "allow"
+  },
+  {
+   "url": "https://archive.org/",
+   "sourceUrl": "https://archive.org/article",
+   "resourceType": "xhr",
+   "expect": "allow"
+  },
+  {
+   "url": "https://2mdn.net/sdk.js",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "media",
+   "expect": "block"
+  },
+  {
+   "url": "https://openx.net/sdk.js",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "ping",
+   "expect": "block"
+  },
+  {
+   "url": "https://adsrvr.org/track?id=1",
+   "sourceUrl": "https://github.com/article",
+   "resourceType": "media",
+   "expect": "block"
+  },
+  {
+   "url": "https://github.com/favicon.ico",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "script",
+   "expect": "allow"
+  },
+  {
+   "url": "https://metrics-handbook.example.org/api/v1/items",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "ping",
+   "expect": "allow"
+  },
+  {
+   "url": "https://segment.io/pixel.gif",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "font",
+   "expect": "block"
+  },
+  {
+   "url": "https://archive.org/assets/logo.svg",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "media",
+   "expect": "allow"
+  },
+  {
+   "url": "https://pubmatic.com/ads/banner.js",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "ping",
+   "expect": "block"
+  },
+  {
+   "url": "https://openstreetmap.org/index.html",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "stylesheet",
+   "expect": "allow"
+  },
+  {
+   "url": "https://googletagmanager.com/beacon",
+   "sourceUrl": "https://debian.org/article",
+   "resourceType": "stylesheet",
+   "expect": "block"
+  },
+  {
+   "url": "https://adservice.google.com/pixel.gif",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "media",
+   "expect": "block"
+  },
+  {
+   "url": "https://adventure.example.com/api/v1/items",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "font",
+   "expect": "allow"
+  },
+  {
+   "url": "https://badminton.example.org/index.html",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "script",
+   "expect": "allow"
+  },
+  {
+   "url": "https://adventure.example.com/",
+   "sourceUrl": "https://github.com/article",
+   "resourceType": "xhr",
+   "expect": "allow"
+  },
+  {
+   "url": "https://trackside.example.com/assets/logo.svg",
+   "sourceUrl": "https://github.com/article",
+   "resourceType": "sub_frame",
+   "expect": "allow"
+  },
+  {
+   "url": "https://trackside.example.com/",
+   "sourceUrl": "https://archive.org/article",
+   "resourceType": "script",
+   "expect": "allow"
+  },
+  {
+   "url": "https://debian.org/",
+   "sourceUrl": "https://debian.org/article",
+   "resourceType": "ping",
+   "expect": "allow"
+  },
+  {
+   "url": "https://analytics-tutorial.example.org/static/app.js",
+   "sourceUrl": "https://archive.org/article",
+   "resourceType": "ping",
+   "expect": "allow"
+  },
+  {
+   "url": "https://archive.org/style.css",
+   "sourceUrl": "https://mozilla.org/article",
+   "resourceType": "xhr",
+   "expect": "allow"
+  },
+  {
+   "url": "https://analytics-tutorial.example.org/",
+   "sourceUrl": "https://debian.org/article",
+   "resourceType": "xhr",
+   "expect": "allow"
+  },
+  {
+   "url": "https://python.org/api/v1/items",
+   "sourceUrl": "https://github.com/article",
+   "resourceType": "font",
+   "expect": "allow"
+  },
+  {
+   "url": "https://debian.org/api/v1/items",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "media",
+   "expect": "allow"
+  },
+  {
+   "url": "https://adsrvr.org/track?id=1",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "stylesheet",
+   "expect": "block"
+  },
+  {
+   "url": "https://archive.org/",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "sub_frame",
+   "expect": "allow"
+  },
+  {
+   "url": "https://casalemedia.com/pixel.gif",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "image",
+   "expect": "block"
+  },
+  {
+   "url": "https://demdex.net/pixel.gif",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "font",
+   "expect": "block"
+  },
+  {
+   "url": "https://google-analytics.com/ads/banner.js",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "stylesheet",
+   "expect": "block"
+  },
+  {
+   "url": "https://amazon-adsystem.com/sdk.js",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "stylesheet",
+   "expect": "block"
+  },
+  {
+   "url": "https://openx.net/pixel.gif",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "ping",
+   "expect": "block"
+  },
+  {
+   "url": "https://openstreetmap.org/api/v1/items",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "image",
+   "expect": "allow"
+  },
+  {
+   "url": "https://kernel.org/",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "stylesheet",
+   "expect": "allow"
+  },
+  {
+   "url": "https://mixpanel.com/sdk.js",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "stylesheet",
+   "expect": "block"
+  },
+  {
+   "url": "https://wikipedia.org/static/app.js",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "image",
+   "expect": "allow"
+  },
+  {
+   "url": "https://gradient.example.dev/assets/logo.svg",
+   "sourceUrl": "https://debian.org/article",
+   "resourceType": "image",
+   "expect": "allow"
+  },
+  {
+   "url": "https://example.com/favicon.ico",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "media",
+   "expect": "allow"
+  },
+  {
+   "url": "https://archive.org/assets/logo.svg",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "sub_frame",
+   "expect": "allow"
+  },
+  {
+   "url": "https://adventure.example.com/api/v1/items",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "script",
+   "expect": "allow"
+  },
+  {
+   "url": "https://trackside.example.com/index.html",
+   "sourceUrl": "https://debian.org/article",
+   "resourceType": "image",
+   "expect": "allow"
+  },
+  {
+   "url": "https://debian.org/static/app.js",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "script",
+   "expect": "allow"
+  },
+  {
+   "url": "https://googletagmanager.com/sdk.js",
+   "sourceUrl": "https://debian.org/article",
+   "resourceType": "stylesheet",
+   "expect": "block"
+  },
+  {
+   "url": "https://archive.org/api/v1/items",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "ping",
+   "expect": "allow"
+  },
+  {
+   "url": "https://everesttech.net/gpt.js",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "sub_frame",
+   "expect": "block"
+  },
+  {
+   "url": "https://debian.org/",
+   "sourceUrl": "https://github.com/article",
+   "resourceType": "image",
+   "expect": "allow"
+  },
+  {
+   "url": "https://debian.org/",
+   "sourceUrl": "https://debian.org/article",
+   "resourceType": "font",
+   "expect": "allow"
+  },
+  {
+   "url": "https://openx.net/pixel.gif",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "media",
+   "expect": "block"
+  },
+  {
+   "url": "https://openstreetmap.org/favicon.ico",
+   "sourceUrl": "https://debian.org/article",
+   "resourceType": "xhr",
+   "expect": "allow"
+  },
+  {
+   "url": "https://pixelart.example.net/style.css",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "xhr",
+   "expect": "allow"
+  },
+  {
+   "url": "https://connect.facebook.net/gpt.js",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "script",
+   "expect": "block"
+  },
+  {
+   "url": "https://taboola.com/gpt.js",
+   "sourceUrl": "https://github.com/article",
+   "resourceType": "sub_frame",
+   "expect": "block"
+  },
+  {
+   "url": "https://python.org/static/app.js",
+   "sourceUrl": "https://mozilla.org/article",
+   "resourceType": "sub_frame",
+   "expect": "allow"
+  },
+  {
+   "url": "https://gradient.example.dev/index.html",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "image",
+   "expect": "allow"
+  },
+  {
+   "url": "https://github.com/index.html",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "script",
+   "expect": "allow"
+  },
+  {
+   "url": "https://debian.org/api/v1/items",
+   "sourceUrl": "https://debian.org/article",
+   "resourceType": "font",
+   "expect": "allow"
+  },
+  {
+   "url": "https://example.com/favicon.ico",
+   "sourceUrl": "https://github.com/article",
+   "resourceType": "ping",
+   "expect": "allow"
+  },
+  {
+   "url": "https://branch.io/beacon",
+   "sourceUrl": "https://github.com/article",
+   "resourceType": "stylesheet",
+   "expect": "block"
+  },
+  {
+   "url": "https://debian.org/static/app.js",
+   "sourceUrl": "https://mozilla.org/article",
+   "resourceType": "stylesheet",
+   "expect": "allow"
+  },
+  {
+   "url": "https://taboola.com/gpt.js",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "sub_frame",
+   "expect": "block"
+  },
+  {
+   "url": "https://archive.org/",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "stylesheet",
+   "expect": "allow"
+  },
+  {
+   "url": "https://branch.io/collect?v=2",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "image",
+   "expect": "block"
+  },
+  {
+   "url": "https://connect.facebook.net/sdk.js",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "script",
+   "expect": "block"
+  },
+  {
+   "url": "https://openstreetmap.org/api/v1/items",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "script",
+   "expect": "allow"
+  },
+  {
+   "url": "https://archive.org/",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "font",
+   "expect": "allow"
+  },
+  {
+   "url": "https://archive.org/style.css",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "font",
+   "expect": "allow"
+  },
+  {
+   "url": "https://adamspolls.example.uk/assets/logo.svg",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "ping",
+   "expect": "allow"
+  },
+  {
+   "url": "https://analytics-tutorial.example.org/api/v1/items",
+   "sourceUrl": "https://github.com/article",
+   "resourceType": "media",
+   "expect": "allow"
+  },
+  {
+   "url": "https://archive.org/style.css",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "xhr",
+   "expect": "allow"
+  },
+  {
+   "url": "https://openstreetmap.org/static/app.js",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "stylesheet",
+   "expect": "allow"
+  },
+  {
+   "url": "https://badminton.example.org/favicon.ico",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "xhr",
+   "expect": "allow"
+  },
+  {
+   "url": "https://metrics-handbook.example.org/style.css",
+   "sourceUrl": "https://archive.org/article",
+   "resourceType": "script",
+   "expect": "allow"
+  },
+  {
+   "url": "https://pixelart.example.net/api/v1/items",
+   "sourceUrl": "https://archive.org/article",
+   "resourceType": "image",
+   "expect": "allow"
+  },
+  {
+   "url": "https://adjust.com/ads/banner.js",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "stylesheet",
+   "expect": "block"
+  },
+  {
+   "url": "https://chartbeat.com/ads/banner.js",
+   "sourceUrl": "https://github.com/article",
+   "resourceType": "stylesheet",
+   "expect": "block"
+  },
+  {
+   "url": "https://kernel.org/api/v1/items",
+   "sourceUrl": "https://debian.org/article",
+   "resourceType": "stylesheet",
+   "expect": "allow"
+  },
+  {
+   "url": "https://appsflyer.com/track?id=1",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "sub_frame",
+   "expect": "block"
+  },
+  {
+   "url": "https://python.org/assets/logo.svg",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "sub_frame",
+   "expect": "allow"
+  },
+  {
+   "url": "https://chartbeat.com/pixel.gif",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "xhr",
+   "expect": "block"
+  },
+  {
+   "url": "https://adelaide.example.au/api/v1/items",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "xhr",
+   "expect": "allow"
+  },
+  {
+   "url": "https://mixpanel.com/sdk.js",
+   "sourceUrl": "https://archive.org/article",
+   "resourceType": "media",
+   "expect": "block"
+  },
+  {
+   "url": "https://gradient.example.dev/static/app.js",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "sub_frame",
+   "expect": "allow"
+  },
+  {
+   "url": "https://outbrain.com/pixel.gif",
+   "sourceUrl": "https://archive.org/article",
+   "resourceType": "stylesheet",
+   "expect": "block"
+  },
+  {
+   "url": "https://amazon-adsystem.com/beacon",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "sub_frame",
+   "expect": "block"
+  },
+  {
+   "url": "https://github.com/api/v1/items",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "image",
+   "expect": "allow"
+  },
+  {
+   "url": "https://gnu.org/api/v1/items",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "script",
+   "expect": "allow"
+  },
+  {
+   "url": "https://adelaide.example.au/index.html",
+   "sourceUrl": "https://mozilla.org/article",
+   "resourceType": "xhr",
+   "expect": "allow"
+  },
+  {
+   "url": "https://readspace.example.io/style.css",
+   "sourceUrl": "https://mozilla.org/article",
+   "resourceType": "script",
+   "expect": "allow"
+  },
+  {
+   "url": "https://adelaide.example.au/static/app.js",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "ping",
+   "expect": "allow"
+  },
+  {
+   "url": "https://adelaide.example.au/assets/logo.svg",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "font",
+   "expect": "allow"
+  },
+  {
+   "url": "https://pixelart.example.net/favicon.ico",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "ping",
+   "expect": "allow"
+  },
+  {
+   "url": "https://wikipedia.org/static/app.js",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "script",
+   "expect": "allow"
+  },
+  {
+   "url": "https://example.com/index.html",
+   "sourceUrl": "https://debian.org/article",
+   "resourceType": "sub_frame",
+   "expect": "allow"
+  },
+  {
+   "url": "https://quantserve.com/collect?v=2",
+   "sourceUrl": "https://github.com/article",
+   "resourceType": "sub_frame",
+   "expect": "block"
+  },
+  {
+   "url": "https://gnu.org/assets/logo.svg",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "xhr",
+   "expect": "allow"
+  },
+  {
+   "url": "https://bluekai.com/gpt.js",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "ping",
+   "expect": "block"
+  },
+  {
+   "url": "https://scorecardresearch.com/gpt.js",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "image",
+   "expect": "block"
+  },
+  {
+   "url": "https://googletagmanager.com/pixel.gif",
+   "sourceUrl": "https://archive.org/article",
+   "resourceType": "xhr",
+   "expect": "block"
+  },
+  {
+   "url": "https://bluekai.com/sdk.js",
+   "sourceUrl": "https://mozilla.org/article",
+   "resourceType": "media",
+   "expect": "block"
+  },
+  {
+   "url": "https://2mdn.net/beacon",
+   "sourceUrl": "https://github.com/article",
+   "resourceType": "image",
+   "expect": "block"
+  },
+  {
+   "url": "https://example.com/assets/logo.svg",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "image",
+   "expect": "allow"
+  },
+  {
+   "url": "https://pixelart.example.net/style.css",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "font",
+   "expect": "allow"
+  },
+  {
+   "url": "https://archive.org/style.css",
+   "sourceUrl": "https://github.com/article",
+   "resourceType": "image",
+   "expect": "allow"
+  },
+  {
+   "url": "https://github.com/assets/logo.svg",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "image",
+   "expect": "allow"
+  },
+  {
+   "url": "https://trackside.example.com/favicon.ico",
+   "sourceUrl": "https://debian.org/article",
+   "resourceType": "xhr",
+   "expect": "allow"
+  },
+  {
+   "url": "https://openstreetmap.org/",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "image",
+   "expect": "allow"
+  },
+  {
+   "url": "https://amazon-adsystem.com/pixel.gif",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "xhr",
+   "expect": "block"
+  },
+  {
+   "url": "https://2mdn.net/beacon",
+   "sourceUrl": "https://debian.org/article",
+   "resourceType": "stylesheet",
+   "expect": "block"
+  },
+  {
+   "url": "https://debian.org/style.css",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "ping",
+   "expect": "allow"
+  },
+  {
+   "url": "https://metrics-handbook.example.org/favicon.ico",
+   "sourceUrl": "https://debian.org/article",
+   "resourceType": "font",
+   "expect": "allow"
+  },
+  {
+   "url": "https://github.com/static/app.js",
+   "sourceUrl": "https://archive.org/article",
+   "resourceType": "xhr",
+   "expect": "allow"
+  },
+  {
+   "url": "https://gnu.org/index.html",
+   "sourceUrl": "https://mozilla.org/article",
+   "resourceType": "stylesheet",
+   "expect": "allow"
+  },
+  {
+   "url": "https://rubiconproject.com/collect?v=2",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "ping",
+   "expect": "block"
+  },
+  {
+   "url": "https://openstreetmap.org/style.css",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "media",
+   "expect": "allow"
+  },
+  {
+   "url": "https://badminton.example.org/api/v1/items",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "stylesheet",
+   "expect": "allow"
+  },
+  {
+   "url": "https://kernel.org/favicon.ico",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "sub_frame",
+   "expect": "allow"
+  },
+  {
+   "url": "https://openstreetmap.org/static/app.js",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "sub_frame",
+   "expect": "allow"
+  },
+  {
+   "url": "https://demdex.net/gpt.js",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "image",
+   "expect": "block"
+  },
+  {
+   "url": "https://taboola.com/collect?v=2",
+   "sourceUrl": "https://github.com/article",
+   "resourceType": "media",
+   "expect": "block"
+  },
+  {
+   "url": "https://debian.org/",
+   "sourceUrl": "https://github.com/article",
+   "resourceType": "sub_frame",
+   "expect": "allow"
+  },
+  {
+   "url": "https://gnu.org/api/v1/items",
+   "sourceUrl": "https://mozilla.org/article",
+   "resourceType": "ping",
+   "expect": "allow"
+  },
+  {
+   "url": "https://gnu.org/index.html",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "font",
+   "expect": "allow"
+  },
+  {
+   "url": "https://wikipedia.org/index.html",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "sub_frame",
+   "expect": "allow"
+  },
+  {
+   "url": "https://googlesyndication.com/collect?v=2",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "font",
+   "expect": "block"
+  },
+  {
+   "url": "https://analytics-tutorial.example.org/favicon.ico",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "script",
+   "expect": "allow"
+  },
+  {
+   "url": "https://archive.org/static/app.js",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "xhr",
+   "expect": "allow"
+  },
+  {
+   "url": "https://python.org/favicon.ico",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "font",
+   "expect": "allow"
+  },
+  {
+   "url": "https://github.com/index.html",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "image",
+   "expect": "allow"
+  },
+  {
+   "url": "https://wikipedia.org/api/v1/items",
+   "sourceUrl": "https://github.com/article",
+   "resourceType": "ping",
+   "expect": "allow"
+  },
+  {
+   "url": "https://mozilla.org/",
+   "sourceUrl": "https://github.com/article",
+   "resourceType": "image",
+   "expect": "allow"
+  },
+  {
+   "url": "https://archive.org/",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "stylesheet",
+   "expect": "allow"
+  },
+  {
+   "url": "https://2mdn.net/ads/banner.js",
+   "sourceUrl": "https://github.com/article",
+   "resourceType": "script",
+   "expect": "block"
+  },
+  {
+   "url": "https://python.org/favicon.ico",
+   "sourceUrl": "https://mozilla.org/article",
+   "resourceType": "script",
+   "expect": "allow"
+  },
+  {
+   "url": "https://example.com/assets/logo.svg",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "media",
+   "expect": "allow"
+  },
+  {
+   "url": "https://connect.facebook.net/track?id=1",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "sub_frame",
+   "expect": "block"
+  },
+  {
+   "url": "https://metrics-handbook.example.org/api/v1/items",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "sub_frame",
+   "expect": "allow"
+  },
+  {
+   "url": "https://rubiconproject.com/sdk.js",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "ping",
+   "expect": "block"
+  },
+  {
+   "url": "https://archive.org/static/app.js",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "stylesheet",
+   "expect": "allow"
+  },
+  {
+   "url": "https://gnu.org/api/v1/items",
+   "sourceUrl": "https://mozilla.org/article",
+   "resourceType": "sub_frame",
+   "expect": "allow"
+  },
+  {
+   "url": "https://everesttech.net/pixel.gif",
+   "sourceUrl": "https://archive.org/article",
+   "resourceType": "sub_frame",
+   "expect": "block"
+  },
+  {
+   "url": "https://chartbeat.com/pixel.gif",
+   "sourceUrl": "https://github.com/article",
+   "resourceType": "script",
+   "expect": "block"
+  },
+  {
+   "url": "https://demdex.net/sdk.js",
+   "sourceUrl": "https://debian.org/article",
+   "resourceType": "media",
+   "expect": "block"
+  },
+  {
+   "url": "https://python.org/static/app.js",
+   "sourceUrl": "https://archive.org/article",
+   "resourceType": "script",
+   "expect": "allow"
+  },
+  {
+   "url": "https://criteo.com/sdk.js",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "ping",
+   "expect": "block"
+  },
+  {
+   "url": "https://everesttech.net/pixel.gif",
+   "sourceUrl": "https://mozilla.org/article",
+   "resourceType": "script",
+   "expect": "block"
+  },
+  {
+   "url": "https://mozilla.org/index.html",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "font",
+   "expect": "allow"
+  },
+  {
+   "url": "https://example.com/favicon.ico",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "image",
+   "expect": "allow"
+  },
+  {
+   "url": "https://criteo.com/track?id=1",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "font",
+   "expect": "block"
+  },
+  {
+   "url": "https://pubmatic.com/ads/banner.js",
+   "sourceUrl": "https://archive.org/article",
+   "resourceType": "sub_frame",
+   "expect": "block"
+  },
+  {
+   "url": "https://connect.facebook.net/track?id=1",
+   "sourceUrl": "https://archive.org/article",
+   "resourceType": "image",
+   "expect": "block"
+  },
+  {
+   "url": "https://example.com/api/v1/items",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "xhr",
+   "expect": "allow"
+  },
+  {
+   "url": "https://amazon-adsystem.com/collect?v=2",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "font",
+   "expect": "block"
+  },
+  {
+   "url": "https://analytics-tutorial.example.org/favicon.ico",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "sub_frame",
+   "expect": "allow"
+  },
+  {
+   "url": "https://pubmatic.com/ads/banner.js",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "font",
+   "expect": "block"
+  },
+  {
+   "url": "https://criteo.com/ads/banner.js",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "stylesheet",
+   "expect": "block"
+  },
+  {
+   "url": "https://criteo.com/pixel.gif",
+   "sourceUrl": "https://debian.org/article",
+   "resourceType": "sub_frame",
+   "expect": "block"
+  },
+  {
+   "url": "https://kernel.org/",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "stylesheet",
+   "expect": "allow"
+  },
+  {
+   "url": "https://debian.org/index.html",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "media",
+   "expect": "allow"
+  },
+  {
+   "url": "https://pubmatic.com/collect?v=2",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "script",
+   "expect": "block"
+  },
+  {
+   "url": "https://kernel.org/assets/logo.svg",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "image",
+   "expect": "allow"
+  },
+  {
+   "url": "https://analytics-tutorial.example.org/index.html",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "image",
+   "expect": "allow"
+  },
+  {
+   "url": "https://adelaide.example.au/",
+   "sourceUrl": "https://debian.org/article",
+   "resourceType": "script",
+   "expect": "allow"
+  },
+  {
+   "url": "https://kernel.org/static/app.js",
+   "sourceUrl": "https://mozilla.org/article",
+   "resourceType": "media",
+   "expect": "allow"
+  },
+  {
+   "url": "https://debian.org/api/v1/items",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "sub_frame",
+   "expect": "allow"
+  },
+  {
+   "url": "https://archive.org/assets/logo.svg",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "sub_frame",
+   "expect": "allow"
+  },
+  {
+   "url": "https://example.com/assets/logo.svg",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "media",
+   "expect": "allow"
+  },
+  {
+   "url": "https://kernel.org/index.html",
+   "sourceUrl": "https://github.com/article",
+   "resourceType": "image",
+   "expect": "allow"
+  },
+  {
+   "url": "https://mixpanel.com/beacon",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "script",
+   "expect": "block"
+  },
+  {
+   "url": "https://bluekai.com/track?id=1",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "script",
+   "expect": "block"
+  },
+  {
+   "url": "https://branch.io/collect?v=2",
+   "sourceUrl": "https://archive.org/article",
+   "resourceType": "image",
+   "expect": "block"
+  },
+  {
+   "url": "https://moatads.com/sdk.js",
+   "sourceUrl": "https://mozilla.org/article",
+   "resourceType": "font",
+   "expect": "block"
+  },
+  {
+   "url": "https://gradient.example.dev/",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "ping",
+   "expect": "allow"
+  },
+  {
+   "url": "https://python.org/favicon.ico",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "sub_frame",
+   "expect": "allow"
+  },
+  {
+   "url": "https://python.org/favicon.ico",
+   "sourceUrl": "https://debian.org/article",
+   "resourceType": "xhr",
+   "expect": "allow"
+  },
+  {
+   "url": "https://analytics-tutorial.example.org/static/app.js",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "media",
+   "expect": "allow"
+  },
+  {
+   "url": "https://segment.io/track?id=1",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "image",
+   "expect": "block"
+  },
+  {
+   "url": "https://doubleclick.net/pixel.gif",
+   "sourceUrl": "https://mozilla.org/article",
+   "resourceType": "stylesheet",
+   "expect": "block"
+  },
+  {
+   "url": "https://adservice.google.com/ads/banner.js",
+   "sourceUrl": "https://archive.org/article",
+   "resourceType": "font",
+   "expect": "block"
+  },
+  {
+   "url": "https://doubleclick.net/ads/banner.js",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "ping",
+   "expect": "block"
+  },
+  {
+   "url": "https://branch.io/collect?v=2",
+   "sourceUrl": "https://archive.org/article",
+   "resourceType": "xhr",
+   "expect": "block"
+  },
+  {
+   "url": "https://analytics-tutorial.example.org/favicon.ico",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "font",
+   "expect": "allow"
+  },
+  {
+   "url": "https://mixpanel.com/pixel.gif",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "ping",
+   "expect": "block"
+  },
+  {
+   "url": "https://chartbeat.com/track?id=1",
+   "sourceUrl": "https://github.com/article",
+   "resourceType": "sub_frame",
+   "expect": "block"
+  },
+  {
+   "url": "https://archive.org/style.css",
+   "sourceUrl": "https://mozilla.org/article",
+   "resourceType": "stylesheet",
+   "expect": "allow"
+  },
+  {
+   "url": "https://gradient.example.dev/api/v1/items",
+   "sourceUrl": "https://mozilla.org/article",
+   "resourceType": "font",
+   "expect": "allow"
+  },
+  {
+   "url": "https://mixpanel.com/ads/banner.js",
+   "sourceUrl": "https://github.com/article",
+   "resourceType": "media",
+   "expect": "block"
+  },
+  {
+   "url": "https://metrics-handbook.example.org/",
+   "sourceUrl": "https://github.com/article",
+   "resourceType": "font",
+   "expect": "allow"
+  },
+  {
+   "url": "https://analytics-tutorial.example.org/api/v1/items",
+   "sourceUrl": "https://github.com/article",
+   "resourceType": "font",
+   "expect": "allow"
+  },
+  {
+   "url": "https://2mdn.net/ads/banner.js",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "script",
+   "expect": "block"
+  },
+  {
+   "url": "https://google-analytics.com/beacon",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "xhr",
+   "expect": "block"
+  },
+  {
+   "url": "https://google-analytics.com/track?id=1",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "image",
+   "expect": "block"
+  },
+  {
+   "url": "https://scorecardresearch.com/ads/banner.js",
+   "sourceUrl": "https://mozilla.org/article",
+   "resourceType": "xhr",
+   "expect": "block"
+  },
+  {
+   "url": "https://segment.io/gpt.js",
+   "sourceUrl": "https://github.com/article",
+   "resourceType": "stylesheet",
+   "expect": "block"
+  },
+  {
+   "url": "https://adventure.example.com/static/app.js",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "xhr",
+   "expect": "allow"
+  },
+  {
+   "url": "https://adservice.google.com/gpt.js",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "ping",
+   "expect": "block"
+  },
+  {
+   "url": "https://hotjar.com/beacon",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "font",
+   "expect": "block"
+  },
+  {
+   "url": "https://demdex.net/track?id=1",
+   "sourceUrl": "https://mozilla.org/article",
+   "resourceType": "font",
+   "expect": "block"
+  },
+  {
+   "url": "https://archive.org/style.css",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "image",
+   "expect": "allow"
+  },
+  {
+   "url": "https://doubleclick.net/collect?v=2",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "sub_frame",
+   "expect": "block"
+  },
+  {
+   "url": "https://googlesyndication.com/sdk.js",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "image",
+   "expect": "block"
+  },
+  {
+   "url": "https://badminton.example.org/api/v1/items",
+   "sourceUrl": "https://debian.org/article",
+   "resourceType": "xhr",
+   "expect": "allow"
+  },
+  {
+   "url": "https://trackside.example.com/style.css",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "xhr",
+   "expect": "allow"
+  },
+  {
+   "url": "https://debian.org/favicon.ico",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "media",
+   "expect": "allow"
+  },
+  {
+   "url": "https://adservice.google.com/collect?v=2",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "stylesheet",
+   "expect": "block"
+  },
+  {
+   "url": "https://casalemedia.com/gpt.js",
+   "sourceUrl": "https://mozilla.org/article",
+   "resourceType": "media",
+   "expect": "block"
+  },
+  {
+   "url": "https://2mdn.net/sdk.js",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "font",
+   "expect": "block"
+  },
+  {
+   "url": "https://adventure.example.com/api/v1/items",
+   "sourceUrl": "https://archive.org/article",
+   "resourceType": "xhr",
+   "expect": "allow"
+  },
+  {
+   "url": "https://hotjar.com/track?id=1",
+   "sourceUrl": "https://debian.org/article",
+   "resourceType": "script",
+   "expect": "block"
+  },
+  {
+   "url": "https://github.com/favicon.ico",
+   "sourceUrl": "https://debian.org/article",
+   "resourceType": "stylesheet",
+   "expect": "allow"
+  },
+  {
+   "url": "https://taboola.com/beacon",
+   "sourceUrl": "https://debian.org/article",
+   "resourceType": "media",
+   "expect": "block"
+  },
+  {
+   "url": "https://adnxs.com/ads/banner.js",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "ping",
+   "expect": "block"
+  },
+  {
+   "url": "https://gnu.org/static/app.js",
+   "sourceUrl": "https://archive.org/article",
+   "resourceType": "script",
+   "expect": "allow"
+  },
+  {
+   "url": "https://chartbeat.com/gpt.js",
+   "sourceUrl": "https://mozilla.org/article",
+   "resourceType": "media",
+   "expect": "block"
+  },
+  {
+   "url": "https://mozilla.org/assets/logo.svg",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "stylesheet",
+   "expect": "allow"
+  },
+  {
+   "url": "https://rubiconproject.com/sdk.js",
+   "sourceUrl": "https://mozilla.org/article",
+   "resourceType": "font",
+   "expect": "block"
+  },
+  {
+   "url": "https://metrics-handbook.example.org/static/app.js",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "stylesheet",
+   "expect": "allow"
+  },
+  {
+   "url": "https://casalemedia.com/gpt.js",
+   "sourceUrl": "https://mozilla.org/article",
+   "resourceType": "xhr",
+   "expect": "block"
+  },
+  {
+   "url": "https://mozilla.org/favicon.ico",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "stylesheet",
+   "expect": "allow"
+  },
+  {
+   "url": "https://rubiconproject.com/gpt.js",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "ping",
+   "expect": "block"
+  },
+  {
+   "url": "https://appsflyer.com/sdk.js",
+   "sourceUrl": "https://debian.org/article",
+   "resourceType": "media",
+   "expect": "block"
+  },
+  {
+   "url": "https://criteo.com/collect?v=2",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "script",
+   "expect": "block"
+  },
+  {
+   "url": "https://analytics-tutorial.example.org/static/app.js",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "ping",
+   "expect": "allow"
+  },
+  {
+   "url": "https://wikipedia.org/",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "sub_frame",
+   "expect": "allow"
+  },
+  {
+   "url": "https://archive.org/favicon.ico",
+   "sourceUrl": "https://mozilla.org/article",
+   "resourceType": "stylesheet",
+   "expect": "allow"
+  },
+  {
+   "url": "https://archive.org/static/app.js",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "image",
+   "expect": "allow"
+  },
+  {
+   "url": "https://gradient.example.dev/style.css",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "script",
+   "expect": "allow"
+  },
+  {
+   "url": "https://rubiconproject.com/track?id=1",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "script",
+   "expect": "block"
+  },
+  {
+   "url": "https://readspace.example.io/",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "sub_frame",
+   "expect": "allow"
+  },
+  {
+   "url": "https://connect.facebook.net/track?id=1",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "script",
+   "expect": "block"
+  },
+  {
+   "url": "https://badminton.example.org/style.css",
+   "sourceUrl": "https://mozilla.org/article",
+   "resourceType": "stylesheet",
+   "expect": "allow"
+  },
+  {
+   "url": "https://adsrvr.org/gpt.js",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "xhr",
+   "expect": "block"
+  },
+  {
+   "url": "https://badminton.example.org/index.html",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "image",
+   "expect": "allow"
+  },
+  {
+   "url": "https://scorecardresearch.com/collect?v=2",
+   "sourceUrl": "https://mozilla.org/article",
+   "resourceType": "xhr",
+   "expect": "block"
+  },
+  {
+   "url": "https://gradient.example.dev/assets/logo.svg",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "image",
+   "expect": "allow"
+  },
+  {
+   "url": "https://chartbeat.com/ads/banner.js",
+   "sourceUrl": "https://mozilla.org/article",
+   "resourceType": "media",
+   "expect": "block"
+  },
+  {
+   "url": "https://adventure.example.com/",
+   "sourceUrl": "https://archive.org/article",
+   "resourceType": "image",
+   "expect": "allow"
+  },
+  {
+   "url": "https://taboola.com/ads/banner.js",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "xhr",
+   "expect": "block"
+  },
+  {
+   "url": "https://openstreetmap.org/style.css",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "ping",
+   "expect": "allow"
+  },
+  {
+   "url": "https://scorecardresearch.com/pixel.gif",
+   "sourceUrl": "https://archive.org/article",
+   "resourceType": "script",
+   "expect": "block"
+  },
+  {
+   "url": "https://adamspolls.example.uk/static/app.js",
+   "sourceUrl": "https://github.com/article",
+   "resourceType": "script",
+   "expect": "allow"
+  },
+  {
+   "url": "https://python.org/",
+   "sourceUrl": "https://mozilla.org/article",
+   "resourceType": "ping",
+   "expect": "allow"
+  },
+  {
+   "url": "https://adsrvr.org/beacon",
+   "sourceUrl": "https://archive.org/article",
+   "resourceType": "stylesheet",
+   "expect": "block"
+  },
+  {
+   "url": "https://hotjar.com/sdk.js",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "script",
+   "expect": "block"
+  },
+  {
+   "url": "https://wikipedia.org/static/app.js",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "font",
+   "expect": "allow"
+  },
+  {
+   "url": "https://googletagmanager.com/collect?v=2",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "xhr",
+   "expect": "block"
+  },
+  {
+   "url": "https://adelaide.example.au/",
+   "sourceUrl": "https://debian.org/article",
+   "resourceType": "sub_frame",
+   "expect": "allow"
+  },
+  {
+   "url": "https://kernel.org/favicon.ico",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "xhr",
+   "expect": "allow"
+  },
+  {
+   "url": "https://readspace.example.io/style.css",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "media",
+   "expect": "allow"
+  },
+  {
+   "url": "https://pubmatic.com/collect?v=2",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "image",
+   "expect": "block"
+  },
+  {
+   "url": "https://python.org/style.css",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "ping",
+   "expect": "allow"
+  },
+  {
+   "url": "https://badminton.example.org/assets/logo.svg",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "script",
+   "expect": "allow"
+  },
+  {
+   "url": "https://bluekai.com/gpt.js",
+   "sourceUrl": "https://archive.org/article",
+   "resourceType": "font",
+   "expect": "block"
+  },
+  {
+   "url": "https://github.com/index.html",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "media",
+   "expect": "allow"
+  },
+  {
+   "url": "https://adnxs.com/pixel.gif",
+   "sourceUrl": "https://debian.org/article",
+   "resourceType": "sub_frame",
+   "expect": "block"
+  },
+  {
+   "url": "https://rubiconproject.com/gpt.js",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "sub_frame",
+   "expect": "block"
+  },
+  {
+   "url": "https://kernel.org/favicon.ico",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "media",
+   "expect": "allow"
+  },
+  {
+   "url": "https://mixpanel.com/gpt.js",
+   "sourceUrl": "https://mozilla.org/article",
+   "resourceType": "ping",
+   "expect": "block"
+  },
+  {
+   "url": "https://googlesyndication.com/collect?v=2",
+   "sourceUrl": "https://archive.org/article",
+   "resourceType": "font",
+   "expect": "block"
+  },
+  {
+   "url": "https://openstreetmap.org/",
+   "sourceUrl": "https://github.com/article",
+   "resourceType": "image",
+   "expect": "allow"
+  },
+  {
+   "url": "https://kernel.org/index.html",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "ping",
+   "expect": "allow"
+  },
+  {
+   "url": "https://criteo.com/pixel.gif",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "media",
+   "expect": "block"
+  },
+  {
+   "url": "https://readspace.example.io/static/app.js",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "stylesheet",
+   "expect": "allow"
+  },
+  {
+   "url": "https://python.org/favicon.ico",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "ping",
+   "expect": "allow"
+  },
+  {
+   "url": "https://example.com/assets/logo.svg",
+   "sourceUrl": "https://mozilla.org/article",
+   "resourceType": "stylesheet",
+   "expect": "allow"
+  },
+  {
+   "url": "https://example.com/assets/logo.svg",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "ping",
+   "expect": "allow"
+  },
+  {
+   "url": "https://mozilla.org/static/app.js",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "sub_frame",
+   "expect": "allow"
+  },
+  {
+   "url": "https://rubiconproject.com/ads/banner.js",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "xhr",
+   "expect": "block"
+  },
+  {
+   "url": "https://scorecardresearch.com/beacon",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "xhr",
+   "expect": "block"
+  },
+  {
+   "url": "https://adventure.example.com/api/v1/items",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "media",
+   "expect": "allow"
+  },
+  {
+   "url": "https://taboola.com/track?id=1",
+   "sourceUrl": "https://github.com/article",
+   "resourceType": "ping",
+   "expect": "block"
+  },
+  {
+   "url": "https://mozilla.org/index.html",
+   "sourceUrl": "https://mozilla.org/article",
+   "resourceType": "sub_frame",
+   "expect": "allow"
+  },
+  {
+   "url": "https://github.com/favicon.ico",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "ping",
+   "expect": "allow"
+  },
+  {
+   "url": "https://adamspolls.example.uk/index.html",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "ping",
+   "expect": "allow"
+  },
+  {
+   "url": "https://mozilla.org/favicon.ico",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "ping",
+   "expect": "allow"
+  },
+  {
+   "url": "https://adventure.example.com/assets/logo.svg",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "media",
+   "expect": "allow"
+  },
+  {
+   "url": "https://analytics-tutorial.example.org/style.css",
+   "sourceUrl": "https://mozilla.org/article",
+   "resourceType": "stylesheet",
+   "expect": "allow"
+  },
+  {
+   "url": "https://github.com/assets/logo.svg",
+   "sourceUrl": "https://debian.org/article",
+   "resourceType": "image",
+   "expect": "allow"
+  },
+  {
+   "url": "https://python.org/style.css",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "xhr",
+   "expect": "allow"
+  },
+  {
+   "url": "https://gnu.org/assets/logo.svg",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "media",
+   "expect": "allow"
+  },
+  {
+   "url": "https://2mdn.net/beacon",
+   "sourceUrl": "https://github.com/article",
+   "resourceType": "sub_frame",
+   "expect": "block"
+  },
+  {
+   "url": "https://gradient.example.dev/favicon.ico",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "script",
+   "expect": "allow"
+  },
+  {
+   "url": "https://adelaide.example.au/favicon.ico",
+   "sourceUrl": "https://debian.org/article",
+   "resourceType": "ping",
+   "expect": "allow"
+  },
+  {
+   "url": "https://github.com/",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "image",
+   "expect": "allow"
+  },
+  {
+   "url": "https://bluekai.com/sdk.js",
+   "sourceUrl": "https://github.com/article",
+   "resourceType": "ping",
+   "expect": "block"
+  },
+  {
+   "url": "https://debian.org/api/v1/items",
+   "sourceUrl": "https://archive.org/article",
+   "resourceType": "ping",
+   "expect": "allow"
+  },
+  {
+   "url": "https://github.com/assets/logo.svg",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "script",
+   "expect": "allow"
+  },
+  {
+   "url": "https://adjust.com/collect?v=2",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "sub_frame",
+   "expect": "block"
+  },
+  {
+   "url": "https://github.com/favicon.ico",
+   "sourceUrl": "https://debian.org/article",
+   "resourceType": "media",
+   "expect": "allow"
+  },
+  {
+   "url": "https://gradient.example.dev/api/v1/items",
+   "sourceUrl": "https://mozilla.org/article",
+   "resourceType": "script",
+   "expect": "allow"
+  },
+  {
+   "url": "https://taboola.com/gpt.js",
+   "sourceUrl": "https://github.com/article",
+   "resourceType": "sub_frame",
+   "expect": "block"
+  },
+  {
+   "url": "https://openstreetmap.org/favicon.ico",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "ping",
+   "expect": "allow"
+  },
+  {
+   "url": "https://github.com/index.html",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "stylesheet",
+   "expect": "allow"
+  },
+  {
+   "url": "https://branch.io/gpt.js",
+   "sourceUrl": "https://github.com/article",
+   "resourceType": "xhr",
+   "expect": "block"
+  },
+  {
+   "url": "https://2mdn.net/collect?v=2",
+   "sourceUrl": "https://debian.org/article",
+   "resourceType": "sub_frame",
+   "expect": "block"
+  },
+  {
+   "url": "https://kernel.org/api/v1/items",
+   "sourceUrl": "https://github.com/article",
+   "resourceType": "sub_frame",
+   "expect": "allow"
+  },
+  {
+   "url": "https://openstreetmap.org/favicon.ico",
+   "sourceUrl": "https://mozilla.org/article",
+   "resourceType": "font",
+   "expect": "allow"
+  },
+  {
+   "url": "https://metrics-handbook.example.org/static/app.js",
+   "sourceUrl": "https://mozilla.org/article",
+   "resourceType": "xhr",
+   "expect": "allow"
+  },
+  {
+   "url": "https://chartbeat.com/collect?v=2",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "sub_frame",
+   "expect": "block"
+  },
+  {
+   "url": "https://github.com/style.css",
+   "sourceUrl": "https://debian.org/article",
+   "resourceType": "ping",
+   "expect": "allow"
+  },
+  {
+   "url": "https://analytics-tutorial.example.org/index.html",
+   "sourceUrl": "https://mozilla.org/article",
+   "resourceType": "sub_frame",
+   "expect": "allow"
+  },
+  {
+   "url": "https://readspace.example.io/static/app.js",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "ping",
+   "expect": "allow"
+  },
+  {
+   "url": "https://mozilla.org/static/app.js",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "image",
+   "expect": "allow"
+  },
+  {
+   "url": "https://quantserve.com/track?id=1",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "stylesheet",
+   "expect": "block"
+  },
+  {
+   "url": "https://pixelart.example.net/assets/logo.svg",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "image",
+   "expect": "allow"
+  },
+  {
+   "url": "https://rubiconproject.com/beacon",
+   "sourceUrl": "https://github.com/article",
+   "resourceType": "stylesheet",
+   "expect": "block"
+  },
+  {
+   "url": "https://rubiconproject.com/gpt.js",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "media",
+   "expect": "block"
+  },
+  {
+   "url": "https://readspace.example.io/static/app.js",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "font",
+   "expect": "allow"
+  },
+  {
+   "url": "https://outbrain.com/ads/banner.js",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "script",
+   "expect": "block"
+  },
+  {
+   "url": "https://badminton.example.org/static/app.js",
+   "sourceUrl": "https://archive.org/article",
+   "resourceType": "ping",
+   "expect": "allow"
+  },
+  {
+   "url": "https://example.com/api/v1/items",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "font",
+   "expect": "allow"
+  },
+  {
+   "url": "https://openstreetmap.org/style.css",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "script",
+   "expect": "allow"
+  },
+  {
+   "url": "https://openstreetmap.org/static/app.js",
+   "sourceUrl": "https://debian.org/article",
+   "resourceType": "script",
+   "expect": "allow"
+  },
+  {
+   "url": "https://kernel.org/index.html",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "script",
+   "expect": "allow"
+  },
+  {
+   "url": "https://metrics-handbook.example.org/favicon.ico",
+   "sourceUrl": "https://debian.org/article",
+   "resourceType": "sub_frame",
+   "expect": "allow"
+  },
+  {
+   "url": "https://adnxs.com/ads/banner.js",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "xhr",
+   "expect": "block"
+  },
+  {
+   "url": "https://github.com/",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "stylesheet",
+   "expect": "allow"
+  },
+  {
+   "url": "https://gnu.org/index.html",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "script",
+   "expect": "allow"
+  },
+  {
+   "url": "https://adamspolls.example.uk/assets/logo.svg",
+   "sourceUrl": "https://mozilla.org/article",
+   "resourceType": "image",
+   "expect": "allow"
+  },
+  {
+   "url": "https://scorecardresearch.com/collect?v=2",
+   "sourceUrl": "https://archive.org/article",
+   "resourceType": "media",
+   "expect": "block"
+  },
+  {
+   "url": "https://amazon-adsystem.com/gpt.js",
+   "sourceUrl": "https://mozilla.org/article",
+   "resourceType": "ping",
+   "expect": "block"
+  },
+  {
+   "url": "https://adjust.com/track?id=1",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "ping",
+   "expect": "block"
+  },
+  {
+   "url": "https://2mdn.net/sdk.js",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "media",
+   "expect": "block"
+  },
+  {
+   "url": "https://debian.org/api/v1/items",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "media",
+   "expect": "allow"
+  },
+  {
+   "url": "https://adventure.example.com/style.css",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "image",
+   "expect": "allow"
+  },
+  {
+   "url": "https://debian.org/index.html",
+   "sourceUrl": "https://debian.org/article",
+   "resourceType": "stylesheet",
+   "expect": "allow"
+  },
+  {
+   "url": "https://doubleclick.net/sdk.js",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "script",
+   "expect": "block"
+  },
+  {
+   "url": "https://googletagmanager.com/sdk.js",
+   "sourceUrl": "https://debian.org/article",
+   "resourceType": "font",
+   "expect": "block"
+  },
+  {
+   "url": "https://bluekai.com/gpt.js",
+   "sourceUrl": "https://github.com/article",
+   "resourceType": "script",
+   "expect": "block"
+  },
+  {
+   "url": "https://criteo.com/collect?v=2",
+   "sourceUrl": "https://debian.org/article",
+   "resourceType": "script",
+   "expect": "block"
+  },
+  {
+   "url": "https://gnu.org/static/app.js",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "xhr",
+   "expect": "allow"
+  },
+  {
+   "url": "https://openx.net/collect?v=2",
+   "sourceUrl": "https://github.com/article",
+   "resourceType": "image",
+   "expect": "block"
+  },
+  {
+   "url": "https://metrics-handbook.example.org/",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "sub_frame",
+   "expect": "allow"
+  },
+  {
+   "url": "https://criteo.com/sdk.js",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "stylesheet",
+   "expect": "block"
+  },
+  {
+   "url": "https://doubleclick.net/pixel.gif",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "ping",
+   "expect": "block"
+  },
+  {
+   "url": "https://adjust.com/sdk.js",
+   "sourceUrl": "https://debian.org/article",
+   "resourceType": "font",
+   "expect": "block"
+  },
+  {
+   "url": "https://adjust.com/gpt.js",
+   "sourceUrl": "https://debian.org/article",
+   "resourceType": "media",
+   "expect": "block"
+  },
+  {
+   "url": "https://adventure.example.com/style.css",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "ping",
+   "expect": "allow"
+  },
+  {
+   "url": "https://debian.org/static/app.js",
+   "sourceUrl": "https://mozilla.org/article",
+   "resourceType": "xhr",
+   "expect": "allow"
+  },
+  {
+   "url": "https://github.com/index.html",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "stylesheet",
+   "expect": "allow"
+  },
+  {
+   "url": "https://rubiconproject.com/pixel.gif",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "xhr",
+   "expect": "block"
+  },
+  {
+   "url": "https://analytics-tutorial.example.org/favicon.ico",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "image",
+   "expect": "allow"
+  },
+  {
+   "url": "https://trackside.example.com/favicon.ico",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "media",
+   "expect": "allow"
+  },
+  {
+   "url": "https://example.com/favicon.ico",
+   "sourceUrl": "https://mozilla.org/article",
+   "resourceType": "stylesheet",
+   "expect": "allow"
+  },
+  {
+   "url": "https://openstreetmap.org/static/app.js",
+   "sourceUrl": "https://github.com/article",
+   "resourceType": "xhr",
+   "expect": "allow"
+  },
+  {
+   "url": "https://example.com/style.css",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "stylesheet",
+   "expect": "allow"
+  },
+  {
+   "url": "https://adelaide.example.au/",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "font",
+   "expect": "allow"
+  },
+  {
+   "url": "https://criteo.com/track?id=1",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "font",
+   "expect": "block"
+  },
+  {
+   "url": "https://doubleclick.net/gpt.js",
+   "sourceUrl": "https://github.com/article",
+   "resourceType": "xhr",
+   "expect": "block"
+  },
+  {
+   "url": "https://connect.facebook.net/beacon",
+   "sourceUrl": "https://github.com/article",
+   "resourceType": "font",
+   "expect": "block"
+  },
+  {
+   "url": "https://moatads.com/ads/banner.js",
+   "sourceUrl": "https://github.com/article",
+   "resourceType": "stylesheet",
+   "expect": "block"
+  },
+  {
+   "url": "https://hotjar.com/beacon",
+   "sourceUrl": "https://mozilla.org/article",
+   "resourceType": "script",
+   "expect": "block"
+  },
+  {
+   "url": "https://mozilla.org/style.css",
+   "sourceUrl": "https://debian.org/article",
+   "resourceType": "sub_frame",
+   "expect": "allow"
+  },
+  {
+   "url": "https://everesttech.net/ads/banner.js",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "xhr",
+   "expect": "block"
+  },
+  {
+   "url": "https://wikipedia.org/index.html",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "image",
+   "expect": "allow"
+  },
+  {
+   "url": "https://debian.org/static/app.js",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "xhr",
+   "expect": "allow"
+  },
+  {
+   "url": "https://rubiconproject.com/beacon",
+   "sourceUrl": "https://github.com/article",
+   "resourceType": "font",
+   "expect": "block"
+  },
+  {
+   "url": "https://2mdn.net/collect?v=2",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "xhr",
+   "expect": "block"
+  },
+  {
+   "url": "https://adamspolls.example.uk/style.css",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "ping",
+   "expect": "allow"
+  },
+  {
+   "url": "https://google-analytics.com/track?id=1",
+   "sourceUrl": "https://mozilla.org/article",
+   "resourceType": "sub_frame",
+   "expect": "block"
+  },
+  {
+   "url": "https://wikipedia.org/style.css",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "media",
+   "expect": "allow"
+  },
+  {
+   "url": "https://badminton.example.org/",
+   "sourceUrl": "https://debian.org/article",
+   "resourceType": "media",
+   "expect": "allow"
+  },
+  {
+   "url": "https://mozilla.org/",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "font",
+   "expect": "allow"
+  },
+  {
+   "url": "https://analytics-tutorial.example.org/assets/logo.svg",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "font",
+   "expect": "allow"
+  },
+  {
+   "url": "https://debian.org/api/v1/items",
+   "sourceUrl": "https://debian.org/article",
+   "resourceType": "font",
+   "expect": "allow"
+  },
+  {
+   "url": "https://example.com/style.css",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "media",
+   "expect": "allow"
+  },
+  {
+   "url": "https://python.org/static/app.js",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "ping",
+   "expect": "allow"
+  },
+  {
+   "url": "https://example.com/api/v1/items",
+   "sourceUrl": "https://mozilla.org/article",
+   "resourceType": "font",
+   "expect": "allow"
+  },
+  {
+   "url": "https://adelaide.example.au/favicon.ico",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "sub_frame",
+   "expect": "allow"
+  },
+  {
+   "url": "https://adsrvr.org/beacon",
+   "sourceUrl": "https://archive.org/article",
+   "resourceType": "media",
+   "expect": "block"
+  },
+  {
+   "url": "https://adnxs.com/ads/banner.js",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "script",
+   "expect": "block"
+  },
+  {
+   "url": "https://archive.org/assets/logo.svg",
+   "sourceUrl": "https://debian.org/article",
+   "resourceType": "font",
+   "expect": "allow"
+  },
+  {
+   "url": "https://google-analytics.com/collect?v=2",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "font",
+   "expect": "block"
+  },
+  {
+   "url": "https://bluekai.com/collect?v=2",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "image",
+   "expect": "block"
+  },
+  {
+   "url": "https://readspace.example.io/index.html",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "ping",
+   "expect": "allow"
+  },
+  {
+   "url": "https://debian.org/index.html",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "image",
+   "expect": "allow"
+  },
+  {
+   "url": "https://amazon-adsystem.com/track?id=1",
+   "sourceUrl": "https://debian.org/article",
+   "resourceType": "stylesheet",
+   "expect": "block"
+  },
+  {
+   "url": "https://casalemedia.com/track?id=1",
+   "sourceUrl": "https://github.com/article",
+   "resourceType": "script",
+   "expect": "block"
+  },
+  {
+   "url": "https://adelaide.example.au/style.css",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "xhr",
+   "expect": "allow"
+  },
+  {
+   "url": "https://adjust.com/ads/banner.js",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "font",
+   "expect": "block"
+  },
+  {
+   "url": "https://appsflyer.com/sdk.js",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "ping",
+   "expect": "block"
+  },
+  {
+   "url": "https://example.com/api/v1/items",
+   "sourceUrl": "https://debian.org/article",
+   "resourceType": "ping",
+   "expect": "allow"
+  },
+  {
+   "url": "https://hotjar.com/ads/banner.js",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "ping",
+   "expect": "block"
+  },
+  {
+   "url": "https://mozilla.org/assets/logo.svg",
+   "sourceUrl": "https://debian.org/article",
+   "resourceType": "script",
+   "expect": "allow"
+  },
+  {
+   "url": "https://scorecardresearch.com/track?id=1",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "image",
+   "expect": "block"
+  },
+  {
+   "url": "https://mozilla.org/favicon.ico",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "xhr",
+   "expect": "allow"
+  },
+  {
+   "url": "https://metrics-handbook.example.org/assets/logo.svg",
+   "sourceUrl": "https://debian.org/article",
+   "resourceType": "image",
+   "expect": "allow"
+  },
+  {
+   "url": "https://pubmatic.com/sdk.js",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "ping",
+   "expect": "block"
+  },
+  {
+   "url": "https://outbrain.com/sdk.js",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "script",
+   "expect": "block"
+  },
+  {
+   "url": "https://adnxs.com/pixel.gif",
+   "sourceUrl": "https://github.com/article",
+   "resourceType": "font",
+   "expect": "block"
+  },
+  {
+   "url": "https://bluekai.com/sdk.js",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "xhr",
+   "expect": "block"
+  },
+  {
+   "url": "https://example.com/",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "image",
+   "expect": "allow"
+  },
+  {
+   "url": "https://readspace.example.io/",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "xhr",
+   "expect": "allow"
+  },
+  {
+   "url": "https://taboola.com/beacon",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "sub_frame",
+   "expect": "block"
+  },
+  {
+   "url": "https://readspace.example.io/index.html",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "script",
+   "expect": "allow"
+  },
+  {
+   "url": "https://branch.io/track?id=1",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "xhr",
+   "expect": "block"
+  },
+  {
+   "url": "https://kernel.org/favicon.ico",
+   "sourceUrl": "https://mozilla.org/article",
+   "resourceType": "xhr",
+   "expect": "allow"
+  },
+  {
+   "url": "https://gradient.example.dev/assets/logo.svg",
+   "sourceUrl": "https://archive.org/article",
+   "resourceType": "media",
+   "expect": "allow"
+  },
+  {
+   "url": "https://trackside.example.com/favicon.ico",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "image",
+   "expect": "allow"
+  },
+  {
+   "url": "https://moatads.com/sdk.js",
+   "sourceUrl": "https://debian.org/article",
+   "resourceType": "xhr",
+   "expect": "block"
+  },
+  {
+   "url": "https://python.org/index.html",
+   "sourceUrl": "https://debian.org/article",
+   "resourceType": "sub_frame",
+   "expect": "allow"
+  },
+  {
+   "url": "https://adventure.example.com/style.css",
+   "sourceUrl": "https://github.com/article",
+   "resourceType": "script",
+   "expect": "allow"
+  },
+  {
+   "url": "https://adamspolls.example.uk/static/app.js",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "script",
+   "expect": "allow"
+  },
+  {
+   "url": "https://adventure.example.com/api/v1/items",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "font",
+   "expect": "allow"
+  },
+  {
+   "url": "https://mozilla.org/api/v1/items",
+   "sourceUrl": "https://archive.org/article",
+   "resourceType": "media",
+   "expect": "allow"
+  },
+  {
+   "url": "https://mozilla.org/static/app.js",
+   "sourceUrl": "https://debian.org/article",
+   "resourceType": "media",
+   "expect": "allow"
+  },
+  {
+   "url": "https://criteo.com/ads/banner.js",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "media",
+   "expect": "block"
+  },
+  {
+   "url": "https://googlesyndication.com/ads/banner.js",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "script",
+   "expect": "block"
+  },
+  {
+   "url": "https://pixelart.example.net/style.css",
+   "sourceUrl": "https://archive.org/article",
+   "resourceType": "font",
+   "expect": "allow"
+  },
+  {
+   "url": "https://analytics-tutorial.example.org/favicon.ico",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "stylesheet",
+   "expect": "allow"
+  },
+  {
+   "url": "https://mozilla.org/assets/logo.svg",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "font",
+   "expect": "allow"
+  },
+  {
+   "url": "https://mozilla.org/static/app.js",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "xhr",
+   "expect": "allow"
+  },
+  {
+   "url": "https://kernel.org/index.html",
+   "sourceUrl": "https://github.com/article",
+   "resourceType": "font",
+   "expect": "allow"
+  },
+  {
+   "url": "https://metrics-handbook.example.org/style.css",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "image",
+   "expect": "allow"
+  },
+  {
+   "url": "https://wikipedia.org/static/app.js",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "media",
+   "expect": "allow"
+  },
+  {
+   "url": "https://example.com/api/v1/items",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "script",
+   "expect": "allow"
+  },
+  {
+   "url": "https://rubiconproject.com/sdk.js",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "stylesheet",
+   "expect": "block"
+  },
+  {
+   "url": "https://gnu.org/",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "font",
+   "expect": "allow"
+  },
+  {
+   "url": "https://kernel.org/assets/logo.svg",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "sub_frame",
+   "expect": "allow"
+  },
+  {
+   "url": "https://demdex.net/gpt.js",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "xhr",
+   "expect": "block"
+  },
+  {
+   "url": "https://wikipedia.org/index.html",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "font",
+   "expect": "allow"
+  },
+  {
+   "url": "https://archive.org/",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "media",
+   "expect": "allow"
+  },
+  {
+   "url": "https://adsrvr.org/beacon",
+   "sourceUrl": "https://debian.org/article",
+   "resourceType": "sub_frame",
+   "expect": "block"
+  },
+  {
+   "url": "https://trackside.example.com/",
+   "sourceUrl": "https://archive.org/article",
+   "resourceType": "script",
+   "expect": "allow"
+  },
+  {
+   "url": "https://taboola.com/sdk.js",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "stylesheet",
+   "expect": "block"
+  },
+  {
+   "url": "https://openx.net/track?id=1",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "xhr",
+   "expect": "block"
+  },
+  {
+   "url": "https://debian.org/assets/logo.svg",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "image",
+   "expect": "allow"
+  },
+  {
+   "url": "https://metrics-handbook.example.org/api/v1/items",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "sub_frame",
+   "expect": "allow"
+  },
+  {
+   "url": "https://kernel.org/static/app.js",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "sub_frame",
+   "expect": "allow"
+  },
+  {
+   "url": "https://adsrvr.org/gpt.js",
+   "sourceUrl": "https://archive.org/article",
+   "resourceType": "script",
+   "expect": "block"
+  },
+  {
+   "url": "https://example.com/",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "script",
+   "expect": "allow"
+  },
+  {
+   "url": "https://mozilla.org/assets/logo.svg",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "media",
+   "expect": "allow"
+  },
+  {
+   "url": "https://example.com/style.css",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "xhr",
+   "expect": "allow"
+  },
+  {
+   "url": "https://kernel.org/style.css",
+   "sourceUrl": "https://github.com/article",
+   "resourceType": "image",
+   "expect": "allow"
+  },
+  {
+   "url": "https://taboola.com/ads/banner.js",
+   "sourceUrl": "https://mozilla.org/article",
+   "resourceType": "script",
+   "expect": "block"
+  },
+  {
+   "url": "https://hotjar.com/pixel.gif",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "xhr",
+   "expect": "block"
+  },
+  {
+   "url": "https://wikipedia.org/index.html",
+   "sourceUrl": "https://archive.org/article",
+   "resourceType": "font",
+   "expect": "allow"
+  },
+  {
+   "url": "https://2mdn.net/collect?v=2",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "xhr",
+   "expect": "block"
+  },
+  {
+   "url": "https://2mdn.net/track?id=1",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "font",
+   "expect": "block"
+  },
+  {
+   "url": "https://amazon-adsystem.com/pixel.gif",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "xhr",
+   "expect": "block"
+  },
+  {
+   "url": "https://outbrain.com/collect?v=2",
+   "sourceUrl": "https://archive.org/article",
+   "resourceType": "font",
+   "expect": "block"
+  },
+  {
+   "url": "https://segment.io/ads/banner.js",
+   "sourceUrl": "https://mozilla.org/article",
+   "resourceType": "xhr",
+   "expect": "block"
+  },
+  {
+   "url": "https://gradient.example.dev/static/app.js",
+   "sourceUrl": "https://archive.org/article",
+   "resourceType": "script",
+   "expect": "allow"
+  },
+  {
+   "url": "https://google-analytics.com/ads/banner.js",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "script",
+   "expect": "block"
+  },
+  {
+   "url": "https://adjust.com/ads/banner.js",
+   "sourceUrl": "https://mozilla.org/article",
+   "resourceType": "xhr",
+   "expect": "block"
+  },
+  {
+   "url": "https://taboola.com/pixel.gif",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "script",
+   "expect": "block"
+  },
+  {
+   "url": "https://amazon-adsystem.com/gpt.js",
+   "sourceUrl": "https://mozilla.org/article",
+   "resourceType": "sub_frame",
+   "expect": "block"
+  },
+  {
+   "url": "https://wikipedia.org/assets/logo.svg",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "font",
+   "expect": "allow"
+  },
+  {
+   "url": "https://github.com/favicon.ico",
+   "sourceUrl": "https://archive.org/article",
+   "resourceType": "script",
+   "expect": "allow"
+  },
+  {
+   "url": "https://badminton.example.org/api/v1/items",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "xhr",
+   "expect": "allow"
+  },
+  {
+   "url": "https://github.com/",
+   "sourceUrl": "https://github.com/article",
+   "resourceType": "ping",
+   "expect": "allow"
+  },
+  {
+   "url": "https://chartbeat.com/pixel.gif",
+   "sourceUrl": "https://github.com/article",
+   "resourceType": "xhr",
+   "expect": "block"
+  },
+  {
+   "url": "https://criteo.com/track?id=1",
+   "sourceUrl": "https://github.com/article",
+   "resourceType": "xhr",
+   "expect": "block"
+  },
+  {
+   "url": "https://archive.org/style.css",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "media",
+   "expect": "allow"
+  },
+  {
+   "url": "https://github.com/api/v1/items",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "script",
+   "expect": "allow"
+  },
+  {
+   "url": "https://github.com/api/v1/items",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "font",
+   "expect": "allow"
+  },
+  {
+   "url": "https://mozilla.org/favicon.ico",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "xhr",
+   "expect": "allow"
+  },
+  {
+   "url": "https://outbrain.com/track?id=1",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "sub_frame",
+   "expect": "block"
+  },
+  {
+   "url": "https://demdex.net/collect?v=2",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "font",
+   "expect": "block"
+  },
+  {
+   "url": "https://amazon-adsystem.com/pixel.gif",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "script",
+   "expect": "block"
+  },
+  {
+   "url": "https://everesttech.net/collect?v=2",
+   "sourceUrl": "https://debian.org/article",
+   "resourceType": "font",
+   "expect": "block"
+  },
+  {
+   "url": "https://kernel.org/api/v1/items",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "xhr",
+   "expect": "allow"
+  },
+  {
+   "url": "https://doubleclick.net/sdk.js",
+   "sourceUrl": "https://debian.org/article",
+   "resourceType": "stylesheet",
+   "expect": "block"
+  },
+  {
+   "url": "https://gnu.org/assets/logo.svg",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "stylesheet",
+   "expect": "allow"
+  },
+  {
+   "url": "https://taboola.com/pixel.gif",
+   "sourceUrl": "https://debian.org/article",
+   "resourceType": "sub_frame",
+   "expect": "block"
+  },
+  {
+   "url": "https://googletagmanager.com/gpt.js",
+   "sourceUrl": "https://github.com/article",
+   "resourceType": "ping",
+   "expect": "block"
+  },
+  {
+   "url": "https://taboola.com/pixel.gif",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "ping",
+   "expect": "block"
+  },
+  {
+   "url": "https://gradient.example.dev/index.html",
+   "sourceUrl": "https://archive.org/article",
+   "resourceType": "stylesheet",
+   "expect": "allow"
+  },
+  {
+   "url": "https://example.com/",
+   "sourceUrl": "https://debian.org/article",
+   "resourceType": "stylesheet",
+   "expect": "allow"
+  },
+  {
+   "url": "https://adelaide.example.au/api/v1/items",
+   "sourceUrl": "https://archive.org/article",
+   "resourceType": "image",
+   "expect": "allow"
+  },
+  {
+   "url": "https://archive.org/api/v1/items",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "image",
+   "expect": "allow"
+  },
+  {
+   "url": "https://2mdn.net/gpt.js",
+   "sourceUrl": "https://debian.org/article",
+   "resourceType": "media",
+   "expect": "block"
+  },
+  {
+   "url": "https://bluekai.com/ads/banner.js",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "xhr",
+   "expect": "block"
+  },
+  {
+   "url": "https://mozilla.org/assets/logo.svg",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "font",
+   "expect": "allow"
+  },
+  {
+   "url": "https://metrics-handbook.example.org/style.css",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "ping",
+   "expect": "allow"
+  },
+  {
+   "url": "https://pixelart.example.net/api/v1/items",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "script",
+   "expect": "allow"
+  },
+  {
+   "url": "https://example.com/api/v1/items",
+   "sourceUrl": "https://archive.org/article",
+   "resourceType": "script",
+   "expect": "allow"
+  },
+  {
+   "url": "https://openstreetmap.org/assets/logo.svg",
+   "sourceUrl": "https://debian.org/article",
+   "resourceType": "ping",
+   "expect": "allow"
+  },
+  {
+   "url": "https://segment.io/track?id=1",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "media",
+   "expect": "block"
+  },
+  {
+   "url": "https://criteo.com/track?id=1",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "font",
+   "expect": "block"
+  },
+  {
+   "url": "https://pixelart.example.net/favicon.ico",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "font",
+   "expect": "allow"
+  },
+  {
+   "url": "https://adnxs.com/collect?v=2",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "script",
+   "expect": "block"
+  },
+  {
+   "url": "https://gnu.org/",
+   "sourceUrl": "https://github.com/article",
+   "resourceType": "xhr",
+   "expect": "allow"
+  },
+  {
+   "url": "https://connect.facebook.net/sdk.js",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "xhr",
+   "expect": "block"
+  },
+  {
+   "url": "https://googlesyndication.com/pixel.gif",
+   "sourceUrl": "https://archive.org/article",
+   "resourceType": "font",
+   "expect": "block"
+  },
+  {
+   "url": "https://outbrain.com/track?id=1",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "image",
+   "expect": "block"
+  },
+  {
+   "url": "https://debian.org/assets/logo.svg",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "stylesheet",
+   "expect": "allow"
+  },
+  {
+   "url": "https://debian.org/favicon.ico",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "ping",
+   "expect": "allow"
+  },
+  {
+   "url": "https://adsrvr.org/ads/banner.js",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "image",
+   "expect": "block"
+  },
+  {
+   "url": "https://mozilla.org/static/app.js",
+   "sourceUrl": "https://mozilla.org/article",
+   "resourceType": "stylesheet",
+   "expect": "allow"
+  },
+  {
+   "url": "https://wikipedia.org/static/app.js",
+   "sourceUrl": "https://github.com/article",
+   "resourceType": "xhr",
+   "expect": "allow"
+  },
+  {
+   "url": "https://archive.org/",
+   "sourceUrl": "https://github.com/article",
+   "resourceType": "font",
+   "expect": "allow"
+  },
+  {
+   "url": "https://wikipedia.org/static/app.js",
+   "sourceUrl": "https://mozilla.org/article",
+   "resourceType": "image",
+   "expect": "allow"
+  },
+  {
+   "url": "https://debian.org/",
+   "sourceUrl": "https://archive.org/article",
+   "resourceType": "script",
+   "expect": "allow"
+  },
+  {
+   "url": "https://rubiconproject.com/sdk.js",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "script",
+   "expect": "block"
+  },
+  {
+   "url": "https://bluekai.com/collect?v=2",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "font",
+   "expect": "block"
+  },
+  {
+   "url": "https://taboola.com/sdk.js",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "media",
+   "expect": "block"
+  },
+  {
+   "url": "https://chartbeat.com/pixel.gif",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "script",
+   "expect": "block"
+  },
+  {
+   "url": "https://hotjar.com/pixel.gif",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "image",
+   "expect": "block"
+  },
+  {
+   "url": "https://rubiconproject.com/gpt.js",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "script",
+   "expect": "block"
+  },
+  {
+   "url": "https://archive.org/index.html",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "stylesheet",
+   "expect": "allow"
+  },
+  {
+   "url": "https://scorecardresearch.com/gpt.js",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "xhr",
+   "expect": "block"
+  },
+  {
+   "url": "https://wikipedia.org/static/app.js",
+   "sourceUrl": "https://archive.org/article",
+   "resourceType": "media",
+   "expect": "allow"
+  },
+  {
+   "url": "https://mozilla.org/index.html",
+   "sourceUrl": "https://debian.org/article",
+   "resourceType": "sub_frame",
+   "expect": "allow"
+  },
+  {
+   "url": "https://connect.facebook.net/ads/banner.js",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "sub_frame",
+   "expect": "block"
+  },
+  {
+   "url": "https://wikipedia.org/favicon.ico",
+   "sourceUrl": "https://mozilla.org/article",
+   "resourceType": "font",
+   "expect": "allow"
+  },
+  {
+   "url": "https://pixelart.example.net/static/app.js",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "font",
+   "expect": "allow"
+  },
+  {
+   "url": "https://adnxs.com/collect?v=2",
+   "sourceUrl": "https://github.com/article",
+   "resourceType": "xhr",
+   "expect": "block"
+  },
+  {
+   "url": "https://gnu.org/static/app.js",
+   "sourceUrl": "https://github.com/article",
+   "resourceType": "font",
+   "expect": "allow"
+  },
+  {
+   "url": "https://mozilla.org/static/app.js",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "sub_frame",
+   "expect": "allow"
+  },
+  {
+   "url": "https://badminton.example.org/static/app.js",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "font",
+   "expect": "allow"
+  },
+  {
+   "url": "https://openstreetmap.org/assets/logo.svg",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "script",
+   "expect": "allow"
+  },
+  {
+   "url": "https://mozilla.org/assets/logo.svg",
+   "sourceUrl": "https://github.com/article",
+   "resourceType": "xhr",
+   "expect": "allow"
+  },
+  {
+   "url": "https://outbrain.com/collect?v=2",
+   "sourceUrl": "https://mozilla.org/article",
+   "resourceType": "ping",
+   "expect": "block"
+  },
+  {
+   "url": "https://adnxs.com/pixel.gif",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "stylesheet",
+   "expect": "block"
+  },
+  {
+   "url": "https://amazon-adsystem.com/pixel.gif",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "sub_frame",
+   "expect": "block"
+  },
+  {
+   "url": "https://bluekai.com/gpt.js",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "font",
+   "expect": "block"
+  },
+  {
+   "url": "https://pixelart.example.net/index.html",
+   "sourceUrl": "https://mozilla.org/article",
+   "resourceType": "media",
+   "expect": "allow"
+  },
+  {
+   "url": "https://openstreetmap.org/api/v1/items",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "font",
+   "expect": "allow"
+  },
+  {
+   "url": "https://example.com/favicon.ico",
+   "sourceUrl": "https://archive.org/article",
+   "resourceType": "ping",
+   "expect": "allow"
+  },
+  {
+   "url": "https://openstreetmap.org/",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "ping",
+   "expect": "allow"
+  },
+  {
+   "url": "https://adelaide.example.au/api/v1/items",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "sub_frame",
+   "expect": "allow"
+  },
+  {
+   "url": "https://connect.facebook.net/track?id=1",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "xhr",
+   "expect": "block"
+  },
+  {
+   "url": "https://gnu.org/",
+   "sourceUrl": "https://debian.org/article",
+   "resourceType": "ping",
+   "expect": "allow"
+  },
+  {
+   "url": "https://segment.io/ads/banner.js",
+   "sourceUrl": "https://debian.org/article",
+   "resourceType": "stylesheet",
+   "expect": "block"
+  },
+  {
+   "url": "https://openx.net/collect?v=2",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "media",
+   "expect": "block"
+  },
+  {
+   "url": "https://github.com/style.css",
+   "sourceUrl": "https://debian.org/article",
+   "resourceType": "image",
+   "expect": "allow"
+  },
+  {
+   "url": "https://gnu.org/index.html",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "font",
+   "expect": "allow"
+  },
+  {
+   "url": "https://python.org/assets/logo.svg",
+   "sourceUrl": "https://github.com/article",
+   "resourceType": "sub_frame",
+   "expect": "allow"
+  },
+  {
+   "url": "https://github.com/favicon.ico",
+   "sourceUrl": "https://github.com/article",
+   "resourceType": "xhr",
+   "expect": "allow"
+  },
+  {
+   "url": "https://example.com/api/v1/items",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "script",
+   "expect": "allow"
+  },
+  {
+   "url": "https://openstreetmap.org/",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "image",
+   "expect": "allow"
+  },
+  {
+   "url": "https://appsflyer.com/sdk.js",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "media",
+   "expect": "block"
+  },
+  {
+   "url": "https://outbrain.com/gpt.js",
+   "sourceUrl": "https://debian.org/article",
+   "resourceType": "sub_frame",
+   "expect": "block"
+  },
+  {
+   "url": "https://segment.io/track?id=1",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "media",
+   "expect": "block"
+  },
+  {
+   "url": "https://adventure.example.com/favicon.ico",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "ping",
+   "expect": "allow"
+  },
+  {
+   "url": "https://python.org/",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "stylesheet",
+   "expect": "allow"
+  },
+  {
+   "url": "https://gnu.org/",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "stylesheet",
+   "expect": "allow"
+  },
+  {
+   "url": "https://openstreetmap.org/static/app.js",
+   "sourceUrl": "https://archive.org/article",
+   "resourceType": "xhr",
+   "expect": "allow"
+  },
+  {
+   "url": "https://metrics-handbook.example.org/static/app.js",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "script",
+   "expect": "allow"
+  },
+  {
+   "url": "https://kernel.org/api/v1/items",
+   "sourceUrl": "https://debian.org/article",
+   "resourceType": "font",
+   "expect": "allow"
+  },
+  {
+   "url": "https://hotjar.com/ads/banner.js",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "image",
+   "expect": "block"
+  },
+  {
+   "url": "https://gnu.org/assets/logo.svg",
+   "sourceUrl": "https://mozilla.org/article",
+   "resourceType": "ping",
+   "expect": "allow"
+  },
+  {
+   "url": "https://adventure.example.com/style.css",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "xhr",
+   "expect": "allow"
+  },
+  {
+   "url": "https://2mdn.net/collect?v=2",
+   "sourceUrl": "https://github.com/article",
+   "resourceType": "script",
+   "expect": "block"
+  },
+  {
+   "url": "https://analytics-tutorial.example.org/index.html",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "sub_frame",
+   "expect": "allow"
+  },
+  {
+   "url": "https://gnu.org/static/app.js",
+   "sourceUrl": "https://debian.org/article",
+   "resourceType": "sub_frame",
+   "expect": "allow"
+  },
+  {
+   "url": "https://googlesyndication.com/gpt.js",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "font",
+   "expect": "block"
+  },
+  {
+   "url": "https://analytics-tutorial.example.org/index.html",
+   "sourceUrl": "https://github.com/article",
+   "resourceType": "xhr",
+   "expect": "allow"
+  },
+  {
+   "url": "https://github.com/index.html",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "media",
+   "expect": "allow"
+  },
+  {
+   "url": "https://gnu.org/static/app.js",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "script",
+   "expect": "allow"
+  },
+  {
+   "url": "https://googletagmanager.com/collect?v=2",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "sub_frame",
+   "expect": "block"
+  },
+  {
+   "url": "https://readspace.example.io/favicon.ico",
+   "sourceUrl": "https://debian.org/article",
+   "resourceType": "image",
+   "expect": "allow"
+  },
+  {
+   "url": "https://taboola.com/pixel.gif",
+   "sourceUrl": "https://github.com/article",
+   "resourceType": "image",
+   "expect": "block"
+  },
+  {
+   "url": "https://example.com/favicon.ico",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "ping",
+   "expect": "allow"
+  },
+  {
+   "url": "https://readspace.example.io/favicon.ico",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "media",
+   "expect": "allow"
+  },
+  {
+   "url": "https://analytics-tutorial.example.org/favicon.ico",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "image",
+   "expect": "allow"
+  },
+  {
+   "url": "https://mozilla.org/favicon.ico",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "sub_frame",
+   "expect": "allow"
+  },
+  {
+   "url": "https://amazon-adsystem.com/beacon",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "image",
+   "expect": "block"
+  },
+  {
+   "url": "https://criteo.com/track?id=1",
+   "sourceUrl": "https://github.com/article",
+   "resourceType": "ping",
+   "expect": "block"
+  },
+  {
+   "url": "https://googletagmanager.com/sdk.js",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "font",
+   "expect": "block"
+  },
+  {
+   "url": "https://doubleclick.net/ads/banner.js",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "ping",
+   "expect": "block"
+  },
+  {
+   "url": "https://hotjar.com/pixel.gif",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "sub_frame",
+   "expect": "block"
+  },
+  {
+   "url": "https://scorecardresearch.com/beacon",
+   "sourceUrl": "https://archive.org/article",
+   "resourceType": "ping",
+   "expect": "block"
+  },
+  {
+   "url": "https://github.com/index.html",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "script",
+   "expect": "allow"
+  },
+  {
+   "url": "https://mozilla.org/static/app.js",
+   "sourceUrl": "https://debian.org/article",
+   "resourceType": "image",
+   "expect": "allow"
+  },
+  {
+   "url": "https://github.com/index.html",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "script",
+   "expect": "allow"
+  },
+  {
+   "url": "https://wikipedia.org/assets/logo.svg",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "stylesheet",
+   "expect": "allow"
+  },
+  {
+   "url": "https://adservice.google.com/beacon",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "ping",
+   "expect": "block"
+  },
+  {
+   "url": "https://wikipedia.org/api/v1/items",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "image",
+   "expect": "allow"
+  },
+  {
+   "url": "https://github.com/assets/logo.svg",
+   "sourceUrl": "https://debian.org/article",
+   "resourceType": "image",
+   "expect": "allow"
+  },
+  {
+   "url": "https://kernel.org/static/app.js",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "xhr",
+   "expect": "allow"
+  },
+  {
+   "url": "https://googletagmanager.com/ads/banner.js",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "xhr",
+   "expect": "block"
+  },
+  {
+   "url": "https://gnu.org/index.html",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "stylesheet",
+   "expect": "allow"
+  },
+  {
+   "url": "https://appsflyer.com/gpt.js",
+   "sourceUrl": "https://archive.org/article",
+   "resourceType": "media",
+   "expect": "block"
+  },
+  {
+   "url": "https://github.com/",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "script",
+   "expect": "allow"
+  },
+  {
+   "url": "https://adamspolls.example.uk/style.css",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "stylesheet",
+   "expect": "allow"
+  },
+  {
+   "url": "https://appsflyer.com/gpt.js",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "xhr",
+   "expect": "block"
+  },
+  {
+   "url": "https://wikipedia.org/favicon.ico",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "xhr",
+   "expect": "allow"
+  },
+  {
+   "url": "https://openx.net/collect?v=2",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "stylesheet",
+   "expect": "block"
+  },
+  {
+   "url": "https://bluekai.com/ads/banner.js",
+   "sourceUrl": "https://mozilla.org/article",
+   "resourceType": "xhr",
+   "expect": "block"
+  },
+  {
+   "url": "https://example.com/index.html",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "image",
+   "expect": "allow"
+  },
+  {
+   "url": "https://archive.org/api/v1/items",
+   "sourceUrl": "https://github.com/article",
+   "resourceType": "ping",
+   "expect": "allow"
+  },
+  {
+   "url": "https://adamspolls.example.uk/favicon.ico",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "image",
+   "expect": "allow"
+  },
+  {
+   "url": "https://kernel.org/",
+   "sourceUrl": "https://mozilla.org/article",
+   "resourceType": "media",
+   "expect": "allow"
+  },
+  {
+   "url": "https://badminton.example.org/static/app.js",
+   "sourceUrl": "https://github.com/article",
+   "resourceType": "media",
+   "expect": "allow"
+  },
+  {
+   "url": "https://gnu.org/index.html",
+   "sourceUrl": "https://debian.org/article",
+   "resourceType": "image",
+   "expect": "allow"
+  },
+  {
+   "url": "https://bluekai.com/collect?v=2",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "script",
+   "expect": "block"
+  },
+  {
+   "url": "https://gradient.example.dev/favicon.ico",
+   "sourceUrl": "https://mozilla.org/article",
+   "resourceType": "sub_frame",
+   "expect": "allow"
+  },
+  {
+   "url": "https://mixpanel.com/sdk.js",
+   "sourceUrl": "https://kernel.org/article",
+   "resourceType": "ping",
+   "expect": "block"
+  },
+  {
+   "url": "https://github.com/static/app.js",
+   "sourceUrl": "https://github.com/article",
+   "resourceType": "media",
+   "expect": "allow"
+  },
+  {
+   "url": "https://badminton.example.org/index.html",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "media",
+   "expect": "allow"
+  },
+  {
+   "url": "https://openx.net/pixel.gif",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "ping",
+   "expect": "block"
+  },
+  {
+   "url": "https://adelaide.example.au/index.html",
+   "sourceUrl": "https://wikipedia.org/article",
+   "resourceType": "font",
+   "expect": "allow"
+  },
+  {
+   "url": "https://python.org/index.html",
+   "sourceUrl": "https://archive.org/article",
+   "resourceType": "xhr",
+   "expect": "allow"
+  },
+  {
+   "url": "https://debian.org/assets/logo.svg",
+   "sourceUrl": "https://mozilla.org/article",
+   "resourceType": "media",
+   "expect": "allow"
+  },
+  {
+   "url": "https://mozilla.org/",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "font",
+   "expect": "allow"
+  },
+  {
+   "url": "https://archive.org/static/app.js",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "script",
+   "expect": "allow"
+  },
+  {
+   "url": "https://python.org/index.html",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "image",
+   "expect": "allow"
+  },
+  {
+   "url": "https://example.com/index.html",
+   "sourceUrl": "https://gnu.org/article",
+   "resourceType": "sub_frame",
+   "expect": "allow"
+  },
+  {
+   "url": "https://debian.org/index.html",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "image",
+   "expect": "allow"
+  },
+  {
+   "url": "https://mozilla.org/api/v1/items",
+   "sourceUrl": "https://archive.org/article",
+   "resourceType": "font",
+   "expect": "allow"
+  },
+  {
+   "url": "https://rubiconproject.com/gpt.js",
+   "sourceUrl": "https://github.com/article",
+   "resourceType": "script",
+   "expect": "block"
+  },
+  {
+   "url": "https://pixelart.example.net/favicon.ico",
+   "sourceUrl": "https://openstreetmap.org/article",
+   "resourceType": "sub_frame",
+   "expect": "allow"
+  },
+  {
+   "url": "https://mozilla.org/api/v1/items",
+   "sourceUrl": "https://mozilla.org/article",
+   "resourceType": "image",
+   "expect": "allow"
+  },
+  {
+   "url": "https://wikipedia.org/style.css",
+   "sourceUrl": "https://mozilla.org/article",
+   "resourceType": "script",
+   "expect": "allow"
+  },
+  {
+   "url": "https://connect.facebook.net/track?id=1",
+   "sourceUrl": "https://archive.org/article",
+   "resourceType": "ping",
+   "expect": "block"
+  },
+  {
+   "url": "https://python.org/api/v1/items",
+   "sourceUrl": "https://python.org/article",
+   "resourceType": "ping",
+   "expect": "allow"
+  },
+  {
+   "url": "https://kernel.org/assets/logo.svg",
+   "sourceUrl": "https://example.com/article",
+   "resourceType": "stylesheet",
+   "expect": "allow"
+  }
+ ]
+}

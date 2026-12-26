@@ -3,6 +3,10 @@
 
 const AD_TRACKER_HOSTS = new Set([
   "doubleclick.net", "googlesyndication.com", "googleadservices.com", "adservice.google.com",
+  // Issue #71 Phase 0: the corpus benchmark missed these two. 2mdn.net is Google's ad media
+  // CDN and everesttech.net is Adobe Advertising Cloud tracking; both are on every mainstream
+  // blocklist and neither was here.
+  "2mdn.net", "everesttech.net",
   "google-analytics.com", "googletagmanager.com", "googletagservices.com", "fundingchoicesmessages.google.com",
   "connect.facebook.net", "pixel.facebook.com", "an.facebook.com",
   "ads-twitter.com", "analytics.twitter.com", "bat.bing.com", "c.bing.com", "r.bing.com", "c.msn.com",

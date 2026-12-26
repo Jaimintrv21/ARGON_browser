@@ -2880,6 +2880,7 @@ function openCreateMcpClientDialog() {
   openP3Dialog("Create AI Agent (MCP) Client", (body) => {
     body.append(mk("p", "p3-note", "Read-only permissions are enabled by default. Enabling write permissions requires local authentication when enabled."));
     const nameInp = mk("input", "field"); nameInp.placeholder = "Client name (e.g. Claude Code, Cursor, Local Script)";
+    const daysInp = mk("input", "field"); daysInp.type = "number"; daysInp.min = "1"; daysInp.placeholder = "Token expires after (days, blank = never)";
     const perms = {
       read_current_tab: true, read_selected_tabs: false, inspect_accessibility: true,
       capture_screenshot: false, developer_diagnostics: false, navigate: false,
@@ -2895,7 +2896,7 @@ function openCreateMcpClientDialog() {
     }
     const createBtn = mk("button", "chip-btn active", "Generate Client Token");
     createBtn.onclick = async () => {
-      const res = await window.argon.createMcpClient(nameInp.value.trim() || "AI Coding Agent", perms);
+      const res = await window.argon.createMcpClient(nameInp.value.trim() || "AI Coding Agent", perms, { expiresInDays: Number(daysInp.value) || 0 });
       if (handleAuthGateResult(res, () => createBtn.click())) return;
       if (res?.ok) {
         showOneTimeSecretDialog(
@@ -2907,7 +2908,7 @@ function openCreateMcpClientDialog() {
         showToast(res?.error || "Failed to create MCP client");
       }
     };
-    body.append(nameInp, mk("div", "p3-subhead", "Permissions"), grid, createBtn);
+    body.append(nameInp, daysInp, mk("div", "p3-subhead", "Permissions"), grid, createBtn);
   });
 }
 

@@ -54,3 +54,16 @@ Fixed while combining (present in the single-issue PRs, fixed only here):
 | #66 | DONE-LOCAL | loop/batch-3-20261226-1132 | 29f8e11 |
 | #67 | DONE-LOCAL (partial: Python tests not in CI) | loop/batch-4-20261226-1137 | ae2f914 |
 | #68, #69, #71-#74 | SKIPPED (too large, or needs hosting, accounts or certificates) | - | - |
+
+## Batch 5 — jaimin-argon-import (pushed 74ca54f..a90e347)
+| Issue | Result | Evidence |
+| --- | --- | --- |
+| #34 SEC-18 build advisories | FIXED | `npm audit --package-lock-only` 7 moderate -> 0; `tests/sec-18-build-deps.test.js`. Corrects batch 1: the blanket `tar ^8.2.1` override had broken node-gyp 12's piped `extract()`; node-gyp is now 13.2.0. Installer not rebuilt. |
+| #38 Sidebar single source of truth | FIXED | `tests/ui-38-sidebar-layout.test.js`. Hover reveal still moves the page view; a true overlay needs its own native view. |
+| #39 Window controls | FIXED | `tests/ui-39-window-controls.test.js`. Also reserves TITLE_STRIP_H, closing the 10px overlap. |
+| #40 Compact rail | PARTIAL | `tests/ui-40-compact-rail.test.js`. Done: 44px targets, visible nav cluster, scroll confined to tabs+dock, flyout labels, roving tabindex. Open: workspace/bookmark/pin/profile flyouts, tab-tile badges, 3 materials x 2 themes screenshots (issue assigns those to Windows CI or a human). |
+
+Gates on every commit: `npm test` 51/51 files, `npm run lint:tokens` 0 violations.
+Author should close after merge: #34, #38, #39. Keep open: #40.
+Remaining open issues: #41, #42, #43, #44, #45, #46, #47, #48, #49, #50, #51, #52, #55,
+#58, #59, #61, #65, #67, #68, #69, #71, #72, #73, #74.

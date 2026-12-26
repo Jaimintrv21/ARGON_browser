@@ -52,4 +52,22 @@ for (const s of ["test", "lint:tokens", "test:integration", "mem:bench"]) {
   assert.ok(pkg.scripts && pkg.scripts[s], "package.json needs a " + s + " script");
 }
 
+// The renderer harness evaluates a slice of main.js source with no module loader, so any
+// constant main.js imports and uses in that slice has to be supplied. CI found this the hard
+// way: issue #38 put EXPANDED_DEFAULT into DEFAULT_SETTINGS and the renderer job started
+// throwing. This keeps it caught in npm test, without needing Python.
+const mainText = fs.readFileSync(path.join(ROOT, "src", "main.js"), "utf8");
+const slice = mainText.slice(mainText.indexOf("const DEFAULT_SPACES"), mainText.indexOf("const STRIP_PARAMS"));
+const layoutText = fs.readFileSync(path.join(ROOT, "src", "lib", "sidebar-layout.js"), "utf8");
+const smoke = fs.readFileSync(path.join(ROOT, "tests", "renderer-smoke.py"), "utf8");
+const imported = [...new Set((slice.match(/\b(EXPANDED_[A-Z]+|TOP_BAR_H|RAIL_W|TITLE_STRIP_H)\b/g) || []))];
+for (const name of imported) {
+  assert.match(layoutText, new RegExp(name + " = \\d+"),
+    name + " is used in the harness slice but sidebar-layout.js no longer defines it as a number");
+}
+if (imported.length) {
+  assert.match(smoke, /needed = sorted\(set\(re\.findall/,
+    "renderer-smoke.py must supply the constants main.js imports into that slice");
+}
+
 console.log("CI-46 workflow checks passed");

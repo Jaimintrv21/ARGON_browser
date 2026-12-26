@@ -477,6 +477,7 @@ function makeFreshState() {
     lastPdfDownload: null,
     pdfTab: null,
     // Phase 3 state (never stores plaintext passwords or biometric templates)
+    permissionDecisions: {},
     sitePrivacy: {},
     customFilterListRaw: "",
     customFilterDomains: [],
@@ -1424,16 +1425,120 @@ function configureSession(ses, isPrivate = false) {
     }
   );
 
-  ses.setPermissionRequestHandler((wc, perm, cb) => {
+  // SEC-05: Permission sets — default-deny with explicit allow/prompt categories
+  const PROMPT_PERMISSIONS = new Set([
+    "media", "geolocation", "notifications", "clipboard-read",
+    "display-capture", "midi", "midi-sysex", "camera", "microphone"
+  ]);
+  const AUTO_ALLOW_PERMISSIONS = new Set([
+    "fullscreen", "pointerLock", "clipboard-sanitized-write", "window-management"
+  ]);
+  const DEVICE_PERMISSIONS = new Set([
+    "hid", "serial", "usb", "bluetooth"
+  ]);
+
+  ses.setPermissionRequestHandler((wc, perm, cb, details) => {
     const ctx = contextForWebContents(wc);
     const blockNotif = ctx ? ctx.state.settings.blockNotifications : state.settings.blockNotifications;
+    const st = ctx ? ctx.state : state;
+    const {tab} = wc ? findTabAndContextByWcId(wc.id) : { tab: null };
+
+    // Track media activity for tab indicators
     if (wc && (perm === "media" || perm === "display-capture")) {
-      // Conservatively retain the page until its next full navigation.
-      const {tab} = findTabAndContextByWcId(wc.id);
       if (tab) tab.mediaActive = true;
     }
+
+    // 1. Notifications blocked by user setting
     if (perm === "notifications" && blockNotif) return cb(false);
-    cb(true);
+
+    // 2. Auto-allow low-risk permissions
+    if (AUTO_ALLOW_PERMISSIONS.has(perm)) return cb(true);
+
+    // 3. Deny device permissions (HID/serial/USB/Bluetooth) unless granted by chooser
+    if (DEVICE_PERMISSIONS.has(perm)) return cb(false);
+
+    // 4. Determine requesting origin for per-origin decisions
+    const requestingUrl = (details && details.requestingUrl) || (wc && wc.getURL ? wc.getURL() : "");
+    let origin = "";
+    try { origin = new URL(requestingUrl).origin; } catch {}
+    if (!origin || origin === "null") return cb(false);
+
+    // 5. Cross-origin iframe check: if request is NOT from main frame, deny
+    const isMainFrame = details ? details.isMainFrame !== false : true;
+    if (!isMainFrame) {
+      // Sub-frame requests from a different origin are denied
+      const topUrl = wc && wc.getURL ? wc.getURL() : "";
+      let topOrigin = "";
+      try { topOrigin = new URL(topUrl).origin; } catch {}
+      if (origin !== topOrigin) return cb(false);
+    }
+
+    // 6. Check if permission needs prompting
+    if (!PROMPT_PERMISSIONS.has(perm)) return cb(false); // Unknown permission: default deny
+
+    // 7. Check stored per-origin decisions (skip for private tabs)
+    if (!st.permissionDecisions) st.permissionDecisions = {};
+    const isPrivateTab = tab && tab.isPrivate;
+    if (!isPrivateTab && st.permissionDecisions[origin] && st.permissionDecisions[origin][perm] !== undefined) {
+      return cb(st.permissionDecisions[origin][perm]);
+    }
+
+    // 8. Show permission prompt in privileged UI (dialog.showMessageBox)
+    const permLabels = {
+      media: "camera and microphone", camera: "camera", microphone: "microphone",
+      geolocation: "your location", notifications: "notifications",
+      "clipboard-read": "clipboard contents", "display-capture": "screen sharing",
+      midi: "MIDI devices", "midi-sysex": "MIDI system-exclusive access"
+    };
+    const permLabel = permLabels[perm] || perm;
+    dialog.showMessageBox(mainWin, {
+      type: "question",
+      buttons: ["Allow", "Block"],
+      defaultId: 1,
+      cancelId: 1,
+      title: "Permission Request",
+      message: `${origin}\nwants to access ${permLabel}.`,
+      detail: "This permission can be changed later in Settings.",
+      checkboxLabel: "Remember this decision",
+      checkboxChecked: false
+    }).then(({ response, checkboxChecked }) => {
+      const granted = response === 0;
+      // Store decision per-origin if checkbox checked and NOT private tab
+      if (checkboxChecked && !isPrivateTab) {
+        if (!st.permissionDecisions[origin]) st.permissionDecisions[origin] = {};
+        st.permissionDecisions[origin][perm] = granted;
+        if (!isPrivate) savePersisted(true);
+      }
+      cb(granted);
+    }).catch(() => cb(false));
+  });
+
+  // SEC-05: Permission check handler in main.js — default-deny, consistent with request handler
+  ses.setPermissionCheckHandler((wc, permission, requestingOrigin) => {
+    // Auto-allow low-risk permissions
+    if (AUTO_ALLOW_PERMISSIONS.has(permission)) return true;
+    // Deny device permissions unless explicitly granted
+    if (DEVICE_PERMISSIONS.has(permission)) return false;
+    // For prompted permissions, check stored decisions
+    if (PROMPT_PERMISSIONS.has(permission)) {
+      const ctx = wc ? contextForWebContents(wc) : null;
+      const st = ctx ? ctx.state : state;
+      if (!st.permissionDecisions) return false;
+      let origin = "";
+      try { origin = new URL(requestingOrigin).origin; } catch {}
+      if (!origin || origin === "null") return false;
+      const {tab} = wc ? findTabAndContextByWcId(wc.id) : { tab: null };
+      if (tab && tab.isPrivate) return false; // Private tabs never have stored grants
+      return !!(st.permissionDecisions[origin] && st.permissionDecisions[origin][permission]);
+    }
+    // Block notifications if setting is on
+    if (permission === "notifications") {
+      const ctx = wc ? contextForWebContents(wc) : null;
+      const blockNotif = ctx ? ctx.state.settings.blockNotifications : state.settings.blockNotifications;
+      return !blockNotif;
+    }
+    // Default deny for unknown permissions
+    return false;
   });
 
   ses.webRequest.onBeforeSendHeaders({ urls: ["http://*/*", "https://*/*"] }, (details, cb) => {

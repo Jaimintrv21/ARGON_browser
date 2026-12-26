@@ -17,6 +17,8 @@ const { parseHttpUrl: validateSafeWebUrl } = require("../lib/url-policy");
 const MCP_PROTOCOL_VERSION = "2025-03-26";
 const MAX_BODY_BYTES = 256 * 1024;
 const DEFAULT_MCP_PORT = 47831;
+const MAX_FAILED_AUTH = 10; // per window, then failed attempts get 429
+const FAILED_AUTH_WINDOW_MS = 60000;
 
 const PERMISSION_KEYS = [
   "read_current_tab",
@@ -70,7 +72,8 @@ function sanitizePermissions(input) {
   return out;
 }
 
-function createMcpClient(name = "AI Coding Agent", permissions = {}) {
+function createMcpClient(name = "AI Coding Agent", permissions = {}, { expiresInDays = 0 } = {}) {
+  const days = Number(expiresInDays) > 0 ? Math.min(Number(expiresInDays), 3650) : 0;
   const rawToken = "argon_mcp_" + crypto.randomBytes(24).toString("base64url");
   const client = {
     id: "mcp_" + Date.now() + "_" + crypto.randomBytes(3).toString("hex"),
@@ -80,6 +83,7 @@ function createMcpClient(name = "AI Coding Agent", permissions = {}) {
     permissions: sanitizePermissions(permissions),
     revoked: false,
     createdAt: Date.now(),
+    expiresAt: days ? Date.now() + days * 86400000 : 0, // 0 = never
     lastUsedAt: 0,
     lastAction: ""
   };
@@ -172,6 +176,7 @@ class ArgonMcpServer {
     this.activeSessions = new Map(); // clientId -> { name, action, ts }
     this.auditLog = [];
     this.rateBuckets = new Map(); // clientId -> number[]
+    this.failedAuth = []; // timestamps; loopback only, so one shared bucket
   }
 
   recordAudit(entry) {
@@ -198,6 +203,7 @@ class ArgonMcpServer {
     for (const c of clients) {
       if (c && constantTimeHexEqual(incomingHash, c.tokenHash)) {
         if (c.revoked) return { client: c, revoked: true };
+        if (c.expiresAt && Date.now() >= c.expiresAt) return { client: c, revoked: false, expired: true };
         return { client: c, revoked: false };
       }
     }
@@ -209,6 +215,15 @@ class ArgonMcpServer {
     if (arr.length >= 30) { this.rateBuckets.set(clientId, arr); return true; }
     arr.push(now);
     this.rateBuckets.set(clientId, arr);
+    return false;
+  }
+
+  // Valid tokens are never throttled, so another local process cannot lock out real clients.
+  // Once over the limit, failures are no longer audited, so they cannot push real entries out.
+  isFailedAuthLimited(now = Date.now()) {
+    this.failedAuth = this.failedAuth.filter(t => now - t < FAILED_AUTH_WINDOW_MS);
+    if (this.failedAuth.length >= MAX_FAILED_AUTH) return true;
+    this.failedAuth.push(now);
     return false;
   }
 
@@ -322,10 +337,16 @@ class ArgonMcpServer {
         }
 
         const auth = this.authenticateRequest(req.headers.authorization);
-        if (!auth || auth.revoked) {
-          this.recordAudit({ tool: "auth", allowed: false, reason: auth?.revoked ? "revoked-client" : "invalid-token" });
+        if (!auth || auth.revoked || auth.expired) {
+          if (this.isFailedAuthLimited()) {
+            res.writeHead(429);
+            return res.end(JSON.stringify({ jsonrpc: "2.0", id: null, error: { code: -32003, message: "Too many failed attempts" } }));
+          }
+          const [reason, message] = auth?.revoked ? ["revoked-client", "Client revoked"]
+            : auth?.expired ? ["expired-token", "Token expired"] : ["invalid-token", "Unauthorized"];
+          this.recordAudit({ tool: "auth", allowed: false, reason });
           res.writeHead(401);
-          return res.end(JSON.stringify({ jsonrpc: "2.0", id: null, error: { code: -32002, message: auth?.revoked ? "Client revoked" : "Unauthorized" } }));
+          return res.end(JSON.stringify({ jsonrpc: "2.0", id: null, error: { code: -32002, message } }));
         }
         if (this.isRateLimited(auth.client.id)) {
           res.writeHead(429);
@@ -410,6 +431,7 @@ class ArgonMcpServer {
         permissions: c.permissions,
         revoked: Boolean(c.revoked),
         createdAt: c.createdAt,
+        expiresAt: c.expiresAt || 0,
         lastUsedAt: c.lastUsedAt,
         lastAction: c.lastAction
       })),

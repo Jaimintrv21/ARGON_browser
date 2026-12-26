@@ -2358,6 +2358,7 @@ const OLD_SETTING_NAMES = {
   "backForwardCache": "Back/forward cache (restart to apply)",
   "allowUnencryptedSync": "Write a readable, unencrypted copy to the sync folder",
   "memoryBudgetMB": "Pause background tabs once Argon passes this (0 = off)",
+  "shareUsageStats": "Sends only install id, app version, OS and language",
   "killPageAnimations": "Kill webpage animations",
   "lazyLoadMedia": "Lazy-load webpage images & iframes",
   "keepAwakeInput": "Never Sleep / Keep Awake websites",
@@ -2450,7 +2451,9 @@ const SETTINGS_SECTIONS = {
     ["toolCapture", "Capture page screenshot", "Save a PNG snapshot to Pictures/Argon Captures (Ctrl+Shift+C)", "btn", "Capture", () => window.argon.capturePage()],
     ["toolDevTools", "Inspect page", "Open developer tools for the current page.", "btn", "Inspect", () => window.argon.openDevTools()]
   ],
-  "Privacy & Security": [],
+  "Privacy & Security": [
+    ["shareUsageStats", "Share anonymous usage", "Sends install count, app version, OS and language. Never pages or history.", "toggle"]
+  ],
   "Sync & Devices": [
     ["allowUnencryptedSync", "Unencrypted folder sync", "Write a readable copy to the sync folder. Encrypted sync is safer.", "toggle"]
   ],

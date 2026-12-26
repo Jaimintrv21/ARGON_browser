@@ -29,6 +29,8 @@ const { createPageConfigCache } = require("./lib/page-config-cache");
 const memoryPressure = require("./lib/memory-pressure");
 // Issue #50 R5: an isolated space gets its extensions when it first has a tab, not at startup.
 const extSessions = require("./lib/extension-sessions");
+const { createTabLifecycle } = require("./main/tab-lifecycle");
+const { isInsideDir } = require("./main/paths");
 const passkeysSvc = require("./services/passkeys");
 const passwordMgrSvc = require("./services/password-managers");
 const biometricsSvc = require("./services/biometrics");
@@ -58,18 +60,9 @@ const DANGEROUS_EXTENSIONS = new Set([
   "url", "jar", "reg", "dll", "appx", "msix", "iso", "img"
 ]);
 
-// SEC-04: check that a resolved path is inside the downloads directory
-function isInsideDownloadsDir(filePath) {
-  const downloadsDir = app.getPath("downloads");
-  const resolved = path.resolve(filePath);
-  const resolvedDir = path.resolve(downloadsDir);
-  // Case-insensitive comparison on Windows
-  if (process.platform === "win32") {
-    return resolved.toLowerCase().startsWith(resolvedDir.toLowerCase() + path.sep) ||
-           resolved.toLowerCase() === resolvedDir.toLowerCase();
-  }
-  return resolved.startsWith(resolvedDir + path.sep) || resolved === resolvedDir;
-}
+// SEC-04: check that a resolved path is inside the downloads directory. Moved to
+// src/main/paths.js by #68; same check, same behaviour.
+const isInsideDownloadsDir = (filePath) => isInsideDir(filePath, app.getPath("downloads"));
 
 function resolveAppIconPath(preferPng = false) {
   const fileName = (process.platform === "win32" && !preferPng) ? "icon.ico" : "icon.png";
@@ -340,6 +333,9 @@ const DEFAULT_SETTINGS = {
   // Issue #58: end-to-end encrypted sync is the supported mode. This writes a readable copy
   // into the sync folder instead, and is off unless the user turns it on knowingly.
   allowUnencryptedSync: false,
+  // Issue #69: opt-in install stats. Off until the user chooses on, and with no admin host
+  // configured there is nowhere to send them anyway.
+  shareUsageStats: false,
   syncCustomCss: false,
   lastSyncAt: 0,
   developerTools: false,
@@ -1815,44 +1811,17 @@ function extractUnreadCount(title) {
    ========================================================================== */
 // normalizeHost — now imported as hostOf from ./lib/url-policy.js (CLEAN-03)
 
-function isDomainKeptAwake(urlOrHost, domains = state.keepAwakeDomains) {
-  const host = normalizeHost(urlOrHost);
-  if (!host || !Array.isArray(domains)) return false;
-  return domains.some(d => {
-    const clean = normalizeHost(d);
-    return clean && (host === clean || host.endsWith("." + clean));
-  });
-}
-
-function isTabKeptAwake(tab, st = state) {
-  if (!tab) return false;
-  if (tab.neverSleep || tab.pipActive || tab.audible || tab.formEdited || tab.mediaActive) return true;
-  return isDomainKeptAwake(tab.url, st.keepAwakeDomains);
-}
-
-function hasActiveDownloadForTab(tabId, st = state, dlMap = downloadItems) {
-  if (!tabId) return false;
-  return st.downloads.some(d => d.tabId === tabId && (d.state === "progressing" || d.state === "paused") && dlMap.has(d.id));
-}
-
-function isTabEligibleForAutoClose(tab, now, thresholdMs, st = state, dlMap = downloadItems) {
-  if (!tab || !thresholdMs || thresholdMs <= 0) return false;
-  if (tab.pinned) return false;
-  if (isInternalUrl(tab.url)) return false;
-  if (tab.id === st.activeTabId || tab.id === st.splitTabId) return false;
-  if (isTabKeptAwake(tab, st)) return false;
-  if (hasActiveDownloadForTab(tab.id, st, dlMap)) return false;
-  const excludedSpaces = Array.isArray(st.settings?.autoCloseExcludedSpaces) ? st.settings.autoCloseExcludedSpaces : [];
-  if (excludedSpaces.includes(tab.spaceId)) return false;
-  return (now - (tab.lastAccessed || now)) > thresholdMs;
-}
-
-function getEligibleInactiveTabs(now = Date.now(), st = state, dlMap = downloadItems) {
-  const mins = Number(st.settings?.autoCloseMinutes) || 0;
-  if (!mins) return [];
-  const thresholdMs = mins * 60000;
-  return st.tabs.filter(t => isTabEligibleForAutoClose(t, now, thresholdMs, st, dlMap));
-}
+// Issue #68: these five moved to src/main/tab-lifecycle.js. Same names, same behaviour, so
+// every call site below is unchanged; the module is now testable without slicing main.js apart.
+const {
+  isDomainKeptAwake, isTabKeptAwake, hasActiveDownloadForTab,
+  isTabEligibleForAutoClose, getEligibleInactiveTabs
+} = createTabLifecycle({
+  normalizeHost,
+  isInternalUrl: (url) => isInternalUrl(url),
+  getState: () => state,
+  getDownloadItems: () => downloadItems
+});
 
 function publicState() {
   const activeProfile = profileRegistry.profiles.find(p => p.id === currentProfileId) || profileRegistry.profiles[0];

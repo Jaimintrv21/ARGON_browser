@@ -90,7 +90,10 @@ test("v0.9.2 Fix Pass v4 (Loops 1–7 invariants)", () => {
 
 test("Assets & README links verified", () => {
   const readme = fs.readFileSync(path.join(ROOT, "README.md"), "utf8");
-  ["assets/argon.svg", "assets/icon-1024.png", "assets/icon.png", "assets/icon.ico", "assets/favicon.ico", "assets/banner.svg", "assets/divider.svg", "assets/ram.svg"].forEach(rel => {
+  // Issue #65 moved documentation-only art to docs/; assets/ now holds only what the app loads
+  // and what the installer packs. tests/clean-65-installer-assets.test.js guards that split.
+  ["assets/icon-1024.png", "assets/icon.png", "assets/icon.ico", "assets/favicon.ico", "assets/argon-favicon.svg",
+   "docs/brand/argon.svg", "docs/brand/banner.svg", "docs/brand/divider.svg", "docs/brand/ram.svg"].forEach(rel => {
     assert(fs.existsSync(path.join(ROOT, rel)), `Missing asset: ${rel}`);
   });
   const imgRefs = [...readme.matchAll(/<img[^>]+src="([^"]+)"/g)].map(m => m[1]);

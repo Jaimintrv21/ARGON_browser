@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="assets/readme/banner.svg" alt="ARGON - a pure monochrome Liquid Glass browser for Windows 11" width="100%" />
+<img src="docs/readme/banner.svg" alt="ARGON - a pure monochrome Liquid Glass browser for Windows 11" width="100%" />
 
 <br/>
 
@@ -24,11 +24,11 @@
 
 <br/>
 
-<img src="assets/readme/marquee.svg" alt="Feature ticker: Liquid Glass, Spaces, Glance Peek, Split View, Command Bar, PDF and OCR, Passkeys, Ad and Tracker Shield, Chrome Web Store, tabs that sleep, Windows 11 native" width="100%" />
+<img src="docs/readme/marquee.svg" alt="Feature ticker: Liquid Glass, Spaces, Glance Peek, Split View, Command Bar, PDF and OCR, Passkeys, Ad and Tracker Shield, Chrome Web Store, tabs that sleep, Windows 11 native" width="100%" />
 
 <br/><br/>
 
-<img src="assets/readme/stats.svg" alt="Argon at a glance: 3 glass materials, 3 sidebar layouts, 4 built-in extensions, 21 test files" width="100%" />
+<img src="docs/readme/stats.svg" alt="Argon at a glance: 3 glass materials, 3 sidebar layouts, 4 built-in extensions, 21 test files" width="100%" />
 
 </div>
 
@@ -37,7 +37,7 @@
 > **Most browsers got heavier. Argon got quieter.**
 > No neon. No clutter. Just black, white and neutral grey, native Windows 11 materials, and a browser that treats your memory and your privacy as things to protect.
 
-<img src="assets/readme/divider.svg" width="100%" alt="" />
+<img src="docs/readme/divider.svg" width="100%" alt="" />
 
 ## ✦ Why Argon?
 
@@ -50,17 +50,17 @@
 | 🛡️ **Private by default** | Ad and tracker blocking, click-tracker stripping, HTTPS-first, Global Privacy Control, and opt-in for the risky stuff. |
 | 🔐 **Passwords and passkeys** | Built-in Bitwarden and KeePassXC-Browser entries, plus a passkey and biometrics service. |
 
-<img src="assets/readme/divider.svg" width="100%" alt="" />
+<img src="docs/readme/divider.svg" width="100%" alt="" />
 
 ## ✦ One browser, three layouts
 
 <div align="center">
-<img src="assets/readme/modes.svg" alt="Illustration of Argon's three layouts: expanded sidebar, compact icon rail and top tabs" width="100%" />
+<img src="docs/readme/modes.svg" alt="Illustration of Argon's three layouts: expanded sidebar, compact icon rail and top tabs" width="100%" />
 </div>
 
 Switch at any time with <kbd>Ctrl</kbd> + <kbd>B</kbd> (fold the sidebar) or <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>S</kbd> (side tabs or top tabs). The drawing above is an illustration of the idea, not a screenshot.
 
-<img src="assets/readme/divider.svg" width="100%" alt="" />
+<img src="docs/readme/divider.svg" width="100%" alt="" />
 
 ## ✦ Download
 
@@ -73,7 +73,7 @@ Switch at any time with <kbd>Ctrl</kbd> + <kbd>B</kbd> (fold the sidebar) or <kb
 > [!NOTE]
 > Argon is in **active development**. Expect rough edges, and please [open an issue](https://github.com/Jaimintrv21/ARGON_browser/issues) when you find one. The installer is not code-signed yet, so Windows SmartScreen may ask you to confirm.
 
-<img src="assets/readme/divider.svg" width="100%" alt="" />
+<img src="docs/readme/divider.svg" width="100%" alt="" />
 
 ## ✦ Feature tour
 
@@ -150,14 +150,14 @@ Switch at any time with <kbd>Ctrl</kbd> + <kbd>B</kbd> (fold the sidebar) or <kb
 
 </details>
 
-<img src="assets/readme/divider.svg" width="100%" alt="" />
+<img src="docs/readme/divider.svg" width="100%" alt="" />
 
 ## ✦ Memory model
 
 Argon does not hand-tune Chromium's process model. What it actually does is smaller and easier to verify:
 
 <div align="center">
-<img src="assets/readme/ram.svg" alt="Memory model: idle tabs are put to sleep and release their renderer, New Tab and Settings are internal pages with no web renderer, and you stay in control" width="100%" />
+<img src="docs/readme/ram.svg" alt="Memory model: idle tabs are put to sleep and release their renderer, New Tab and Settings are internal pages with no web renderer, and you stay in control" width="100%" />
 </div>
 
 - **Sleeping tabs.** Background tabs are paused and their view is destroyed. A tab is skipped while it plays audio, uses Picture-in-Picture, has an active download or has a form you edited. Sites on your **Keep a Site Awake** list never sleep.
@@ -167,7 +167,7 @@ Argon does not hand-tune Chromium's process model. What it actually does is smal
 
 There are no published benchmarks yet. Measured per-tab budgets, and a harness to enforce them, are tracked in the roadmap below.
 
-<img src="assets/readme/divider.svg" width="100%" alt="" />
+<img src="docs/readme/divider.svg" width="100%" alt="" />
 
 ## ⌨ Keyboard shortcuts
 
@@ -189,12 +189,12 @@ There are no published benchmarks yet. Measured per-tab budgets, and a harness t
 | Per-Site Zoom | <kbd>Ctrl</kbd> + <kbd>=</kbd> / <kbd>-</kbd> / <kbd>0</kbd> |
 | DevTools | <kbd>F12</kbd> or <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>I</kbd> |
 
-<img src="assets/readme/divider.svg" width="100%" alt="" />
+<img src="docs/readme/divider.svg" width="100%" alt="" />
 
 ## 🧱 Architecture
 
 <div align="center">
-<img src="assets/readme/architecture.svg" alt="Architecture: the Electron main process connects the browser UI window, one view per tab, and service modules" width="100%" />
+<img src="docs/readme/architecture.svg" alt="Architecture: the Electron main process connects the browser UI window, one view per tab, and service modules" width="100%" />
 </div>
 
 Argon is a standalone browser built on **Electron 35** (Chromium). The browser chrome (sidebar, command bar, settings) is one renderer. Every tab is its own `WebContentsView`, laid out by the main process. Keeping them apart is what makes per-Space session partitions and per-site controls possible.
@@ -219,14 +219,14 @@ ARGON_browser/
 └── package.json
 ```
 
-<img src="assets/readme/divider.svg" width="100%" alt="" />
+<img src="docs/readme/divider.svg" width="100%" alt="" />
 
 ## 🛠 Run from source
 
 **Requirements:** Windows 11 and [Node.js 20+ (LTS)](https://nodejs.org).
 
 <div align="center">
-<img src="assets/readme/terminal.svg" alt="Animated terminal: git clone, npm install, npm test, npm start" width="86%" />
+<img src="docs/readme/terminal.svg" alt="Animated terminal: git clone, npm install, npm test, npm start" width="86%" />
 </div>
 
 ```bash
@@ -258,7 +258,7 @@ flowchart LR
     C --> D["GitHub Release<br/>.exe attached"]
 ```
 
-<img src="assets/readme/divider.svg" width="100%" alt="" />
+<img src="docs/readme/divider.svg" width="100%" alt="" />
 
 ## 🗺 Status and roadmap
 
@@ -277,7 +277,7 @@ Argon is moving fast, and the work is tracked in the open. The umbrella issue is
 | Measured per-tab memory budgets | [#48 to #52](https://github.com/Jaimintrv21/ARGON_browser/issues?q=is%3Aissue+label%3Aperformance) |
 | Windows CI and release checks | [#46](https://github.com/Jaimintrv21/ARGON_browser/issues/46), [#47](https://github.com/Jaimintrv21/ARGON_browser/issues/47) |
 
-<img src="assets/readme/divider.svg" width="100%" alt="" />
+<img src="docs/readme/divider.svg" width="100%" alt="" />
 
 ## 🤝 Contributing
 
@@ -308,7 +308,7 @@ Argon is free and open source. If you find it useful, you can [buy me a coffee](
 
 Released under the **MIT License**, as declared in `package.json`. Bundled icons are Material Symbols by Google, licensed under Apache 2.0. See [`ICONS-LICENSE.txt`](ICONS-LICENSE.txt).
 
-<img src="assets/readme/divider.svg" width="100%" alt="" />
+<img src="docs/readme/divider.svg" width="100%" alt="" />
 
 <div align="center">
 

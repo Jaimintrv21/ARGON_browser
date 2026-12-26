@@ -3400,6 +3400,15 @@ function openWindowForProfile(profileId = profileRegistry.activeProfileId, opts 
         ambient: String(state.settings.ambientBackdrop || "pc-wallpaper")
       }
     });
+    // SEC-02: Prevent the privileged UI window from navigating to untrusted content.
+    // If a file drop, crafted link, or script manages to trigger navigation, these
+    // guards ensure the UI window stays on chrome.html and never loads attacker HTML.
+    win.webContents.on("will-navigate", (e) => e.preventDefault());
+    win.webContents.on("will-frame-navigate", (e) => e.preventDefault());
+    win.webContents.on("will-redirect", (e) => e.preventDefault());
+    win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+    win.webContents.on("will-attach-webview", (e) => e.preventDefault());
+
     win.on("resize", () => withContext(ctx, () => { closeActiveExtPopup(); layoutViews(); }));
     win.on("move", () => closeActiveExtPopup());
     const reposition = () => {

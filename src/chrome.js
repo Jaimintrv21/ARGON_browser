@@ -4421,12 +4421,12 @@ window.addEventListener("dragleave", () => {
   if (pdfDragDepth === 0 && $("pdfDropOverlay")) $("pdfDropOverlay").hidden = true;
 });
 window.addEventListener("drop", (e) => {
+  e.preventDefault(); // SEC-02: block default navigate-to-file for ALL drops
   pdfDragDepth = 0;
   if ($("pdfDropOverlay")) $("pdfDropOverlay").hidden = true;
   const files = [...(e.dataTransfer?.files || [])];
   const pdf = files.find(f => /\.pdf$/i.test(f.name || "") || f.type === "application/pdf");
   if (!pdf) return;
-  e.preventDefault();
   const fp = window.argon.getPathForFile(pdf);
   if (fp) window.argon.openPdfPath(fp);
   else showToast("Could not resolve dropped PDF file path");

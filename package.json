@@ -1,6 +1,6 @@
 {
   "name": "argon-browser",
-  "version": "0.9.6",
+  "version": "0.9.7",
   "description": "Argon development preview with PDF conversion, sidebar address editing and workspace extension support.",
   "main": "src/main.js",
   "scripts": {
@@ -8,6 +8,8 @@
     "test": "node scripts/check-electron-version.js && node scripts/check-design-tokens.js && node tests/run.js",
     "test:integration": "node tests/integration/launch.js",
     "mem:bench": "electron scripts/mem-bench.js",
+    "bench:adblock": "node scripts/adblock-bench.js",
+    "checksums": "node scripts/checksums.js",
     "build:win": "electron-builder --win nsis --publish never",
     "lint:tokens": "node scripts/check-design-tokens.js",
     "sync:icons": "node scripts/sync-material-symbols.js",

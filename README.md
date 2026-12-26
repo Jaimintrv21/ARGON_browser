@@ -6,7 +6,7 @@
 
 [![Version](https://img.shields.io/github/v/release/Jaimintrv21/ARGON_browser?style=for-the-badge&label=release&color=000000&labelColor=1a1a1a)](https://github.com/Jaimintrv21/ARGON_browser/releases)
 [![Platform](https://img.shields.io/badge/Windows_11-0078D4?style=for-the-badge&logo=windows11&logoColor=white)](https://github.com/Jaimintrv21/ARGON_browser/releases)
-[![Electron](https://img.shields.io/badge/Electron-35-47848F?style=for-the-badge&logo=electron&logoColor=white)](#-architecture)
+[![Electron](https://img.shields.io/badge/Electron-45-47848F?style=for-the-badge&logo=electron&logoColor=white)](#-architecture)
 [![Node](https://img.shields.io/badge/Node.js-20+-339933?style=for-the-badge&logo=nodedotjs&logoColor=white)](#-run-from-source)
 [![License](https://img.shields.io/badge/license-MIT-000000?style=for-the-badge&labelColor=1a1a1a)](#-license)
 [![Support](https://img.shields.io/badge/Buy_Me_a_Coffee-support-000000?style=for-the-badge&logo=buymeacoffee&logoColor=white&labelColor=1a1a1a)](https://buymeacoffee.com/jaimintrv)
@@ -16,6 +16,7 @@
 
 **[⬇ Download](#-download)** &nbsp;&middot;&nbsp;
 **[✨ Features](#-feature-tour)** &nbsp;&middot;&nbsp;
+**[⚖ Compare](#-argon-next-to-a-typical-browser)** &nbsp;&middot;&nbsp;
 **[⌨ Shortcuts](#-keyboard-shortcuts)** &nbsp;&middot;&nbsp;
 **[🧱 Architecture](#-architecture)** &nbsp;&middot;&nbsp;
 **[🛠 Build it](#-run-from-source)** &nbsp;&middot;&nbsp;
@@ -34,8 +35,20 @@
 
 <br/>
 
-> **Most browsers got heavier. Argon got quieter.**
-> No neon. No clutter. Just black, white and neutral grey, native Windows 11 materials, and a browser that treats your memory and your privacy as things to protect.
+> ## Your tabs can sleep.
+>
+> Argon is a low-RAM Chromium browser for Windows 11, with an ad blocker and a PDF viewer built in.
+> No neon, no toolbar clutter — black, white and neutral grey, and native Windows 11 materials.
+>
+> **A cold start is 129 MB of private memory across 4 processes.** Five tabs with extensions is 251 MB,
+> and it falls back to 135 MB when you close them. Those are measured numbers, not estimates —
+> `npm run mem:bench` reproduces them and [`docs/perf/`](docs/perf/) records the runs.
+
+<div align="center">
+
+**[argonbrowser.vercel.app](https://argonbrowser.vercel.app)** — try the interactive demo in your browser first.
+
+</div>
 
 <img src="docs/readme/divider.svg" width="100%" alt="" />
 
@@ -67,11 +80,28 @@ Switch at any time with <kbd>Ctrl</kbd> + <kbd>B</kbd> (fold the sidebar) or <kb
 > **Windows 11**
 
 1. Open the [**Releases**](https://github.com/Jaimintrv21/ARGON_browser/releases) page.
-2. Download **`Argon-Setup-<version>.exe`** from the latest release (currently **0.9.6**).
+2. Download **`Argon-Setup-0.9.7.exe`** (212 MB) from the latest release.
 3. Run it. Done.
 
+**Check what you downloaded.** Every release ships a `SHA256SUMS.txt`:
+
+```powershell
+Get-FileHash .\Argon-Setup-0.9.7.exe -Algorithm SHA256
+```
+
+Compare it with the line for that file in `SHA256SUMS.txt`. A match means the file reached you
+intact; it is not a signature and says nothing about who built it.
+
+> [!IMPORTANT]
+> **Windows will warn you.** The installer is not code-signed yet, so SmartScreen says "unknown
+> publisher". That is expected. Signing needs a certificate that belongs to a person or an
+> organisation — the options and where this stands are in
+> [`docs/windows-trust.md`](docs/windows-trust.md). No claim is made that antivirus software will
+> never flag a build; if you hit a false positive, that document has the reporting steps.
+
 > [!NOTE]
-> Argon is in **active development**. Expect rough edges, and please [open an issue](https://github.com/Jaimintrv21/ARGON_browser/issues) when you find one. The installer is not code-signed yet, so Windows SmartScreen may ask you to confirm.
+> Argon is in **active development** — version 0.9.7, Windows 11 only. Expect rough edges, and
+> please [open an issue](https://github.com/Jaimintrv21/ARGON_browser/issues) when you find one.
 
 <img src="docs/readme/divider.svg" width="100%" alt="" />
 
@@ -161,11 +191,52 @@ Argon does not hand-tune Chromium's process model. What it actually does is smal
 </div>
 
 - **Sleeping tabs.** Background tabs are paused and their view is destroyed. A tab is skipped while it plays audio, uses Picture-in-Picture, has an active download or has a form you edited. Sites on your **Keep a Site Awake** list never sleep.
+- **Pressure, not just a timer.** The sleep interval tightens when the system is genuinely short of memory, instead of firing on a fixed schedule regardless.
+- **Extensions load only where needed.** A Space with no tabs gets no extension session at all, and loading is lazy per Space.
 - **Free memory.** One command pauses every tab that is allowed to sleep, without closing them.
 - **Lean Chromium settings.** A 64 MB disk cache, lazy image and frame loading, and BackForwardCache.
 - **Live meter.** The memory figure is the working set across all Argon processes.
 
-There are no published benchmarks yet. Measured per-tab budgets, and a harness to enforce them, are tracked in the roadmap below.
+### Measured, on Windows 11
+
+`npm run mem:bench` reports private bytes across eight scenarios. The runs behind these figures are
+recorded in [`docs/perf/`](docs/perf/):
+
+| Scenario | Private | Working set | Processes |
+|---|---|---|---|
+| Cold start, no tabs | **129 MB** | 271 MB | 4 |
+| Five tabs + extensions | **251 MB** | 659 MB | 9 |
+| After closing those tabs | **135 MB** | — | — |
+
+The ad blocker was measured too, against a fixed 1,000-request corpus (`npm run bench:adblock`):
+**0.03 ms to load, 3.2 µs median per request, 100% of expected blocks caught, 0 false positives.**
+That benchmark is also how two missing ad hosts (`2mdn.net`, `everesttech.net`) were found and
+added.
+
+These are numbers from one machine, not a guarantee about yours. Both commands run locally, so you
+can check them.
+
+<img src="docs/readme/divider.svg" width="100%" alt="" />
+
+## ✦ Argon next to a typical browser
+
+Point by point, with the caveats included rather than left out.
+
+| | Argon | A typical Chromium browser |
+|---|---|---|
+| **Memory** | 129 MB private at a cold start; idle tabs sleep and give back their renderer | Renderers and heap grow until you intervene |
+| **Look** | Sidebar first, monochrome, native Windows 11 materials | Toolbar clutter, vendor colour |
+| **Ads and trackers** | Built in, measured: 100% of a 1,000-request corpus, 0 false positives | Needs an extension |
+| **PDFs** | Viewer with reflow, dark/paper/sepia grounds, OCR and export | Basic viewer |
+| **Telemetry** | **None collected.** No server exists and the stats module ships with no HTTP client at all, defaulting to off | Usually on by default |
+| **Registry** | Reads your wallpaper setting; **never writes** | Often writes |
+| **Open source** | MIT, every line on GitHub | Usually partly closed |
+| **Code signing** | ⚠️ **Not signed yet** — SmartScreen will warn | Signed |
+| **Platforms** | ⚠️ **Windows 11 only** | Windows, macOS, Linux |
+| **Maturity** | ⚠️ 0.9.7, pre-1.0, expect rough edges | Years of release history |
+
+The last three rows are the honest cost of the first seven. If you need a signed installer, a Mac
+build, or something that has been in the field for a decade, Argon is not that yet.
 
 <img src="docs/readme/divider.svg" width="100%" alt="" />
 
@@ -197,12 +268,12 @@ There are no published benchmarks yet. Measured per-tab budgets, and a harness t
 <img src="docs/readme/architecture.svg" alt="Architecture: the Electron main process connects the browser UI window, one view per tab, and service modules" width="100%" />
 </div>
 
-Argon is a standalone browser built on **Electron 35** (Chromium). The browser chrome (sidebar, command bar, settings) is one renderer. Every tab is its own `WebContentsView`, laid out by the main process. Keeping them apart is what makes per-Space session partitions and per-site controls possible.
+Argon is a standalone browser built on **Electron 45** (Chromium). The browser chrome (sidebar, command bar, settings) is one renderer. Every tab is its own `WebContentsView`, laid out by the main process. Keeping them apart is what makes per-Space session partitions and per-site controls possible.
 
 ```text
 ARGON_browser/
 ├── .github/workflows/     # release pipeline (Windows runner, tag-triggered)
-├── assets/                # icons, fonts and the animated README art
+├── assets/                # only what the app loads: icons and the icon font
 ├── docs/                  # screenshots and notes
 ├── scripts/               # fetch extensions, sync icons, token lint
 ├── src/
@@ -262,20 +333,31 @@ flowchart LR
 
 ## 🗺 Status and roadmap
 
-Argon is moving fast, and the work is tracked in the open. The umbrella issue is [**#16**](https://github.com/Jaimintrv21/ARGON_browser/issues/16). Highlights:
+Argon is moving fast, and the work is tracked in the open. The umbrella issue is [**#16**](https://github.com/Jaimintrv21/ARGON_browser/issues/16).
 
-| Area | Where it is tracked |
+**Landed since 0.9.6** — 22 issues, each with tests:
+
+| Area | Issues |
 |---|---|
-| Sidebar rework across the normal, compact and top layouts | [#38](https://github.com/Jaimintrv21/ARGON_browser/issues/38), [#40](https://github.com/Jaimintrv21/ARGON_browser/issues/40) |
-| Round window controls at the top right | [#39](https://github.com/Jaimintrv21/ARGON_browser/issues/39) |
-| Full Chrome Web Store extension support | [#41](https://github.com/Jaimintrv21/ARGON_browser/issues/41) |
-| uBlock Origin, Bitwarden and KeePassXC built in | [#42](https://github.com/Jaimintrv21/ARGON_browser/issues/42) |
-| Stricter ad blocking, including YouTube | [#43](https://github.com/Jaimintrv21/ARGON_browser/issues/43) |
-| Persistent Google sign-in | [#44](https://github.com/Jaimintrv21/ARGON_browser/issues/44) |
-| Full-screen onboarding | [#45](https://github.com/Jaimintrv21/ARGON_browser/issues/45) |
-| Security hardening | [#17 to #37](https://github.com/Jaimintrv21/ARGON_browser/issues?q=is%3Aissue+label%3Asecurity) |
-| Measured per-tab memory budgets | [#48 to #52](https://github.com/Jaimintrv21/ARGON_browser/issues?q=is%3Aissue+label%3Aperformance) |
-| Windows CI and release checks | [#46](https://github.com/Jaimintrv21/ARGON_browser/issues/46), [#47](https://github.com/Jaimintrv21/ARGON_browser/issues/47) |
+| Sidebar rework, compact 72px rail, round window controls | [#38](https://github.com/Jaimintrv21/ARGON_browser/issues/38), [#39](https://github.com/Jaimintrv21/ARGON_browser/issues/39), [#40](https://github.com/Jaimintrv21/ARGON_browser/issues/40) |
+| Chrome Web Store extensions install and run reliably | [#41](https://github.com/Jaimintrv21/ARGON_browser/issues/41) |
+| Full-screen onboarding, local-only | [#45](https://github.com/Jaimintrv21/ARGON_browser/issues/45), [#55](https://github.com/Jaimintrv21/ARGON_browser/issues/55) |
+| CI that runs the real app on Windows | [#46](https://github.com/Jaimintrv21/ARGON_browser/issues/46) |
+| Memory: harness, baseline, sleep policy, lazy extensions | [#48](https://github.com/Jaimintrv21/ARGON_browser/issues/48)–[#52](https://github.com/Jaimintrv21/ARGON_browser/issues/52) |
+| Security: plaintext sync, atomic writes, security policy | [#58](https://github.com/Jaimintrv21/ARGON_browser/issues/58), [#59](https://github.com/Jaimintrv21/ARGON_browser/issues/59), [#61](https://github.com/Jaimintrv21/ARGON_browser/issues/61) |
+| Cleanup: duplicate validators, installer assets, test inventory, module split | [#64](https://github.com/Jaimintrv21/ARGON_browser/issues/64), [#65](https://github.com/Jaimintrv21/ARGON_browser/issues/65), [#67](https://github.com/Jaimintrv21/ARGON_browser/issues/67), [#68](https://github.com/Jaimintrv21/ARGON_browser/issues/68) |
+
+**In progress, and honest about it:**
+
+| Area | State | Issue |
+|---|---|---|
+| Sign in with Google and friends | Cookies and identity headers fixed; **popups still do not complete** | [#73](https://github.com/Jaimintrv21/ARGON_browser/issues/73) |
+| Code signing, SmartScreen | Malware-shaped behaviour removed, checksums published; **signing needs a certificate** | [#74](https://github.com/Jaimintrv21/ARGON_browser/issues/74) |
+| Argon's own password manager | Threat model and file format written; **no vault implemented** | [#72](https://github.com/Jaimintrv21/ARGON_browser/issues/72) |
+| Rust ad-block engine | Current blocker benchmarked; **no Rust engine built** | [#71](https://github.com/Jaimintrv21/ARGON_browser/issues/71) |
+| Opt-in usage stats | Payload builder only, default off, **no server, no HTTP client** | [#69](https://github.com/Jaimintrv21/ARGON_browser/issues/69) |
+
+**Not in this build:** macOS and Linux, FedCM, Storage Access, the Rust engine, the vault.
 
 <img src="docs/readme/divider.svg" width="100%" alt="" />
 
@@ -306,7 +388,7 @@ Argon is free and open source. If you find it useful, you can [buy me a coffee](
 
 ## 📜 License
 
-Released under the **MIT License**, as declared in `package.json`. Bundled icons are Material Symbols by Google, licensed under Apache 2.0. See [`ICONS-LICENSE.txt`](ICONS-LICENSE.txt).
+Released under the **MIT License** — see [`LICENSE`](LICENSE). Bundled icons are Material Symbols by Google, licensed under Apache 2.0; see [`ICONS-LICENSE.txt`](ICONS-LICENSE.txt).
 
 <img src="docs/readme/divider.svg" width="100%" alt="" />
 

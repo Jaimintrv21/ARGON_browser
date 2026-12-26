@@ -16,6 +16,9 @@ const { hostOfSender, isSafeSelector, hiddenFor, addHidden } = require("./lib/hi
 const { sidebarLayout, sidebarMode, expandedBounds, expandedWidth, topInset, EXPANDED_DEFAULT, EXPANDED_MIN, EXPANDED_MAX, TOP_BAR_H } = require("./lib/sidebar-layout");
 const { summarize: summarizeMemory } = require("./lib/mem-metrics");
 const ramMode = require("./lib/ram-mode");
+// Issue #59: state is written atomically and read with a backup fallback, and the catch
+// blocks in these paths report instead of swallowing.
+const { writeJsonAtomic, readJsonWithBackup, logError } = require("./lib/atomic-json");
 const passkeysSvc = require("./services/passkeys");
 const passwordMgrSvc = require("./services/password-managers");
 const biometricsSvc = require("./services/biometrics");
@@ -85,7 +88,7 @@ function loadAppIconNativeImage(preferPng = false) {
       if (!p || !fs.existsSync(p)) continue;
       const img = nativeImage.createFromPath(p);
       if (img && !img.isEmpty()) return img;
-    } catch (e) {}
+    } catch (e) { /* Issue #59: try the next icon path. A missing icon is cosmetic. */ }
   }
   return null;
 }
@@ -391,27 +394,27 @@ function loadProfileRegistry() {
       }
       profileRegistry.askOnStartup = !!raw.askOnStartup;
     }
-  } catch (e) {}
+  } catch (e) { logError("profiles.load", e); }
 
   // Migrate legacy single-profile userData/argon-state.json into profiles/default/ cleanly
   const defDir = profileDir("default");
   fs.mkdirSync(defDir, { recursive: true });
   const defData = profileDataFile("default");
   if (!fs.existsSync(defData) && fs.existsSync(LEGACY_DATA_FILE)) {
-    try { fs.copyFileSync(LEGACY_DATA_FILE, defData); } catch (e) {}
+    try { fs.copyFileSync(LEGACY_DATA_FILE, defData); } catch (e) { logError("profiles.migrateState", e); }
   }
   const defExt = profileExtDir("default");
   if (!fs.existsSync(defExt) && fs.existsSync(LEGACY_EXT_DIR)) {
-    try { fs.cpSync(LEGACY_EXT_DIR, defExt, { recursive: true }); } catch (e) {}
+    try { fs.cpSync(LEGACY_EXT_DIR, defExt, { recursive: true }); } catch (e) { logError("profiles.migrateExtensions", e); }
   }
   saveProfileRegistry();
 }
 
 function saveProfileRegistry() {
-  try {
-    fs.mkdirSync(PROFILES_DIR, { recursive: true });
-    fs.writeFileSync(PROFILES_FILE, JSON.stringify(profileRegistry, null, 2));
-  } catch (e) {}
+  fs.mkdirSync(PROFILES_DIR, { recursive: true });
+  const res = writeJsonAtomic(PROFILES_FILE, profileRegistry);
+  if (!res.ok) logError("profiles.save", res.error);
+  return res.ok;
 }
 
 function makeFreshState() {
@@ -946,8 +949,13 @@ function ensureHandoffService(ctx) {
 
 function loadPersisted() {
   try {
-    if (fs.existsSync(DATA_FILE)) {
-      const raw = JSON.parse(fs.readFileSync(DATA_FILE, "utf8"));
+    // Issue #59: a truncated live file falls back to the .bak rather than silently
+    // resetting to defaults, which looked to the user like losing everything.
+    const loaded = readJsonWithBackup(DATA_FILE);
+    if (!loaded.ok && !loaded.missing) logError("state.load", loaded.error);
+    if (loaded.ok) {
+      if (loaded.source === "backup") logError("state.load", "live file unreadable, recovered from backup");
+      const raw = loaded.data;
       if (Array.isArray(raw.spaces)) state.spaces = raw.spaces;
       if (raw.currentSpace && state.spaces.some(s => s.id === raw.currentSpace)) state.currentSpace = raw.currentSpace;
       else state.currentSpace = state.spaces.length ? state.spaces[0].id : "";
@@ -1052,7 +1060,7 @@ function loadPersisted() {
       if (raw.handoffIdentityWrapped) state.handoffIdentityWrapped = raw.handoffIdentityWrapped;
       if (Array.isArray(raw.handoffPairedDevices)) state.handoffPairedDevices = raw.handoffPairedDevices;
     }
-  } catch (e) {}
+  } catch (e) { logError("state.load", e); }
 }
 
 function buildPersistPayload() {
@@ -1100,8 +1108,9 @@ function savePersisted(skipSyncWrite = false) {
   try {
     fs.mkdirSync(path.dirname(DATA_FILE), { recursive: true });
     const payload = buildPersistPayload();
-    fs.writeFileSync(DATA_FILE, JSON.stringify(payload, null, 2));
-  } catch (e) { return false; }
+    const res = writeJsonAtomic(DATA_FILE, payload);
+    if (!res.ok) { logError("state.save", res.error); return false; }
+  } catch (e) { logError("state.save", e); return false; }
   try {
     const payload = buildPersistPayload();
     if (!skipSyncWrite && state.settings.syncFolder && fs.existsSync(state.settings.syncFolder)) {
@@ -1113,10 +1122,11 @@ function savePersisted(skipSyncWrite = false) {
         customCss: state.settings.syncCustomCss ? payload.customCss : undefined,
         updatedAt: Date.now()
       };
-      fs.writeFileSync(path.join(state.settings.syncFolder, syncFileNameForProfile(currentProfileId)), JSON.stringify(syncPayload, null, 2));
+      const res = writeJsonAtomic(path.join(state.settings.syncFolder, syncFileNameForProfile(currentProfileId)), syncPayload);
+      if (!res.ok) { logError("sync.write", res.error); return false; }
       state.settings.lastSyncAt = syncPayload.updatedAt;
     }
-  } catch (e) {}
+  } catch (e) { logError("sync.write", e); }
   return true;
 }
 
@@ -1157,7 +1167,7 @@ function mergeFromSyncFolder(silent = false) {
 }
 
 function startSyncWatcher() {
-  if (syncWatcher) { try { syncWatcher.close(); } catch (e) {} syncWatcher = null; }
+  if (syncWatcher) { try { syncWatcher.close(); } catch (e) { logError("sync.watchClose", e); } syncWatcher = null; }
   const f = state.settings.syncFolder;
   if (!f || !fs.existsSync(f)) return;
   const targetName = syncFileNameForProfile(currentProfileId);
@@ -1173,7 +1183,7 @@ function startSyncWatcher() {
         }), 450);
       }
     });
-  } catch (e) {}
+  } catch (e) { logError("sync.watch", e); }
 }
 
 function toast(msg) {
@@ -2104,7 +2114,7 @@ async function syncScrollbarCssForView(tabId, wc) {
       const key = await wc.insertCSS(PAGE_SCROLLBAR_CSS);
       insertedScrollbarKeys.set(tabId, key);
     }
-  } catch (e) {}
+  } catch (e) { /* Issue #59: the view is gone mid-navigation. Expected, and cosmetic. */ }
 }
 
 /* ==========================================================================
@@ -2176,7 +2186,7 @@ async function syncCustomCssForView(tabId, wc, tabUrl) {
       const key = await wc.insertCSS(combined);
       insertedCustomCssKeys.set(tabId, [key]);
     }
-  } catch (e) {}
+  } catch (e) { /* Issue #59: the view is gone mid-navigation. Expected, and cosmetic. */ }
 }
 
 async function applyPreviewCustomCssForHost(host, cssText) {
@@ -3156,7 +3166,7 @@ function cancelStagedExtension(stageId) {
   const stg = stagedExtensions.get(stageId);
   stagedExtensions.delete(stageId);
   if (stg?.dir && fs.existsSync(stg.dir)) {
-    try { fs.rmSync(stg.dir, { recursive: true, force: true }); } catch (e) {}
+    try { fs.rmSync(stg.dir, { recursive: true, force: true }); } catch (e) { logError("extensions.cancelStaged", e); }
   }
   return { ok: true };
 }
@@ -3451,9 +3461,9 @@ function openExtensionPopupWindow(extId, anchor = null) {
       });
       popupWin.setBounds(next, false);
       if (desiredW <= 800 && desiredH <= 600) {
-        popupWin.webContents.insertCSS("html, body { overflow-x: hidden; }").catch(() => {});
+        popupWin.webContents.insertCSS("html, body { overflow-x: hidden; }").catch(err => logError("extensions.popupCss", err));
       }
-    } catch (e) {}
+    } catch (e) { logError("extensions.popup", e); }
   };
   const popupUrl = `chrome-extension://${encodeURIComponent(extId)}/${rec.popupFull || rec.popup}`;
   const owner = activeCtx;
@@ -3702,7 +3712,7 @@ function openWindowForProfile(profileId = profileRegistry.activeProfileId, opts 
     win.on("closed", () => {
       withContext(ctx, () => {
         savePersisted(true);
-        if (syncWatcher) { try { syncWatcher.close(); } catch (e) {} syncWatcher = null; }
+        if (syncWatcher) { try { syncWatcher.close(); } catch (e) { logError("sync.watchClose", e); } syncWatcher = null; }
         if (ctx.mcpServer) { ctx.mcpServer.stop().catch(() => {}); }
         if (ctx.handoffService) { ctx.handoffService.stop().catch(() => {}); }
         if (activeExtPopupWin && !activeExtPopupWin.isDestroyed()) activeExtPopupWin.close();

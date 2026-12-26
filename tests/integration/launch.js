@@ -131,6 +131,18 @@ async function main() {
     // No crashed or killed renderer at startup.
     const crashed = metrics.filter(m => m.type === "Crashed");
     check("no process crashed on startup", () => assert.strictEqual(crashed.length, 0));
+    // Issue #59: state must be written atomically, so the real app must leave a complete
+    // state file and no temp file behind.
+    const stateDir = await app.evaluate(({ app: a }) => a.getPath("userData"));
+    check("the app wrote its state atomically", () => {
+      const candidates = [path.join(stateDir, "profiles", "default", "argon-state.json"), path.join(stateDir, "argon-state.json")];
+      const written = candidates.filter(p => fs.existsSync(p));
+      assert.ok(written.length > 0, "no state file was written under " + stateDir);
+      for (const p of written) {
+        assert.doesNotThrow(() => JSON.parse(fs.readFileSync(p, "utf8")), p + " is not complete JSON");
+        assert.ok(!fs.existsSync(p + ".tmp"), "a temp file was left behind next to " + p);
+      }
+    });
   } finally {
     await app.close();
     try { fs.rmSync(userData, { recursive: true, force: true }); } catch (err) {}

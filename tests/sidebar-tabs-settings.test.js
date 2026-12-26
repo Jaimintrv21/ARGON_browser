@@ -9,7 +9,9 @@ const chromeSrc = fs.readFileSync(path.join(ROOT, "src/chrome.js"), "utf8");
 const extract = (s, start, end) => s.slice(s.indexOf(start), s.indexOf(end, s.indexOf(start)));
 
 // 1. Test Issue 1 (Responsive sidebar width clamping), Issue 3 (Keep Awake), Issue 4 (Auto-close exclusions)
-const helperCode = extract(mainSrc, "function isDomainKeptAwake(", "function publicState()");
+// Issue #68 moved these five helpers to src/main/tab-lifecycle.js, so this takes them from the
+// module rather than slicing them out of main.js by name.
+const { createTabLifecycle } = require("../src/main/tab-lifecycle");
 const layoutCode = extract(mainSrc, "// Both numbers come from src/lib/sidebar-layout.js", "// Dynamic layout including true edge-to-edge Fullscreen");
 const cssHelperCode = extract(mainSrc, "function validateCustomCss(", "async function syncCustomCssForView");
 
@@ -46,7 +48,12 @@ const ctx = vm.createContext({
   isInternalUrl: u => !u || u.startsWith("argon://")
 });
 
-vm.runInContext(helperCode, ctx);
+Object.assign(ctx, createTabLifecycle({
+  normalizeHost: hostOf,
+  isInternalUrl: ctx.isInternalUrl,
+  getState: () => ctx.state,
+  getDownloadItems: () => ctx.downloadItems
+}));
 vm.runInContext(layoutCode, ctx);
 vm.runInContext(cssHelperCode, ctx);
 

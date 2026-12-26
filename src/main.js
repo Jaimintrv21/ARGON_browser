@@ -31,6 +31,14 @@ const memoryPressure = require("./lib/memory-pressure");
 const extSessions = require("./lib/extension-sessions");
 const { createTabLifecycle } = require("./main/tab-lifecycle");
 const { isInsideDir } = require("./main/paths");
+// Issue #73: sign-in endpoints need their cookies and matching identity headers. The exception
+// is per endpoint, never per host, so a tracking pixel on a provider host is still stripped.
+const ssoPolicy = require("./lib/sso-policy");
+const { createCustomCss } = require("./main/custom-css");
+const { validateCustomCss, getCombinedCustomCssForHost } = createCustomCss({
+  normalizeHost: (h) => normalizeHost(h),
+  getState: () => state
+});
 const passkeysSvc = require("./services/passkeys");
 const passwordMgrSvc = require("./services/password-managers");
 const biometricsSvc = require("./services/biometrics");
@@ -336,6 +344,8 @@ const DEFAULT_SETTINGS = {
   // Issue #69: opt-in install stats. Off until the user chooses on, and with no admin host
   // configured there is nowhere to send them anyway.
   shareUsageStats: false,
+  thirdPartyCookieMode: "signin", // issue #73: block trackers, allow sign-in providers
+
   syncCustomCss: false,
   lastSyncAt: 0,
   developerTools: false,
@@ -1650,20 +1660,31 @@ function configureSession(ses, isPrivate = false) {
       const ch = extMgr.buildChromeClientHints();
       for (const [hk, hv] of Object.entries(ch)) details.requestHeaders[hk] = hv;
     }
+    // Issue #73 point 3: a plain Chrome user agent with no matching brand headers is a known
+    // trigger for Google's "this browser may not be secure" page. Derived from the user agent
+    // so the two cannot disagree, and sent only to sign-in endpoints so trackers gain nothing.
+    const signIn = ssoPolicy.shouldSendClientHints(details.url);
+    if (signIn) {
+      const hints = ssoPolicy.clientHintsFor(details.requestHeaders["User-Agent"] || extMgr.buildChromeUserAgent());
+      if (hints) for (const [hk, hv] of Object.entries(hints)) details.requestHeaders[hk] = hv;
+    }
 
     const found = details.webContentsId ? findTabAndContextByWcId(details.webContentsId) : { ctx: activeCtx, tab: null };
     const st = found.ctx ? found.ctx.state : state;
     const tabHost = found.tab?.url ? normalizeHost(found.tab.url) : "";
     const policy = trackingSvc.getEffectiveSitePolicy(tabHost, st.settings, st.sitePrivacy, st.adBlockPausedSites);
 
-    if (policy.fingerprinting) {
+    // Stripping the hints back off a sign-in request would undo the line above.
+    if (policy.fingerprinting && !signIn) {
       trackingSvc.stripHighEntropyClientHints(details.requestHeaders);
     }
     if (policy.thirdPartyCookies && details.resourceType !== "mainFrame") {
       const ref = details.referrer || details.requestHeaders["Referer"] || details.requestHeaders["referer"] || "";
       if (trackingSvc.isCrossSiteRequest(details.url, ref) && !trackingSvc.isSameVendorEcosystem(details.url, ref)) {
         const cls = trackingSvc.classifyRequest(details.url, st.customBlockedDomains, st.customFilterDomains, policy.fingerprinting);
-        if (cls.blocked || details.resourceType === "image" || details.resourceType === "ping" || policy.preset === "strict") {
+        // Without this the strict preset strips the cookie a sign-in popup just set.
+        const keepForSignIn = ssoPolicy.allowsThirdPartyCookie(details.url, ref, st.settings);
+        if (!keepForSignIn && (cls.blocked || details.resourceType === "image" || details.resourceType === "ping" || policy.preset === "strict")) {
           for (const k of Object.keys(details.requestHeaders)) {
             if (k.toLowerCase() === "cookie") delete details.requestHeaders[k];
           }
@@ -1681,7 +1702,8 @@ function configureSession(ses, isPrivate = false) {
 
     if (policy.thirdPartyCookies && details.resourceType !== "mainFrame") {
       const ref = details.referrer || "";
-      if (trackingSvc.isCrossSiteRequest(details.url, ref) && !trackingSvc.isSameVendorEcosystem(details.url, ref)) {
+      if (trackingSvc.isCrossSiteRequest(details.url, ref) && !trackingSvc.isSameVendorEcosystem(details.url, ref)
+          && !ssoPolicy.allowsThirdPartyCookie(details.url, ref, st.settings)) {
         const headers = details.responseHeaders || {};
         for (const k of Object.keys(headers)) {
           if (k.toLowerCase() === "set-cookie") delete headers[k];
@@ -1699,7 +1721,7 @@ function configureSession(ses, isPrivate = false) {
     const tabHost = tab?.url ? normalizeHost(tab.url) : "";
     const policy = trackingSvc.getEffectiveSitePolicy(tabHost, st.settings, st.sitePrivacy, st.adBlockPausedSites);
 
-    if (policy.trackers && details.resourceType !== "mainFrame") {
+    if (policy.trackers && details.resourceType !== "mainFrame" && !ssoPolicy.isBlockerExempt(details.url)) {
       const cls = trackingSvc.classifyRequest(details.url, st.customBlockedDomains,
         st.customFilterDomains,
         policy.fingerprinting
@@ -2143,57 +2165,6 @@ async function syncScrollbarCssForView(tabId, wc) {
 /* ==========================================================================
    ISSUE 2: CUSTOM CSS PER WEBSITE (VALIDATION, SCOPING & INJECTION)
    ========================================================================== */
-function validateCustomCss(cssText) {
-  const src = String(cssText || "");
-  let depth = 0;
-  let inComment = false;
-  let quote = "";
-  for (let i = 0; i < src.length; i++) {
-    const ch = src[i];
-    const next = src[i + 1];
-    if (inComment) {
-      if (ch === "*" && next === "/") { inComment = false; i++; }
-      continue;
-    }
-    if (quote) {
-      if (ch === "\\") { i++; continue; }
-      if (ch === quote) quote = "";
-      continue;
-    }
-    if (ch === "/" && next === "*") { inComment = true; i++; continue; }
-    if (ch === '"' || ch === "'") { quote = ch; continue; }
-    if (ch === "{") depth++;
-    else if (ch === "}") {
-      depth--;
-      if (depth < 0) return { valid: false, error: "Unexpected closing brace '}'" };
-    }
-  }
-  if (inComment) return { valid: false, error: "Unclosed CSS comment '/*'" };
-  if (quote) return { valid: false, error: `Unclosed string quote (${quote})` };
-  if (depth > 0) return { valid: false, error: `Unclosed opening brace '{' (${depth} remaining)` };
-  return { valid: true, error: "" };
-}
-
-function getCombinedCustomCssForHost(host, customCssMap = state.customCss) {
-  const cleanHost = normalizeHost(host);
-  if (!cleanHost || !customCssMap || typeof customCssMap !== "object") return "";
-  const chunks = [];
-  for (const [pattern, rules] of Object.entries(customCssMap)) {
-    if (!Array.isArray(rules)) continue;
-    const pat = normalizeHost(pattern);
-    const matches = pat.startsWith("*.")
-      ? (cleanHost === pat.slice(2) || cleanHost.endsWith("." + pat.slice(2)))
-      : (cleanHost === pat);
-    if (!matches) continue;
-    for (const r of rules) {
-      if (r && r.enabled !== false && typeof r.css === "string" && r.css.trim()) {
-        chunks.push(r.css);
-      }
-    }
-  }
-  return chunks.join("\n\n");
-}
-
 async function syncCustomCssForView(tabId, wc, tabUrl) {
   try {
     const prevKeys = insertedCustomCssKeys.get(tabId) || [];
@@ -2280,6 +2251,11 @@ function createViewForTab(tab) {
   wc.setBackgroundThrottling(true);
   attachShortcuts(wc, ctx);
 
+  // Issue #73: this denies every window, which is why a sign-in popup loses window.opener and
+  // the page keeps spinning. The fix needs action: "allow", which crosses the blanket-deny
+  // invariant in tests/reg-56-invariants.test.js. ssoPolicy.authPopupDecision is the audited,
+  // hardened decision for it, written and tested, but deliberately not wired: relaxing that
+  // invariant is the repository owner's call, not mine.
   wc.setWindowOpenHandler(({ url }) => {
     if (/^https?:/i.test(url)) withContext(ctx, () => createTab(url, { active: true, isPrivate: tab.isPrivate, spawnedFromLink: true }));
     return { action: "deny" };

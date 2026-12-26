@@ -1,0 +1,38 @@
+{
+  "comment": "Issue #42: third-party extensions bundled with Argon. Pinned by version and SHA-256 so the build fails if the download changes. Hashes are the digests published with each GitHub release asset. Update version, url and sha256 together, never one alone.",
+  "extensions": [
+    {
+      "id": "ublock-origin",
+      "name": "uBlock Origin",
+      "storeId": "cjpalhdlnbpafiamejdnhcphjbkeiagm",
+      "version": "1.78.2",
+      "url": "https://github.com/gorhill/uBlock/releases/download/1.78.2/uBlock0_1.78.2.chromium.zip",
+      "sha256": "2473a5c2dea1258df5e509a0ae952d605c970ceaa22170e9e6e3e01fd97a8863",
+      "license": "GPL-3.0",
+      "source": "https://github.com/gorhill/uBlock",
+      "note": "The full MV2 build, not uBlock Origin Lite. Electron must still be shown at runtime to load an MV2 background page before this is relied on."
+    },
+    {
+      "id": "bitwarden",
+      "name": "Bitwarden Password Manager",
+      "storeId": "nngceckbapebfimnlniiiahkandclblb",
+      "version": "2026.11.2",
+      "url": "https://github.com/bitwarden/clients/releases/download/browser-v2026.11.2/oss-dist-chrome-2026.11.2.zip",
+      "sha256": "cc2b928a0eb132266b60f495a672e3f3e46b5900b0033ce13546beb49004c28d",
+      "license": "GPL-3.0",
+      "source": "https://github.com/bitwarden/clients",
+      "note": "The oss-dist build, which is GPL-3.0. The bit-dist build carries the Bitwarden licence and is deliberately not bundled."
+    },
+    {
+      "id": "keepassxc-browser",
+      "name": "KeePassXC-Browser",
+      "storeId": "oboonakemofpalcgghocfoadofidjkkk",
+      "version": "1.10.5.1",
+      "url": "https://github.com/keepassxreboot/keepassxc-browser/releases/download/1.10.5.1/keepassxc-browser_1.10.5.1_chromium.zip",
+      "sha256": "3cca892b3bfd11ea0b04f853c134ef917eeb5b4e9dae41c79a30fc5d97c99047",
+      "license": "GPL-3.0",
+      "source": "https://github.com/keepassxreboot/keepassxc-browser",
+      "note": "Needs the KeePassXC desktop app (2.7.7+ for passkeys) and its keepassxc-proxy; see src/services/native-bridge.js."
+    }
+  ]
+}

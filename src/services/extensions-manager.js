@@ -349,7 +349,51 @@ const ELECTRON_UNSUPPORTED_CHROME_APIS = [
   "chrome.omnibox / chrome.management / chrome.privacy (not implemented)"
 ];
 
+/**
+ * Run the worker over items with at most `limit` in flight (Issue #41). Every item gets
+ * its own result in input order, so one bad download cannot sink the rest.
+ */
+async function runWithConcurrency(items, limit, worker) {
+  const cap = Math.max(1, Math.min(Number(limit) || 1, items.length || 1));
+  const results = new Array(items.length);
+  let cursor = 0;
+  const run = async () => {
+    while (cursor < items.length) {
+      const i = cursor++;
+      try {
+        results[i] = { id: items[i], ok: true, value: await worker(items[i], i) };
+      } catch (err) {
+        results[i] = { id: items[i], ok: false, error: (err && err.message) || "" };
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: cap }, run));
+  return results;
+}
+
+/**
+ * Should this extension be downloaded again? The first argument is what was stored last
+ * time, the second is what the server just said. With nothing to compare, fetch.
+ */
+function shouldRefetch(cached, remote = {}) {
+  if (!cached) return true;
+  if (remote.etag && cached.etag) return remote.etag !== cached.etag;
+  if (remote.version && cached.version) return compareVersions(remote.version, cached.version) > 0;
+  return true;
+}
+
+/** One state per extension for the dock, so a failure is never a blank button. */
+function extensionStatus(result) {
+  if (result && result.ok) {
+    return { id: result.id, state: "ready", version: (result.value && result.value.version) || "", message: "" };
+  }
+  return { id: result.id, state: "failed", version: "", message: (result && result.error) || "Install did not finish" };
+}
+
 module.exports = {
+  runWithConcurrency,
+  shouldRefetch,
+  extensionStatus,
   PREINSTALLED_EXTENSIONS,
   buildChromeUserAgent,
   buildChromeClientHints,

@@ -32,7 +32,14 @@ location.pathname="/detail/two/"+"b".repeat(32);
 btn.click({preventDefault(){}, stopImmediatePropagation(){}});
 assert.deepEqual(sent,["b".repeat(32)]);
 ctx.path = require("node:path");
+// Issue #41: every session that loads an extension must also get the chrome.* APIs.
+const apiSessions = [];
+ctx.attachExtensionApis = ses => { apiSessions.push(ses); return {}; };
 vm.runInNewContext(source.match(/async function loadExtensionIntoSession\([\s\S]*?\n}/)[0],ctx);
 const existing = {path:"example", id:"registered"};
-ctx.loadExtensionIntoSession({getAllExtensions:()=>[existing]}, "example")
-  .then(result=>assert.equal(result,existing)).catch(err=>{console.error(err);process.exitCode=1;});
+const ses = {getAllExtensions:()=>[existing]};
+ctx.loadExtensionIntoSession(ses, "example")
+  .then(result=>{
+    assert.equal(result,existing);
+    assert.deepEqual(apiSessions,[ses],"the session must be given the chrome.* API host");
+  }).catch(err=>{console.error(err);process.exitCode=1;});

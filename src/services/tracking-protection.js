@@ -174,6 +174,15 @@ function isExcludedAdHost(hostname) {
   return false;
 }
 
+// Issue #43: the ecosystem list only held .com, so on google.co.in and friends sign-in
+// looked cross-site and its Set-Cookie was stripped. Anchored at both ends, so
+// google.com.evil.example and notgoogle.com are not Google.
+const GOOGLE_COUNTRY_HOST = /(^|\.)google\.[a-z]{2,3}(\.[a-z]{2})?$/;
+
+function vendorKeyFor(hostname) {
+  return GOOGLE_COUNTRY_HOST.test(hostname) ? "google.com" : baseDomain(hostname);
+}
+
 function isSameVendorEcosystem(requestUrl, referrerUrl) {
   if (!requestUrl || !referrerUrl) return false;
   try {
@@ -181,8 +190,8 @@ function isSameVendorEcosystem(requestUrl, referrerUrl) {
     const rHost = new URL(referrerUrl).hostname.toLowerCase();
     if (!tHost || !rHost) return false;
     if (isExcludedAdHost(tHost) || isExcludedAdHost(rHost)) return false;
-    const tBase = baseDomain(tHost);
-    const rBase = baseDomain(rHost);
+    const tBase = vendorKeyFor(tHost);
+    const rBase = vendorKeyFor(rHost);
     for (const eco of VENDOR_ECOSYSTEMS) {
       if (eco.has(tBase) && eco.has(rBase)) return true;
     }
@@ -256,6 +265,7 @@ module.exports = {
   classifyRequest,
   isCrossSiteRequest,
   isSameVendorEcosystem,
+  vendorKeyFor,
   VENDOR_AD_EXCLUSIONS,
   stripHighEntropyClientHints,
   TrackingProtectionTracker

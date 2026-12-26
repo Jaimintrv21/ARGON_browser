@@ -7,16 +7,20 @@ const hideRules = require("../src/lib/hide-rules");
 
 const main = fs.readFileSync(path.join(__dirname, "..", "src", "main.js"), "utf8");
 const one = (start, end) => { const a = main.indexOf(start); return main.slice(a, main.indexOf(end, a)); };
-const block = one('secureHandle("argon:getPageConfig"', 'secureOn("argon:glance"') +
+// Issue #51 R6 moved the body into computePageConfig behind a per-host cache, so the block
+// starts there. The cache itself is covered by tests/perf-51-restore-and-preload.test.js; here
+// it is a pass-through, so each call still exercises the real policy and host checks.
+const block = one("const pageConfigCache = createPageConfigCache", 'secureOn("argon:glance"') +
   one('secureOn("argon:hideSelector"', 'secureOn("argon:progress"');
 
 const handlers = {}, asked = [];
 const state = { settings: {}, hiddenSelectors: { "bank.example": [".balance"] }, sitePrivacy: {}, adBlockPausedSites: [], darkenSites: {} };
 new Function("secureHandle", "secureOn", "withContext", "contextForWebContents", "trackingSvc", "state", "savePersisted", "toast",
-  "hostOfSender", "isSafeSelector", "hiddenFor", "addHidden", block)(
+  "hostOfSender", "isSafeSelector", "hiddenFor", "addHidden", "createPageConfigCache", block)(
   (name, _, fn) => { handlers[name] = fn; }, (name, _, fn) => { handlers[name] = fn; }, (ctx, fn) => fn(), () => null,
   { getEffectiveSitePolicy: host => { asked.push(host); return {}; } }, state, () => {}, () => {},
-  hideRules.hostOfSender, hideRules.isSafeSelector, hideRules.hiddenFor, hideRules.addHidden);
+  hideRules.hostOfSender, hideRules.isSafeSelector, hideRules.hiddenFor, hideRules.addHidden,
+  ({ compute }) => ({ get: compute, invalidate() {}, invalidateAll() {} }));
 
 const from = url => ({ senderFrame: { url }, sender: { send: () => {} } });
 const config = (url, lie) => handlers["argon:getPageConfig"](from(url), lie);

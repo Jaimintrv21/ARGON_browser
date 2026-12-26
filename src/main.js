@@ -21,6 +21,9 @@ const ramMode = require("./lib/ram-mode");
 const { writeJsonAtomic, readJsonWithBackup, logError } = require("./lib/atomic-json");
 // Issue #58: plain folder sync is opt-in only, and never carries keys, tokens or custom CSS.
 const syncPolicy = require("./lib/sync-policy");
+// Issue #51 R6: the per-page config depends only on the host and on settings, so compute it
+// once per host instead of on every navigation.
+const { createPageConfigCache } = require("./lib/page-config-cache");
 const passkeysSvc = require("./services/passkeys");
 const passwordMgrSvc = require("./services/password-managers");
 const biometricsSvc = require("./services/biometrics");
@@ -4624,18 +4627,18 @@ function applySettingEffects(k, v) {
   if (k === "customScrollbar") { for (const [id, view] of views.entries()) syncScrollbarCssForView(id, view.webContents); }
 }
 
-secureHandle("argon:saveSetting", "ui", (e, k, v) => withContext(contextForEvent(e), () => { const prior=state.settings[k]; if (k === "accentShade" && !["blue-gray","graphite","slate","silver","warm","custom"].includes(v)) v = "blue-gray"; if (k === "glass" && !["liquid","translucent","solid"].includes(v)) v = "translucent"; state.settings[k]=v; if (!savePersisted()) { state.settings[k]=prior; throw new Error("Could not save local settings"); } applySettingEffects(k,v); layoutViews(); broadcastState(true); }));
+secureHandle("argon:saveSetting", "ui", (e, k, v) => withContext(contextForEvent(e), () => { const prior=state.settings[k]; if (k === "accentShade" && !["blue-gray","graphite","slate","silver","warm","custom"].includes(v)) v = "blue-gray"; if (k === "glass" && !["liquid","translucent","solid"].includes(v)) v = "translucent"; state.settings[k]=v; if (!savePersisted()) { state.settings[k]=prior; throw new Error("Could not save local settings"); } pageConfigCache.invalidateAll(); applySettingEffects(k,v); layoutViews(); broadcastState(true); }));
 secureHandle("argon:saveSettingsBatch", "ui", (e, patch) => withContext(contextForEvent(e), () => {
   if (!patch || typeof patch !== "object") return;
   for (let [k, v] of Object.entries(patch)) { if (k === "accentShade" && !["blue-gray","graphite","slate","silver","warm","custom"].includes(v)) v = "blue-gray"; if (k === "glass" && !["liquid","translucent","solid"].includes(v)) v = "translucent"; state.settings[k] = v; applySettingEffects(k, v); }
-  savePersisted(); layoutViews(); broadcastState(true);
+  savePersisted(); pageConfigCache.invalidateAll(); layoutViews(); broadcastState(true);
 }));
 secureHandle("argon:applyPreset", "ui", (e, preset) => withContext(contextForEvent(e), () => {
   hoverExpanded = false;
   if (preset === "arc") Object.assign(state.settings, { layout: "sidebar", sidebarSide: "left", roundedCard: true, glass: "liquid", lgBlur: 0, lgBlurPx: 0, lgLensStrength: 100, translucentTransparency: 100, translucentFrost: 25, translucentFrostPx: 10, translucentReadability: true, ambientBackdrop: "pc-wallpaper", theme: "system", accentShade: "blue-gray", roomy: false });
   else if (preset === "top") Object.assign(state.settings, { layout: "top", roundedCard: false, glass: "translucent", lgBlur: 0, lgBlurPx: 0, lgLensStrength: 100, translucentTransparency: 100, translucentFrost: 25, translucentFrostPx: 10, translucentReadability: true, ambientBackdrop: "pc-wallpaper" });
   else if (preset === "minimal") Object.assign(state.settings, { layout: "sidebar", roundedCard: true, glass: "solid", lgBlur: 0, lgBlurPx: 0, lgLensStrength: 100, translucentTransparency: 100, translucentFrost: 25, translucentFrostPx: 10, translucentReadability: true, ambientBackdrop: "pc-wallpaper", theme: "dark", bookmarksMode: "off" });
-  savePersisted(); applyWindowMaterial(); layoutViews(); broadcastState(true);
+  savePersisted(); pageConfigCache.invalidateAll(); applyWindowMaterial(); layoutViews(); broadcastState(true);
 }));
 secureHandle("argon:setSidebarWidth", "ui", (e, w) => withContext(contextForEvent(e), () => { state.settings.sidebarWidth = Math.max(EXPANDED_MIN, Math.min(EXPANDED_MAX, Number(w) || EXPANDED_DEFAULT)); layoutViews(); }));
 secureHandle("argon:setHoverExpand", "ui", (e, expanded) => withContext(contextForEvent(e), () => { if (sidebarMode(state.settings) !== "compact") return; hoverExpanded = !!expanded; layoutViews(); broadcastState(); }));
@@ -4648,8 +4651,9 @@ secureHandle("argon:winControl", "ui", (e, cmd) => withContext(contextForEvent(e
   else if (cmd === "fullscreen") mainWin.setFullScreen(!mainWin.isFullScreen());
 }));
 
-secureHandle("argon:getPageConfig", "page", (e) => withContext(contextForWebContents(e.sender), () => {
-  const host = hostOfSender(e);
+const pageConfigCache = createPageConfigCache({ compute: (host) => computePageConfig(host) });
+
+function computePageConfig(host) {
   const pol = trackingSvc.getEffectiveSitePolicy(host, state.settings, state.sitePrivacy, state.adBlockPausedSites);
   return {
     glanceTrigger: state.settings.glanceTrigger,
@@ -4660,6 +4664,10 @@ secureHandle("argon:getPageConfig", "page", (e) => withContext(contextForWebCont
     killPageAnimations: !!state.settings.killPageAnimations,
     lazyLoadMedia: !!state.settings.lazyLoadMedia
   };
+}
+
+secureHandle("argon:getPageConfig", "page", (e) => withContext(contextForWebContents(e.sender), () => {
+  return pageConfigCache.get(hostOfSender(e));
 }));
 
 secureOn("argon:glance", "page", (e, url) => withContext(contextForWebContents(e.sender), () => openGlance(url)));
@@ -4675,6 +4683,7 @@ secureOn("argon:hideSelector", "page", (event, payload) => withContext(contextFo
   const list = addHidden(state.hiddenSelectors, host, payload?.selector);
   if (!list) return;
   savePersisted();
+  pageConfigCache.invalidate(host);
   event.sender.send("argon:applyHidden", list);
   toast(`Hidden element on ${host}`);
 }));
@@ -4803,6 +4812,7 @@ secureHandle("argon:setSitePrivacy", "ui", (e, host, patch) => withContext(conte
   if (!clean) return { ok: false };
   if (!patch) delete state.sitePrivacy[clean];
   else state.sitePrivacy[clean] = { ...(state.sitePrivacy[clean] || {}), ...patch };
+  pageConfigCache.invalidate(clean);
   savePersisted(true);
   const tab = getTargetWebTab();
   if (tab && normalizeHost(tab.url) === clean) views.get(tab.id)?.webContents.reload();

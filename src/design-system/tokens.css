@@ -169,6 +169,11 @@
 
   /* Color-mix / scrim helpers */
   --backdrop-scrim: rgba(8, 9, 11, 0.48);
+  /* Window controls (Issue #39) */
+  --traffic-close: #FF5F57;
+  --traffic-min: #FEBC2E;
+  --traffic-max: #28C840;
+  --traffic-dot-edge: rgba(0, 0, 0, 0.16);
   --close-hover-bg: #C42B1C;
   --close-hover-fg: #FFFFFF;
   --danger-bg-light: rgba(180, 35, 24, 0.10);

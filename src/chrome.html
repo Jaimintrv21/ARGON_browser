@@ -35,7 +35,13 @@
 <script src="boot-ambient.js"></script>
 <div class="app-root" id="appRoot">
   <!-- Full-width frameless window drag handle (Fix 4 — never overlaps page controls) -->
-  <div class="window-drag-strip" id="windowDragStrip" aria-hidden="true" title="Drag to move window · Double-click to maximize"></div>
+  <div class="window-drag-strip" id="windowDragStrip" title="Drag to move window · Double-click to maximize">
+    <div class="traffic-lights" role="group" aria-label="Window controls">
+      <button class="traffic-light" id="wMin" aria-label="Minimize" title="Minimize"></button>
+      <button class="traffic-light" id="wMax" aria-label="Maximize or Restore" title="Maximize"></button>
+      <button class="traffic-light" id="wClose" aria-label="Close" title="Close"></button>
+    </div>
+  </div>
   <!-- Optional Top Tabs Bar (layout === "top", Ctrl+Shift+S) -->
   <header class="top-bar" id="topBar">
     <div class="top-left">
@@ -62,11 +68,6 @@
         <button class="icon-btn sm" id="tCog" aria-label="Settings" title="Settings (Ctrl+,)"></button>
         <button class="icon-btn sm" id="tCustomize" aria-label="Customize Sidebar and Dock" title="Customize Dock & Sidebar Style"></button>
       </div>
-      <div class="win-btns">
-        <button class="win-btn" id="twMin" aria-label="Minimize" title="Minimize">&#x2212;</button>
-        <button class="win-btn" id="twMax" aria-label="Maximize" title="Maximize">&#x25A1;</button>
-        <button class="win-btn close" id="twClose" aria-label="Close" title="Close">&#x2715;</button>
-      </div>
     </div>
   </header>
 
@@ -81,15 +82,10 @@
       <!-- SECTION 1 — Navigation & Controls (Single Fold/Unfold toggle button) -->
       <div class="win-bar">
         <div class="nav-mini">
-          <button class="icon-btn nav-page-btn" id="back" aria-label="Back" title="Back (Alt+Left / Right-click for history)"></button>
-          <button class="icon-btn nav-page-btn" id="fwd" aria-label="Forward" title="Forward (Alt+Right)"></button>
-          <button class="icon-btn nav-page-btn" id="reload" aria-label="Reload" title="Reload (Ctrl+R)"></button>
+          <button class="icon-btn nav-page-btn ds-tooltip" data-tooltip="Back (Alt+Left)" id="back" aria-label="Back" title="Back (Alt+Left / Right-click for history)"></button>
+          <button class="icon-btn nav-page-btn ds-tooltip" data-tooltip="Forward (Alt+Right)" id="fwd" aria-label="Forward" title="Forward (Alt+Right)"></button>
+          <button class="icon-btn nav-page-btn ds-tooltip" data-tooltip="Reload (Ctrl+R)" id="reload" aria-label="Reload" title="Reload (Ctrl+R)"></button>
           <button class="icon-btn ds-tooltip" id="foldBtn" data-tooltip="Toggle Sidebar (Ctrl+B)" aria-label="Fold or unfold sidebar" title="Fold / Unfold Sidebar (Ctrl+B)"></button>
-        </div>
-        <div class="win-btns">
-          <button class="win-btn" id="wMin" aria-label="Minimize" title="Minimize">&#x2212;</button>
-          <button class="win-btn" id="wMax" aria-label="Maximize or Restore" title="Maximize">&#x25A1;</button>
-          <button class="win-btn close" id="wClose" aria-label="Close" title="Close">&#x2715;</button>
         </div>
       </div>
 

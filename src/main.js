@@ -13,6 +13,7 @@ const { resolveLocalPdf } = require("./lib/local-pdf");
 const { runPageTool } = require("./lib/mcp-page-tools");
 const { readSyncFile, toSyncable } = require("./lib/sync-schema");
 const { hostOfSender, isSafeSelector, hiddenFor, addHidden } = require("./lib/hide-rules");
+const { sidebarLayout, sidebarMode, expandedBounds, expandedWidth, topInset, EXPANDED_DEFAULT, EXPANDED_MIN, EXPANDED_MAX, TOP_BAR_H } = require("./lib/sidebar-layout");
 const passkeysSvc = require("./services/passkeys");
 const passwordMgrSvc = require("./services/password-managers");
 const biometricsSvc = require("./services/biometrics");
@@ -260,7 +261,7 @@ const DEFAULT_SETTINGS = {
   layout: "sidebar",        // "sidebar" | "icons" | "top"
   sidebarSide: "left",
   autoUpdateExtensions: true,
-  sidebarWidth: 268,
+  sidebarWidth: EXPANDED_DEFAULT,
   dockItems: ["ublock", "dock", "split", "bitwarden", "customize", "settings"],
   extraDockOpen: false,
   sidebarAutoHide: false,
@@ -1783,6 +1784,9 @@ function publicState() {
     resolvedTheme: resolveEffectiveTheme(),
     profiles: profileRegistry.profiles,
     askProfileOnStartup: !!profileRegistry.askOnStartup,
+    sidebarMode: sidebarMode(state.settings, { fullscreen: isFullscreen, revealed: hoverExpanded }),
+    sidebarWidth: mainWin && !mainWin.isDestroyed() ? computeEffectiveSidebarWidth(mainWin.getContentSize()[0]) : EXPANDED_DEFAULT,
+    sidebarBounds: expandedBounds(mainWin && !mainWin.isDestroyed() ? mainWin.getContentSize()[0] : 1340),
     spaces: state.spaces,
     currentSpace: state.currentSpace,
     settings: state.settings,
@@ -1877,16 +1881,12 @@ function getTargetWebTab() {
   return state.tabs.find(t => !isInternalUrl(t.url) && views.has(t.id)) || null;
 }
 
-// Responsive sidebar width clamp (Issue 1)
+// Both numbers come from src/lib/sidebar-layout.js and from nowhere else (Issue #38).
+function currentSidebarLayout(winW, S = state.settings) {
+  return sidebarLayout(S, winW, { fullscreen: isFullscreen, revealed: hoverExpanded });
+}
 function computeEffectiveSidebarWidth(winW, S = state.settings) {
-  const isTop = S.layout === "top";
-  const isFolded = S.layout === "icons" && !hoverExpanded;
-  if (isFullscreen || isTop) return 0;
-  if (isFolded) return 64;
-  if (S.layout === "sidebar" && ["letter","favicon"].includes(S.tabDisplay)) return 80;
-  const raw = Math.max(180, Math.min(420, Number(S.sidebarWidth) || 244));
-  const maxAllowed = Math.max(180, Math.min(420, Number(winW || 1340) - 480));
-  return Math.min(raw, maxAllowed);
+  return currentSidebarLayout(winW, S).width;
 }
 
 // Dynamic layout including true edge-to-edge Fullscreen (F11 + HTML5 video fullscreen)
@@ -1894,10 +1894,9 @@ function layoutViews() {
   if (!mainWin || mainWin.isDestroyed()) return;
   const [winW, winH] = mainWin.getContentSize();
   const S = state.settings;
-  const isTop = S.layout === "top";
-  const isFolded = S.layout === "icons" && !hoverExpanded;
-  const sidebarW = computeEffectiveSidebarWidth(winW, S);
-  const topBarH = isFullscreen ? 0 : (isTop ? 48 : 0);
+  const { mode, width: sidebarW, resizer: resizerW } = sidebarLayout(S, winW, { fullscreen: isFullscreen, revealed: hoverExpanded });
+  const isTop = mode === "top";
+  const topBarH = topInset(mode);
   const bmBarH = isFullscreen ? 0 : (S.bookmarksMode === "bar" ? 30 : 0);
   const rawPad = Number(S.cardPadding);
   const safePad = Number.isFinite(rawPad) ? Math.max(0, Math.min(32, rawPad)) : 8;
@@ -1951,7 +1950,6 @@ function layoutViews() {
   }
 
   const isRight = !isTop && S.sidebarSide === "right";
-  const resizerW = isTop || isFolded ? 0 : 6;
   const areaX = isRight ? pad : sidebarW + resizerW + pad;
   const areaY = topBarH + bmBarH + pad;
   const areaW = Math.max(200, winW - sidebarW - resizerW - pad * 2);
@@ -3271,7 +3269,7 @@ function openExtensionPopupWindow(extId, anchor = null) {
   const workArea = disp ? disp.workArea : contentBounds;
   const layout = state.settings.layout || "sidebar";
   const sidebarSide = state.settings.sidebarSide || "left";
-  const initAnchor = anchor ? { ...anchor, sidebarWidth: state.settings.sidebarWidth || 268 } : null;
+  const initAnchor = anchor ? { ...anchor, sidebarWidth: expandedWidth(state.settings, contentBounds.width) } : null;
 
   const initBounds = extMgr.computeAnchoredPopupBounds({
     contentBounds,
@@ -3577,7 +3575,7 @@ function openWindowForProfile(profileId = profileRegistry.activeProfileId, opts 
     win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
     win.webContents.on("will-attach-webview", (e) => e.preventDefault());
 
-    win.on("resize", () => withContext(ctx, () => { closeActiveExtPopup(); layoutViews(); }));
+    win.on("resize", () => withContext(ctx, () => { closeActiveExtPopup(); layoutViews(); broadcastState(); }));
     win.on("move", () => closeActiveExtPopup());
     const reposition = () => {
       if (!win.isDestroyed()) win.webContents.send("argon:wallpaperBounds",wallpaperGeometry(win));
@@ -4476,8 +4474,8 @@ secureHandle("argon:applyPreset", "ui", (e, preset) => withContext(contextForEve
   else if (preset === "minimal") Object.assign(state.settings, { layout: "sidebar", roundedCard: true, glass: "solid", lgBlur: 0, lgBlurPx: 0, lgLensStrength: 100, translucentTransparency: 100, translucentFrost: 25, translucentFrostPx: 10, translucentReadability: true, ambientBackdrop: "pc-wallpaper", theme: "dark", bookmarksMode: "off" });
   savePersisted(); applyWindowMaterial(); layoutViews(); broadcastState(true);
 }));
-secureHandle("argon:setSidebarWidth", "ui", (e, w) => withContext(contextForEvent(e), () => { state.settings.sidebarWidth = Math.max(180, Math.min(420, Number(w) || 244)); layoutViews(); }));
-secureHandle("argon:setHoverExpand", "ui", (e, expanded) => withContext(contextForEvent(e), () => { if (state.settings.layout !== "icons") return; hoverExpanded = !!expanded; layoutViews(); }));
+secureHandle("argon:setSidebarWidth", "ui", (e, w) => withContext(contextForEvent(e), () => { state.settings.sidebarWidth = Math.max(EXPANDED_MIN, Math.min(EXPANDED_MAX, Number(w) || EXPANDED_DEFAULT)); layoutViews(); }));
+secureHandle("argon:setHoverExpand", "ui", (e, expanded) => withContext(contextForEvent(e), () => { if (sidebarMode(state.settings) !== "compact") return; hoverExpanded = !!expanded; layoutViews(); broadcastState(); }));
 secureHandle("argon:setOverlayOpen", "ui", (e, open) => withContext(contextForEvent(e), () => { overlayOpen = !!open; layoutViews(); }));
 secureHandle("argon:winControl", "ui", (e, cmd) => withContext(contextForEvent(e), () => {
   if (!mainWin) return;

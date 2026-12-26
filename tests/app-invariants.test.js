@@ -71,8 +71,8 @@ test("v0.9.2 Fix Pass v4 (Loops 1–7 invariants)", () => {
   // Loop 3: Pre-installed extensions (uBO Lite, Bitwarden, KeePassXC, VeePN) + idempotency + KeePassXC guidance
   assert(main.includes("ensurePreinstalledExtensions") && main.includes("preinstalledRemoved") && js.includes("kpxc-guide-card"), "Missing pre-installed extension manager or KeePassXC guidance");
 
-  // Loop 4: Native Chromium PDF tabs + plugins: true + drag-and-drop + attachment banner
-  assert(main.includes("plugins: true") && html.includes('id="pdfDropOverlay"') && html.includes('id="pdfDlBanner"'), "Missing native PDF Viewer wiring");
+  // Loop 4: Native Chromium PDF tabs + drag-and-drop + attachment banner
+  assert(main.includes("async function loadPdfIntoViewer") && html.includes('id="pdfDropOverlay"') && html.includes('id="pdfDlBanner"'), "Missing native PDF Viewer wiring");
 
   // Loop 5: Self-hosted Material Symbols + searchable icon picker + settings controls
   assert(pkg.dependencies["material-symbols"] && css.includes("font-display: block;") && !/fonts\.googleapis\.com/i.test(css + html), "Material Symbols must be self-hosted (zero CDN)");

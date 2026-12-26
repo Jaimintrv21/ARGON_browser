@@ -32,3 +32,25 @@ Fixed while combining (present in the single-issue PRs, fixed only here):
 | Issue | Branch | PR | Status | Evidence | Human check |
 |-------|--------|----|--------|----------|-------------|
 | #30 SEC-14 | fix/30-mcp-hardening-sec14 | [PR #15](https://github.com/shreya-2543/ARGON_browser/pull/15) | TESTED (no independent review) | behaviour test over loopback; full suite and token lint pass | create a client, try an expiry, occupy port 47831 |
+
+## Issue loop (local, not pushed)
+
+| Issue | Status | Branch | Commit |
+|---|---|---|---|
+| #33 | SKIPPED (parked: tests/alpha-test.js asserts plugins: true; needs owner OK) | loop/pending-33-plugins | 4300e24 |
+| #34 | DONE-LOCAL (partial: moderates have no upstream fix) | loop/batch-1-20261226-1115 | 49ba05f |
+| #35 | DONE-LOCAL | loop/batch-1-20261226-1115 | cc0ff12 |
+| #36 | DONE-LOCAL | loop/batch-1-20261226-1115 | 5372e9a |
+| #37 | DONE-LOCAL | loop/batch-1-20261226-1115 | 2f05b05 |
+| #56 | DONE-LOCAL | loop/batch-2-20261226-1126 | 89555ad |
+| #57 | DONE-LOCAL | loop/batch-2-20261226-1126 | daff053 |
+| #60 | DONE-LOCAL | loop/batch-2-20261226-1126 | f80fb28 |
+| #62 | DONE-LOCAL | loop/batch-2-20261226-1126 | 52ce92f |
+| #38-#45, #47-#52, #55, #58, #59 | SKIPPED (too large for this run or blocked by an open dependency) | - | - |
+| #46 | SKIPPED (needs GitHub runners) | - | - |
+| #61 | DONE-LOCAL (partial: owner must enable private reporting) | loop/batch-3-20261226-1132 | 6641442 |
+| #63 | DONE-LOCAL | loop/batch-3-20261226-1132 | 427fe7d |
+| #65 | DONE-LOCAL (partial: fonts not subset, installer not rebuilt) | loop/batch-3-20261226-1132 | 167e595 |
+| #66 | DONE-LOCAL | loop/batch-3-20261226-1132 | 29f8e11 |
+| #67 | DONE-LOCAL (partial: Python tests not in CI) | loop/batch-4-20261226-1137 | ae2f914 |
+| #68, #69, #71-#74 | SKIPPED (too large, or needs hosting, accounts or certificates) | - | - |

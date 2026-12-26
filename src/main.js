@@ -9,6 +9,10 @@ const net = require("net");
 
 // Phase 3 modular services
 const { hostOf: normalizeHost } = require("./lib/url-policy");
+const { resolveLocalPdf } = require("./lib/local-pdf");
+const { runPageTool } = require("./lib/mcp-page-tools");
+const { readSyncFile, toSyncable } = require("./lib/sync-schema");
+const { hostOfSender, isSafeSelector, hiddenFor, addHidden } = require("./lib/hide-rules");
 const passkeysSvc = require("./services/passkeys");
 const passwordMgrSvc = require("./services/password-managers");
 const biometricsSvc = require("./services/biometrics");
@@ -324,59 +328,6 @@ const STRIP_PARAMS = new Set([
   "fbclid", "gclid", "dclid", "gbraid", "wbraid", "msclkid", "yclid",
   "mc_cid", "mc_eid", "igshid", "si", "ref_src", "_hsenc", "_hsmi", "spm", "vero_id"
 ]);
-
-const AD_TRACKER_HOSTS = new Set([
-  "doubleclick.net", "googlesyndication.com", "googleadservices.com", "adservice.google.com",
-  "google-analytics.com", "googletagmanager.com", "googletagservices.com", "fundingchoicesmessages.google.com",
-  "connect.facebook.net", "pixel.facebook.com", "an.facebook.com",
-  "ads-twitter.com", "analytics.twitter.com", "bat.bing.com", "c.bing.com", "r.bing.com", "c.msn.com",
-  "ads.linkedin.com", "px.ads.linkedin.com", "analytics.tiktok.com", "ads.tiktok.com",
-  "tr.snapchat.com", "sc-static.net", "ads.pinterest.com", "ct.pinterest.com",
-  "alb.reddit.com", "events.redditmedia.com", "pixel.redditmedia.com", "events.reddit.com",
-  "amazon-adsystem.com", "amazon-adsystem.eu", "fls-na.amazon.com",
-  "taboola.com", "outbrain.com", "criteo.com", "criteo.net", "pubmatic.com",
-  "rubiconproject.com", "adnxs.com", "openx.net", "casalemedia.com", "indexww.com",
-  "adsrvr.org", "rlcdn.com", "demdex.net", "krxd.net", "bluekai.com", "exelator.com",
-  "tapad.com", "liveramp.com", "scorecardresearch.com", "quantserve.com", "chartbeat.com",
-  "chartbeat.net", "hotjar.com", "clarity.ms", "fullstory.com", "mixpanel.com", "mxpnl.com",
-  "segment.io", "segment.com", "amplitude.com", "heapanalytics.com", "kissmetrics.com",
-  "omtrdc.net", "2o7.net", "newrelic.com", "nr-data.net", "bugsnag.com", "sentry.io",
-  "sentry-cdn.com", "logrocket.com", "mediavine.com", "adthrive.com", "ezoic.net",
-  "mgid.com", "revcontent.com", "propellerads.com", "popads.net", "popcash.net",
-  "adsterra.com", "exoclick.com", "juicyads.com", "trafficjunky.net", "bidvertiser.com",
-  "infolinks.com", "sharethrough.com", "triplelift.com", "33across.com", "smartadserver.com",
-  "teads.tv", "spotxchange.com", "moatads.com", "doubleverify.com", "iasds01.com",
-  "adsafeprotected.com", "zedo.com", "yieldmo.com", "gumgum.com", "sovrn.com", "lijit.com",
-  "contextweb.com", "adform.net", "adroll.com", "branch.io", "app.link", "adjust.com",
-  "appsflyer.com", "kochava.com", "onesignal.com", "pushengage.com", "intercom.io",
-  "coinhive.com", "coin-hive.com", "cryptoloot.pro", "authedmine.com",
-  "imrworldwide.com", "serving-sys.com", "flashtalking.com", "innovid.com",
-  "adcolony.com", "vungle.com", "applovin.com", "unityads.unity3d.com", "chartboost.com",
-  "mopub.com", "inmobi.com", "tapjoy.com", "smaato.net", "bidswitch.net", "ipredictive.com",
-  "turn.com", "mathtag.com", "eyeota.net", "ads.yahoo.com", "gemini.yahoo.com",
-  "advertising.com", "adtechus.com", "aolcloud.net", "ads.spotify.com",
-  "adeventtracker.spotify.com", "ads.twitch.tv", "spade.twitch.tv", "countess.twitch.tv",
-  "adtrafficquality.google", "ep1.adtrafficquality.google", "ep2.adtrafficquality.google",
-  "imasdk.googleapis.com"
-]);
-
-const AD_SUBDOMAIN_PREFIXES = [
-  "ads.", "ad.", "adserver.", "adservice.", "adtrack.", "analytics.", "telemetry.",
-  "metrics.", "pixel.", "tracker.", "tracking.", "beacon.", "pagead.", "pagead2.",
-  "securepubads.", "pubads.", "partnerads.", "doubleclick.", "stats."
-];
-
-const AD_URL_PATTERNS = [
-  /\/pagead\/(js|ads|lvz|aclk|interaction)/i,
-  /\/adserver\//i,
-  /\/ads\/(banner|pixel|track|loader|prebid|vast|vpaid)/i,
-  /\/(tracker|telemetry|beacon|collect|pixel|fbevents|gtm|gtag|analytics|prebid)\.(js|php|gif)/i,
-  /googleads\.g\.doubleclick\.net/i,
-  /youtube\.com\/(api\/stats\/ads|pagead\/|ptracking|get_midroll_info|youtubei\/v1\/player\/ad_break)/i,
-  /googlevideo\.com\/videoplayback\?.*(&|\?)ctier=L/i,
-  /\/gpt\.js(\?|$)/i,
-  /\/adsbygoogle\.js/i
-];
 
 const PAGE_SCROLLBAR_CSS = `
   html, body { scrollbar-width: thin !important; scrollbar-color: rgba(128,128,136,0.42) transparent !important; }
@@ -890,20 +841,7 @@ function ensureMcpServer(ctx) {
         if (toolName === "argon_inspect_accessibility") {
           const t = getSafeActive();
           if (!t) throw new Error("No active non-private web tab");
-          const v = views.get(t.id);
-          return await v.webContents.executeJavaScript(`(() => {
-            const safeText = el => (el.innerText || el.textContent || "").trim().replace(/\\s+/g, " ").slice(0, 100);
-            const headings = [...document.querySelectorAll("h1,h2,h3")].slice(0, 20).map(h => ({ tag: h.tagName.toLowerCase(), text: safeText(h) }));
-            const links = [...document.querySelectorAll("a[href]")].slice(0, 30).map(a => ({ text: safeText(a), href: a.href }));
-            const buttons = [...document.querySelectorAll("button,[role='button']")].slice(0, 25).map(b => ({ label: safeText(b) || b.getAttribute("aria-label") || "" }));
-            const inputs = [...document.querySelectorAll("input,textarea,select")].slice(0, 25).map(i => ({
-              tag: i.tagName.toLowerCase(),
-              type: (i.type || "text").toLowerCase(),
-              name: i.name || i.id || "",
-              placeholder: i.placeholder || ""
-            }));
-            return { title: document.title, host: location.hostname, headings, links, buttons, inputs };
-          })()`);
+          return await runPageTool(views.get(t.id).webContents, toolName, args);
         }
         if (toolName === "argon_capture_screenshot") {
           const t = getSafeActive();
@@ -925,40 +863,15 @@ function ensureMcpServer(ctx) {
           navigateTab(t.id, args.url);
           return { ok: true, navigatedTo: args.url, host: new URL(args.url).hostname };
         }
-        if (toolName === "argon_click_selector") {
+        if (toolName === "argon_click_selector" || toolName === "argon_fill_field") {
           const t = getSafeActive();
           if (!t) throw new Error("No active non-private web tab");
-          const sel = String(args.selector || "").slice(0, 200);
-          if (!sel) throw new Error("Missing CSS selector");
-          const clicked = await views.get(t.id).webContents.executeJavaScript(`(() => {
-            const el = document.querySelector(${JSON.stringify(sel)});
-            if (!el) return false;
-            el.click();
-            return true;
-          })()`);
-          if (!clicked) throw new Error("Element not found for selector");
-          return { ok: true, clicked: sel, host: new URL(t.url).hostname };
-        }
-        if (toolName === "argon_fill_field") {
-          const t = getSafeActive();
-          if (!t) throw new Error("No active non-private web tab");
-          const sel = String(args.selector || "").slice(0, 200);
-          const val = String(args.value || "").slice(0, 500);
-          const res = await views.get(t.id).webContents.executeJavaScript(`(() => {
-            const el = document.querySelector(${JSON.stringify(sel)});
-            if (!el) return { ok: false, err: "Element not found" };
-            const type = String(el.type || "").toLowerCase();
-            if (type === "password" || /card|cc-|cvv|csc|token|secret/i.test(el.name + " " + el.autocomplete)) {
-              return { ok: false, err: "Blocked filling sensitive password/payment field via MCP" };
-            }
-            el.focus();
-            el.value = ${JSON.stringify(val)};
-            el.dispatchEvent(new Event("input", { bubbles: true }));
-            el.dispatchEvent(new Event("change", { bubbles: true }));
-            return { ok: true };
-          })()`);
+          const res = await runPageTool(views.get(t.id).webContents, toolName, args, async message => (await dialog.showMessageBox(mainWin, {
+            type: "question", buttons: ["Allow", "Block"], defaultId: 1, cancelId: 1, title: "MCP action", message
+          })).response === 0);
           if (!res.ok) throw new Error(res.err);
-          return { ok: true, filled: sel, host: new URL(t.url).hostname };
+          const done = toolName === "argon_fill_field" ? "filled" : "clicked";
+          return { ok: true, [done]: String(args.selector).slice(0, 200), host: new URL(t.url).hostname };
         }
         if (toolName === "argon_create_tab") {
           const u = args.url || "argon://newtab";
@@ -1178,7 +1091,7 @@ function savePersisted(skipSyncWrite = false) {
     if (!skipSyncWrite && state.settings.syncFolder && fs.existsSync(state.settings.syncFolder)) {
       syncWriteLock = Date.now() + 1500;
       const syncPayload = {
-        ...payload,
+        ...toSyncable(payload),
         history: undefined,
         downloads: undefined,
         customCss: state.settings.syncCustomCss ? payload.customCss : undefined,
@@ -1200,7 +1113,7 @@ function mergeFromSyncFolder(silent = false) {
     return true;
   }
   try {
-    const inc = JSON.parse(fs.readFileSync(p, "utf8"));
+    const inc = readSyncFile(p);
     if (Array.isArray(inc.bookmarks)) {
       inc.bookmarks.forEach(b => { if (b?.url && !state.bookmarks.some(x => x.url === b.url)) state.bookmarks.push(b); });
     }
@@ -1224,7 +1137,7 @@ function mergeFromSyncFolder(silent = false) {
     broadcastState(true);
     if (!silent) toast("Synced with folder");
     return true;
-  } catch (e) { return false; }
+  } catch (e) { toast("Folder Sync ignored an invalid sync file"); return false; }
 }
 
 function startSyncWatcher() {
@@ -1256,18 +1169,6 @@ function resolveEffectiveTheme(themePref = state.settings.theme) {
   if (themePref === "dark") return "dark";
   try { return nativeTheme && nativeTheme.shouldUseDarkColors ? "dark" : "light"; }
   catch (e) { return "dark"; }
-}
-
-function getSolidBgColor() {
-  const eff = resolveEffectiveTheme();
-  const same = Boolean(state.settings.solidColorSameInBoth);
-  const candidate = same
-    ? (state.settings.solidColorLight || state.settings.solidColor || "")
-    : (eff === "light" ? state.settings.solidColorLight : state.settings.solidColorDark);
-  const sc = String(candidate || "").trim();
-  if (/^#[0-9a-f]{6}$/i.test(sc)) return sc;
-  if (/^#[0-9a-f]{3}$/i.test(sc)) return "#" + sc.slice(1).split("").map(c => c + c).join("");
-  return eff === "light" ? "#E7EAEE" : "#14171B";
 }
 
 // Liquid Glass (macOS vibrancy / Win Acrylic + SVG lensing) | Translucent (Acrylic / vibrancy) | Solid
@@ -1505,26 +1406,6 @@ function parseChromeExtensionId(input) {
 }
 
 /* Pure-Node PDF Text Extractor for SAN AI Font Reader/Converter */
-function isAdOrTracker(urlStr) {
-  try {
-    const u = new URL(urlStr);
-    const h = u.hostname.toLowerCase();
-    const parts = h.split(".");
-    for (let i = 0; i < parts.length - 1; i++) {
-      const cand = parts.slice(i).join(".");
-      if (AD_TRACKER_HOSTS.has(cand)) return true;
-      if (state.customBlockedDomains.includes(cand)) return true;
-    }
-    for (const pref of AD_SUBDOMAIN_PREFIXES) {
-      if (h.startsWith(pref)) return true;
-    }
-    for (const re of AD_URL_PATTERNS) {
-      if (re.test(urlStr)) return true;
-    }
-  } catch (e) {}
-  return false;
-}
-
 function findTabAndContextByWcId(wcId) {
   for (const ctx of windowContexts.values()) {
     for (const [id, v] of ctx.views.entries()) {
@@ -1585,9 +1466,10 @@ function configureSession(ses, isPrivate = false) {
     const st = ctx ? ctx.state : state;
     const {tab} = wc ? findTabAndContextByWcId(wc.id) : { tab: null };
 
-    // Track media activity for tab indicators
-    if (wc && (perm === "media" || perm === "display-capture")) {
-      if (tab) tab.mediaActive = true;
+    // Only a granted capture protects the tab from sleeping (SEC-21)
+    if (tab && (perm === "media" || perm === "display-capture")) {
+      const reply = cb;
+      cb = granted => { if (granted) tab.mediaActive = true; reply(granted); };
     }
 
     // 1. Notifications blocked by user setting
@@ -1704,7 +1586,7 @@ function configureSession(ses, isPrivate = false) {
     if (policy.thirdPartyCookies && details.resourceType !== "mainFrame") {
       const ref = details.referrer || details.requestHeaders["Referer"] || details.requestHeaders["referer"] || "";
       if (trackingSvc.isCrossSiteRequest(details.url, ref) && !trackingSvc.isSameVendorEcosystem(details.url, ref)) {
-        const cls = trackingSvc.classifyBlockedResource(details.url, AD_TRACKER_HOSTS, AD_SUBDOMAIN_PREFIXES, AD_URL_PATTERNS, st.customBlockedDomains, st.customFilterDomains, policy.fingerprinting);
+        const cls = trackingSvc.classifyRequest(details.url, st.customBlockedDomains, st.customFilterDomains, policy.fingerprinting);
         if (cls.blocked || details.resourceType === "image" || details.resourceType === "ping" || policy.preset === "strict") {
           for (const k of Object.keys(details.requestHeaders)) {
             if (k.toLowerCase() === "cookie") delete details.requestHeaders[k];
@@ -1742,12 +1624,7 @@ function configureSession(ses, isPrivate = false) {
     const policy = trackingSvc.getEffectiveSitePolicy(tabHost, st.settings, st.sitePrivacy, st.adBlockPausedSites);
 
     if (policy.trackers && details.resourceType !== "mainFrame") {
-      const cls = trackingSvc.classifyBlockedResource(
-        details.url,
-        AD_TRACKER_HOSTS,
-        AD_SUBDOMAIN_PREFIXES,
-        AD_URL_PATTERNS,
-        st.customBlockedDomains,
+      const cls = trackingSvc.classifyRequest(details.url, st.customBlockedDomains,
         st.customFilterDomains,
         policy.fingerprinting
       );
@@ -2337,7 +2214,6 @@ function createViewForTab(tab) {
       preload: path.join(__dirname, "preload-page.js"),
       contextIsolation: true,
       sandbox: true,
-      plugins: true,
       backgroundThrottling: true
     }
   });
@@ -2641,7 +2517,7 @@ function openGlance(url) {
       webPreferences: {
         partition: getPartition(state.currentSpace, false, 0, currentProfileId),
         preload: path.join(__dirname, "preload-page.js"),
-        contextIsolation: true, sandbox: true, plugins: true, backgroundThrottling: true
+        contextIsolation: true, sandbox: true, backgroundThrottling: true
       }
     });
     const wc = glanceView.webContents;
@@ -2685,25 +2561,24 @@ async function loadPdfIntoViewer(fileOrUrl, opts = {}) {
   try {
     const raw = String(fileOrUrl || "").trim();
     if (!raw) return;
-    let targetUrl, title;
-    if (/^https?:/i.test(raw) || /^file:/i.test(raw)) {
+    let targetUrl, title, local = null;
+    if (/^https?:/i.test(raw)) {
       targetUrl = raw;
       try {
-        const u = new URL(raw);
-        title = decodeURIComponent(path.basename(u.pathname) || "Document.pdf");
+        title = decodeURIComponent(path.basename(new URL(raw).pathname) || "Document.pdf");
       } catch (e) {
         title = "Document.pdf";
       }
     } else {
-      const resolvedPath = path.resolve(raw);
-      if (!fs.existsSync(resolvedPath)) throw new Error("PDF file not found");
-      targetUrl = "file:///" + resolvedPath.replace(/\\/g, "/").replace(/ /g, "%20");
-      title = path.basename(resolvedPath);
+      local = resolveLocalPdf(raw);
+      if (!local) return toast("That file is not a PDF.");
+      targetUrl = local.url;
+      title = path.basename(local.filePath);
     }
 
     if (opts.sanAiOnly) {
-      if (!path.isAbsolute(raw) || !/\.pdf$/i.test(raw)) return toast("Choose a local PDF file.");
-      state.pdfTab = { title, srcUrl: require("node:url").pathToFileURL(raw).href, pages:[], filePath:raw };
+      if (!local) return toast("Choose a local PDF file.");
+      state.pdfTab = { title, srcUrl: local.url, pages:[], filePath:local.filePath };
       const existing = state.tabs.find(t => t.url === "argon://pdf");
       if (existing) { existing.title = title; existing.spaceId = state.currentSpace; activateTab(existing.id); }
       else createTab("argon://pdf", { active: true, title });
@@ -2712,7 +2587,7 @@ async function loadPdfIntoViewer(fileOrUrl, opts = {}) {
     }
 
     // Open natively inside a full Chromium WebContentsView tab (zoom, search, thumbnails, rotate, print, download, copy!)
-    const created = createTab(targetUrl, { active: true, title });
+    const created = createTab(targetUrl, { active: true, title, userInitiated: !!local });
     created.isPdf = true;
     // Native tabs keep their own document. Never replace the converter source.
     state.lastPdfDownload = null;
@@ -2843,7 +2718,7 @@ function undoHideElement() {
   const v = views.get(tab.id);
   try {
     const host = new URL(tab.url).hostname;
-    const arr = state.hiddenSelectors[host] || [];
+    const arr = hiddenFor(state.hiddenSelectors, host);
     if (!arr.length) return toast("Nothing to undo on this site");
     arr.pop(); savePersisted();
     v.webContents.send("argon:applyHidden", arr);
@@ -4177,10 +4052,8 @@ secureHandle("argon:convertPdf", "ui", async (event, options = {}) => {
   const data = ctx.state.pdfTab;
   if (!data?.filePath || !/\.pdf$/i.test(data.filePath) || !path.isAbsolute(data.filePath)) return {error:"LOCAL"};
   const word = options.word === true;
-  const {Worker} = require("node:worker_threads");
-  const worker = new Worker(path.join(__dirname,"services","pdf-convert.cjs"), {
-    workerData:{file:data.filePath, word, password:options.password, ocr:options.ocr === true}
-  });
+  const {createPdfWorker} = require("./services/pdf-worker");
+  const worker = createPdfWorker({file:data.filePath, word, password:options.password, ocr:options.ocr === true});
   const result = await new Promise(resolve => {
     const cancel = () => resolve({error:"CANCEL"});
     pdfJobs.set(id,{cancel});
@@ -4614,11 +4487,12 @@ secureHandle("argon:winControl", "ui", (e, cmd) => withContext(contextForEvent(e
   else if (cmd === "fullscreen") mainWin.setFullScreen(!mainWin.isFullScreen());
 }));
 
-secureHandle("argon:getPageConfig", "page", (e, host) => withContext(contextForWebContents(e.sender), () => {
+secureHandle("argon:getPageConfig", "page", (e) => withContext(contextForWebContents(e.sender), () => {
+  const host = hostOfSender(e);
   const pol = trackingSvc.getEffectiveSitePolicy(host, state.settings, state.sitePrivacy, state.adBlockPausedSites);
   return {
     glanceTrigger: state.settings.glanceTrigger,
-    hiddenSelectors: state.hiddenSelectors[host] || [],
+    hiddenSelectors: hiddenFor(state.hiddenSelectors, host).filter(isSafeSelector),
     darken: !!state.settings.darkenLightPages || !!state.darkenSites[host],
     cosmeticAdBlock: !!pol.trackers && !!state.settings.cosmeticAdBlock,
     fingerprinting: !!pol.fingerprinting,
@@ -4635,12 +4509,12 @@ secureOn("argon:swipeBack", "page", (e) => withContext(contextForWebContents(e.s
   if (v.webContents.navigationHistory.canGoBack()) v.webContents.navigationHistory.goBack();
   else if (tab.spawnedFromLink) closeTab(tab.id);
 }));
-secureOn("argon:hideSelector", "page", (event, { host, selector }) => withContext(contextForWebContents(event.sender), () => {
-  if (!host || !selector) return;
-  if (!state.hiddenSelectors[host]) state.hiddenSelectors[host] = [];
-  if (!state.hiddenSelectors[host].includes(selector)) state.hiddenSelectors[host].push(selector);
+secureOn("argon:hideSelector", "page", (event, payload) => withContext(contextForWebContents(event.sender), () => {
+  const host = hostOfSender(event);
+  const list = addHidden(state.hiddenSelectors, host, payload?.selector);
+  if (!list) return;
   savePersisted();
-  event.sender.send("argon:applyHidden", state.hiddenSelectors[host]);
+  event.sender.send("argon:applyHidden", list);
   toast(`Hidden element on ${host}`);
 }));
 secureOn("argon:progress", "page", (event, pct) => withContext(contextForWebContents(event.sender), () => {

@@ -211,7 +211,7 @@ ARGON_browser/
 │   └── services/          # tracking protection, extensions, passkeys,
 │                          # biometrics, e2ee-sync, handoff, mcp-server,
 │                          # pdf-convert, password managers, updates
-├── tests/                 # 21 test files
+├── tests/                 # Node tests, run by tests/run.js
 ├── ALPHA_TEST_CHECKLIST.md
 ├── DESIGN_SYSTEM.md
 ├── RELEASE_NOTES.md
@@ -286,7 +286,7 @@ Argon is young and there is plenty to build. Pick something from the [open issue
 2. Make your change and run `npm test`
 3. Open a pull request
 
-Found a security problem? Please report it privately to the maintainer instead of posting full details in a public issue.
+Found a security problem? Please report it privately as described in the [security policy](SECURITY.md) instead of posting details in a public issue.
 
 ## ⭐ Star history
 

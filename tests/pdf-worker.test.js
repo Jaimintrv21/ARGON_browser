@@ -1,11 +1,11 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const {Worker} = require("node:worker_threads");
+const {createPdfWorker} = require("../src/services/pdf-worker");
 const dir = fs.mkdtempSync(path.join(require("node:os").tmpdir(),"argon-pdf-"));
 const file = path.join(dir,"sample.pdf");
 function convert(word) {
-  const worker = new Worker(path.resolve(__dirname,"../src/services/pdf-convert.cjs"),{workerData:{file,word}});
+  const worker = createPdfWorker({file,word});
   return new Promise((resolve,reject)=>{
     worker.on("message",msg=>{if(!msg.page) resolve(msg);});
     worker.once("error",reject);

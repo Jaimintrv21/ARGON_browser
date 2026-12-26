@@ -56,8 +56,8 @@ async function convert({file,password,ocr,word}) {
   const base = path.dirname(require.resolve("pdfjs-dist/package.json"));
   const task = pdfjs.getDocument({data:new Uint8Array(await fs.promises.readFile(file)),
     password, isEvalSupported:false, useSystemFonts:false, maxImageSize:16000000,
-    standardFontDataUrl:path.join(base,"standard_fonts")+path.sep,
-    cMapUrl:path.join(base,"cmaps")+path.sep, cMapPacked:true});
+    standardFontDataUrl:path.join(base,"standard_fonts")+"/",
+    cMapUrl:path.join(base,"cmaps")+"/", cMapPacked:true});
   let reader;
   const pages = [], children = [];
   let imageBytes = 0, chars = 0;

@@ -121,7 +121,7 @@ test("F4 fix Translucent at full transparency and 10px blur", () => {
 test("F6 synchronize compact labels and native sidebar bounds", () => {
   const read = f => fs.readFileSync(path.join(ROOT, f), "utf8");
   const ui = read("src/chrome.js"), css = read("src/chrome.css"), host = read("src/main.js");
-  assert(host.includes("return 80;") && ui.includes("dataset.tabDisplay =") && ui.indexOf("tabDisplay === \"letter\"",ui.indexOf("function visual(")) < ui.indexOf("if (t.isPrivate)",ui.indexOf("function visual(")));
+  assert(host.includes(`require("./lib/sidebar-layout")`) && ui.includes("dataset.sidebarMode =") && ui.includes("dataset.tabDisplay =") && ui.indexOf("tabDisplay === \"letter\"",ui.indexOf("function visual(")) < ui.indexOf("if (t.isPrivate)",ui.indexOf("function visual(")));
 });
 
 test("F5 center rail controls and allow small windows to scroll", () => {

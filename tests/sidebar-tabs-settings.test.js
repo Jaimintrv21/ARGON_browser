@@ -10,7 +10,7 @@ const extract = (s, start, end) => s.slice(s.indexOf(start), s.indexOf(end, s.in
 
 // 1. Test Issue 1 (Responsive sidebar width clamping), Issue 3 (Keep Awake), Issue 4 (Auto-close exclusions)
 const helperCode = extract(mainSrc, "function isDomainKeptAwake(", "function publicState()");
-const layoutCode = extract(mainSrc, "// Responsive sidebar width clamp (Issue 1)", "// Dynamic layout including true edge-to-edge Fullscreen");
+const layoutCode = extract(mainSrc, "// Both numbers come from src/lib/sidebar-layout.js", "// Dynamic layout including true edge-to-edge Fullscreen");
 const cssHelperCode = extract(mainSrc, "function validateCustomCss(", "async function syncCustomCssForView");
 
 const { hostOf } = require(path.join(ROOT, "src/lib/url-policy"));
@@ -41,6 +41,7 @@ const ctx = vm.createContext({
   },
   downloadItems: new Map([["dl1", {}]]),
   hoverExpanded: false,
+  sidebarLayout: require("../src/lib/sidebar-layout").sidebarLayout,
   isFullscreen: false,
   isInternalUrl: u => !u || u.startsWith("argon://")
 });

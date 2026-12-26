@@ -205,7 +205,7 @@ const COMMAND_REGISTRY = [
   { id: "tab.neverSleep", title: "Toggle Keep Awake (Never Sleep) on Current Tab", desc: "Prevent or allow idle sleeping on the active tab", category: "Tabs", shortcut: "", keywords: "never sleep keep awake freeze", isAvailable: hasActiveWebTab, run: () => { if (ST?.activeTabId) window.argon.toggleTabNeverSleep(ST.activeTabId); } },
   { id: "tab.groupNew", title: "Create Tab Group", desc: "Group the active tab into a collapsible group", category: "Tabs", shortcut: "", keywords: "tab group folder organize", run: () => openFolderDialog("tabGroup") },
   { id: "layout.toggleTop", title: "Toggle Vertical / Horizontal Top Tabs", desc: "Switch between Vertical Sidebar and Horizontal Top Tabs", category: "Layout", shortcut: "Ctrl+Shift+S", keywords: "vertical top horizontal tabs layout", run: () => window.argon.saveSetting("layout", ST?.settings?.layout === "top" ? "sidebar" : "top") },
-  { id: "layout.toggleFold", title: "Fold / Unfold Sidebar", desc: "Toggle compact 56px icon rail vs expanded sidebar", category: "Layout", shortcut: "Ctrl+B", keywords: "fold collapse expand sidebar rail", run: () => { delete document.body.dataset.hoverExpanded; window.argon.saveSetting("layout", ST?.settings?.layout === "icons" ? "sidebar" : "icons"); } },
+  { id: "layout.toggleFold", title: "Fold / Unfold Sidebar", desc: "Toggle the compact icon rail vs the expanded sidebar", category: "Layout", shortcut: "Ctrl+B", keywords: "fold collapse expand sidebar rail", run: () => { delete document.body.dataset.hoverReveal; window.argon.saveSetting("layout", ST?.settings?.layout === "icons" ? "sidebar" : "icons"); } },
   { id: "split", title: "Toggle Split View", desc: "View two tabs side-by-side in one workspace", category: "Layout", shortcut: "Alt+S", keywords: "split view side by side", run: () => window.argon.toggleSplit() },
   { id: "layout.fullscreen", title: "Toggle Edge-to-Edge Fullscreen", desc: "Hide all browser chrome and expand page fullscreen", category: "Layout", shortcut: "F11", keywords: "fullscreen cinema", run: () => window.argon.winControl("fullscreen") },
   { id: "space.new", title: "Create New Space", desc: "Create a custom Space with optional cookie isolation", category: "Spaces & Profiles", shortcut: "", keywords: "new space workspace", run: () => openSpaceDialog(null) },
@@ -840,13 +840,11 @@ function applySettings(s) {
   applyNewTabBackgroundLive(s, resolved);
   document.body.dataset.tabDisplay = s.tabDisplay || "both";
 
-  if (s.layout === "sidebar") {
-    const raw = Math.max(180, Math.min(420, Number(s.sidebarWidth) || 268));
-    const maxAllowed = Math.max(180, Math.min(420, window.innerWidth - 480));
-    $("sidebar").style.width = ["letter","favicon"].includes(s.tabDisplay) ? "80px" : Math.min(raw, maxAllowed) + "px";
-  } else if (s.layout === "icons" && document.body.dataset.hoverExpanded !== "true") {
-    $("sidebar").style.width = "64px";
-  }
+  // Mode and width are computed once, in the main process (src/lib/sidebar-layout.js),
+  // and broadcast with the state. The renderer only reflects them.
+  document.body.dataset.sidebarMode = ST?.sidebarMode || "expanded";
+  const sbW = Number(ST?.sidebarWidth);
+  if (Number.isFinite(sbW) && sbW > 0) document.documentElement.style.setProperty("--sb-w", sbW + "px");
 
   renderDockVisibility();
 }
@@ -861,7 +859,7 @@ try {
 } catch (e) {}
 
 window.addEventListener("resize", () => {
-  if (ST?.settings?.layout === "sidebar") applySettings(ST.settings);
+  if (ST?.settings) applySettings(ST.settings);
 });
 
 function visual(t) {
@@ -1322,7 +1320,7 @@ function render() {
   // Large image strings are compared directly rather than serialized into every key.
   const {ambientImage, newTabWallImage, ...options} = s;
   const themeKey = JSON.stringify([options, ST.isFullscreen, ST.isMaximized, ST.resolvedTheme,
-    window.innerWidth, document.body.dataset.hoverExpanded]);
+    window.innerWidth, ST.sidebarMode, ST.sidebarWidth]);
   if (!previousUi || previousUi.themeKey !== themeKey || previousUi.ambientImage !== ambientImage ||
       previousUi.newTabWallImage !== newTabWallImage || previousUi.wallpaper !== ST.systemWallpaper) {
     applySettings(s);
@@ -1900,20 +1898,18 @@ $("mediaInfo").onclick = () => { if (selectedMediaTabId) window.argon.activateTa
   let enterT = 0, leaveT = 0;
   $("sidebar").addEventListener("mouseenter", () => {
     clearTimeout(leaveT);
-    if (!ST?.settings?.sidebarAutoHide || ST.settings.layout !== "icons") return;
-    if (document.body.dataset.hoverExpanded === "true") return;
+    if (!ST?.settings?.sidebarAutoHide || ST.sidebarMode !== "compact") return;
+    if (document.body.dataset.hoverReveal === "true") return;
     enterT = setTimeout(() => {
-      document.body.dataset.hoverExpanded = "true";
-      $("sidebar").style.width = (ST.settings.sidebarWidth || 268) + "px";
+      document.body.dataset.hoverReveal = "true";
       window.argon.setHoverExpand(true);
     }, 120);
   });
   $("sidebar").addEventListener("mouseleave", () => {
     clearTimeout(enterT);
-    if (!ST?.settings?.sidebarAutoHide || ST.settings.layout !== "icons") return;
+    if (!ST?.settings?.sidebarAutoHide || document.body.dataset.hoverReveal !== "true") return;
     leaveT = setTimeout(() => {
-      delete document.body.dataset.hoverExpanded;
-      $("sidebar").style.width = "64px";
+      delete document.body.dataset.hoverReveal;
       window.argon.setHoverExpand(false);
     }, 260);
   });
@@ -2096,21 +2092,21 @@ $("ntInput").onkeydown = e => {
   let dragging = false;
   let resizeRaf = 0;
   let pendingX = 0;
-  let lastWidth = 268;
+  let lastWidth = 0;
 
+  // The bounds come from the main process, so the clamp lives in one place.
   const computeWidth = (clientX) => {
     const isRight = ST?.settings?.sidebarSide === "right";
-    const maxAllowed = Math.max(180, Math.min(420, window.innerWidth - 480));
-    return Math.max(180, Math.min(maxAllowed, Math.round(isRight ? (window.innerWidth - clientX) : clientX)));
+    const { min, max } = ST?.sidebarBounds || { min: 0, max: Number.MAX_SAFE_INTEGER };
+    return Math.max(min, Math.min(max, Math.round(isRight ? (window.innerWidth - clientX) : clientX)));
   };
 
   const applyFrame = () => {
     resizeRaf = 0;
     if (!dragging) return;
-    const clamped = computeWidth(pendingX);
-    lastWidth = clamped;
-    $("sidebar").style.width = clamped + "px";
-    window.argon.setSidebarWidth(clamped);
+    lastWidth = computeWidth(pendingX);
+    document.documentElement.style.setProperty("--sb-w", lastWidth + "px");
+    window.argon.setSidebarWidth(lastWidth);
   };
 
   const finishResize = () => {
@@ -2119,17 +2115,16 @@ $("ntInput").onkeydown = e => {
     dragging = false;
     delete document.body.dataset.resizing;
     document.body.style.cursor = "";
-    const finalWidth = parseInt($("sidebar").style.width, 10) || lastWidth || 268;
-    window.argon.saveSetting("sidebarWidth", finalWidth);
+    if (lastWidth) window.argon.saveSetting("sidebarWidth", lastWidth);
     window.argon.setOverlayOpen(false);
   };
 
   $("resizer").onmousedown = (e) => {
-    if (e.button !== 0 || ST?.settings?.layout !== "sidebar" || ["letter","favicon"].includes(ST.settings.tabDisplay)) return;
+    if (e.button !== 0 || ST?.sidebarMode !== "expanded" || document.body.dataset.hoverReveal === "true") return;
     e.preventDefault();
     dragging = true;
     pendingX = e.clientX;
-    lastWidth = parseInt($("sidebar").style.width, 10) || Number(ST?.settings?.sidebarWidth) || 268;
+    lastWidth = Number(ST?.sidebarWidth) || 0;
     document.body.dataset.resizing = "true";
     document.body.style.cursor = "col-resize";
     window.argon.setOverlayOpen(true);
@@ -4193,7 +4188,7 @@ function renderIconPickerGrid(query) {
 [["back", "back", () => window.argon.nav("back")],
  ["fwd", "forward", () => window.argon.nav("forward")],
  ["reload", "reload", () => window.argon.nav("reload")],
- ["foldBtn", "panelLeft", () => { delete document.body.dataset.hoverExpanded; window.argon.saveSetting("layout", ST.settings.layout === "icons" ? "sidebar" : "icons"); }],
+ ["foldBtn", "panelLeft", () => { delete document.body.dataset.hoverReveal; window.argon.saveSetting("layout", ST.settings.layout === "icons" ? "sidebar" : "icons"); }],
   ["tBack", "back", () => window.argon.nav("back")],
  ["tFwd", "forward", () => window.argon.nav("forward")],
  ["tReload", "reload", () => window.argon.nav("reload")],

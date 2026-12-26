@@ -4,6 +4,8 @@ const fs = require("fs");
 const https = require("https");
 const http = require("http");
 const zlib = require("zlib");
+const dns = require("dns");
+const net = require("net");
 
 // Phase 3 modular services
 const { hostOf: normalizeHost } = require("./lib/url-policy");
@@ -966,6 +968,7 @@ function ensureMcpServer(ctx) {
           return { ok: true, closedTabId: tid };
         }
         if (toolName === "argon_download_url") {
+          await validateFetchUrl(args.url);
           const ses = session.fromPartition(getPartition(state.currentSpace, false, 0, currentProfileId));
           ses.downloadURL(args.url);
           let host = ""; try { host = new URL(args.url).hostname; } catch (e) {}
@@ -1291,35 +1294,87 @@ function applyWindowMaterial() {
   } catch (e) {}
 }
 
+/* ── SEC-08: SSRF guard ───────────────────────────────────── */
+const MAX_RESPONSE_BYTES = 1_048_576; // 1 MB: feeds and suggestion replies
+
+// Loopback, private, link-local/metadata, CGNAT, multicast and reserved ranges.
+// BlockList also applies the IPv4 rules to IPv4-mapped IPv6 addresses.
+const BLOCKED_ADDRESSES = new net.BlockList();
+for (const [range, bits] of [["0.0.0.0", 8], ["10.0.0.0", 8], ["100.64.0.0", 10], ["127.0.0.0", 8],
+  ["169.254.0.0", 16], ["172.16.0.0", 12], ["192.168.0.0", 16], ["224.0.0.0", 4], ["240.0.0.0", 4]]) {
+  BLOCKED_ADDRESSES.addSubnet(range, bits, "ipv4");
+}
+for (const [range, bits] of [["::", 128], ["::1", 128], ["fc00::", 7], ["fe80::", 10], ["ff00::", 8]]) {
+  BLOCKED_ADDRESSES.addSubnet(range, bits, "ipv6");
+}
+
+function isBlockedIP(ip) {
+  const family = net.isIP(String(ip || ""));
+  return !family || BLOCKED_ADDRESSES.check(ip, family === 6 ? "ipv6" : "ipv4");
+}
+
+// Same contract as dns.lookup (including { all: true }), but refuses non-public answers.
+function safeLookup(hostname, options, cb) {
+  dns.lookup(hostname, options, (err, address, family) => {
+    if (err) return cb(err);
+    const list = Array.isArray(address) ? address : [{ address }];
+    const bad = list.find(a => isBlockedIP(a.address));
+    if (bad) return cb(new Error("Blocked IP for host " + hostname + ": " + bad.address));
+    cb(null, address, family);
+  });
+}
+
+async function validateFetchUrl(urlStr) {
+  let parsed;
+  try { parsed = new URL(urlStr); } catch (e) { throw new Error("Invalid URL"); }
+  if (parsed.protocol !== "https:") throw new Error("Only HTTPS URLs allowed");
+  const hostname = parsed.hostname.replace(/^\[|\]$/g, "");
+  if (net.isIP(hostname)) {
+    if (isBlockedIP(hostname)) throw new Error("Blocked IP address: " + hostname);
+  } else {
+    await new Promise((resolve, reject) => safeLookup(hostname, { all: true }, err => err ? reject(err) : resolve()));
+  }
+  return parsed;
+}
+/* ── end SEC-08 guard ─────────────────────────────────────── */
+
 const ALLOWED_REDIRECT_HOSTS = new Set([
   "clients2.google.com",
   "clients2.googleusercontent.com"
 ]);
-const MAX_DOWNLOAD_BYTES = 64 * 1024 * 1024; // 64 MB
+const MAX_DOWNLOAD_BYTES = 64 * 1024 * 1024; // 64 MB: extension packages
 
-function httpGetBuffer(url, timeoutMs = 15000, redirects = 0, _allowedHosts) {
+// opts.maxBytes lowers the size cap. opts.anyRedirectHost lets feeds move host;
+// each hop is still HTTPS-only and address-checked.
+function httpGetBuffer(url, timeoutMs = 15000, redirects = 0, opts = {}) {
   return new Promise((resolve, reject) => {
     if (redirects > 6) return reject(new Error("Too many redirects"));
     if (!url.startsWith("https:")) return reject(new Error("HTTPS only — not https"));
     try {
       const parsedUrl = new URL(url);
-      const allowedHosts = _allowedHosts || new Set([parsedUrl.hostname, ...ALLOWED_REDIRECT_HOSTS]);
+      const literal = parsedUrl.hostname.replace(/^\[|\]$/g, "");
+      // Node does not call `lookup` for IP literals, so check them here.
+      if (net.isIP(literal) && isBlockedIP(literal)) return reject(new Error("Blocked IP address: " + literal));
+      const allowedHosts = opts.allowedHosts || new Set([parsedUrl.hostname, ...ALLOWED_REDIRECT_HOSTS]);
+      const maxBytes = opts.maxBytes || MAX_DOWNLOAD_BYTES;
       const req = https.get(url, {
         headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36" },
-        timeout: timeoutMs
+        timeout: timeoutMs,
+        lookup: safeLookup
       }, (res) => {
         if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
+          res.resume();
           const redirectUrl = new URL(res.headers.location, url);
           if (redirectUrl.protocol !== "https:") return reject(new Error("HTTPS only — redirect not https"));
-          if (!allowedHosts.has(redirectUrl.hostname)) return reject(new Error(`Redirect to disallowed host: ${redirectUrl.hostname}`));
-          return httpGetBuffer(redirectUrl.toString(), timeoutMs, redirects + 1, allowedHosts).then(resolve, reject);
+          if (!opts.anyRedirectHost && !allowedHosts.has(redirectUrl.hostname)) return reject(new Error(`Redirect to disallowed host: ${redirectUrl.hostname}`));
+          return httpGetBuffer(redirectUrl.toString(), timeoutMs, redirects + 1, { ...opts, allowedHosts }).then(resolve, reject);
         }
         if (res.statusCode !== 200) return reject(new Error(`HTTP ${res.statusCode}`));
         const chunks = [];
         let totalSize = 0;
         res.on("data", c => {
           totalSize += c.length;
-          if (totalSize > MAX_DOWNLOAD_BYTES) { req.destroy(); return reject(new Error(`Response body exceeds ${MAX_DOWNLOAD_BYTES} bytes — abort`)); }
+          if (totalSize > maxBytes) { req.destroy(); return reject(new Error(`Response body exceeds ${maxBytes} bytes — abort`)); }
           chunks.push(c);
         });
         res.on("end", () => resolve(Buffer.concat(chunks)));
@@ -1330,8 +1385,8 @@ function httpGetBuffer(url, timeoutMs = 15000, redirects = 0, _allowedHosts) {
   });
 }
 
-async function httpGetText(url, timeoutMs = 2500) {
-  try { return (await httpGetBuffer(url, timeoutMs)).toString("utf8"); }
+async function httpGetText(url, timeoutMs = 2500, opts = {}) {
+  try { return (await httpGetBuffer(url, timeoutMs, 0, { maxBytes: MAX_RESPONSE_BYTES, ...opts })).toString("utf8"); }
   catch (e) { return ""; }
 }
 
@@ -2820,7 +2875,8 @@ function toggleBookmarkForActive() {
 async function refreshLiveFolder(folderId) {
   const f = state.pinFolders.find(x => x.id === folderId);
   if (!f || !f.feedUrl) return;
-  const xml = await httpGetText(f.feedUrl, 4000);
+  if (!f.feedUrl.startsWith("https:")) { console.warn("[SEC-08] blocked non-HTTPS feedUrl:", f.feedUrl); return; }
+  const xml = await httpGetText(f.feedUrl, 4000, { anyRedirectHost: true });
   if (!xml) return;
   const items = [];
   const itemRe = /<(?:item|entry)[\s>]([\s\S]*?)<\/(?:item|entry)>/gi;
@@ -2829,7 +2885,11 @@ async function refreshLiveFolder(folderId) {
     const block = m[1];
     const tMatch = block.match(/<title[^>]*>(?:<!\[CDATA\[)?([\s\S]*?)(?:\]\]>)?<\/title>/i);
     const lMatch = block.match(/<link[^>]*href=["']([^"']+)["']/i) || block.match(/<link[^>]*>([^<]+)<\/link>/i);
-    if (tMatch && lMatch) items.push({ title: tMatch[1].replace(/<[^>]+>/g, "").trim().slice(0, 80), url: lMatch[1].trim() });
+    if (tMatch && lMatch) {
+      const itemUrl = lMatch[1].trim();
+      if (!/^https?:/i.test(itemUrl)) { console.warn("[SEC-08] dropped non-http feed item URL:", itemUrl); continue; }
+      items.push({ title: tMatch[1].replace(/<[^>]+>/g, "").trim().slice(0, 80), url: itemUrl });
+    }
   }
   f.feedItems = items; savePersisted(); broadcastState(true);
 }

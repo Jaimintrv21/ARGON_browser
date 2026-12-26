@@ -2356,6 +2356,7 @@ const OLD_SETTING_NAMES = {
   "ramLive": "Current browser RAM usage",
   "lowRamMode": "Aggressive Low-RAM Mode",
   "backForwardCache": "Back/forward cache (restart to apply)",
+  "allowUnencryptedSync": "Write a readable, unencrypted copy to the sync folder",
   "killPageAnimations": "Kill webpage animations",
   "lazyLoadMedia": "Lazy-load webpage images & iframes",
   "keepAwakeInput": "Never Sleep / Keep Awake websites",
@@ -2448,7 +2449,9 @@ const SETTINGS_SECTIONS = {
     ["toolDevTools", "Inspect page", "Open developer tools for the current page.", "btn", "Inspect", () => window.argon.openDevTools()]
   ],
   "Privacy & Security": [],
-  "Sync & Devices": [],
+  "Sync & Devices": [
+    ["allowUnencryptedSync", "Unencrypted folder sync", "Write a readable copy to the sync folder. Encrypted sync is safer.", "toggle"]
+  ],
   "Developer Tools": [],
   "Extensions": [
     ["openCws", "Find extensions", "Browse the Chrome Web Store and review permissions before installing.", "btn", "Open Store", () => window.argon.openChromeWebStore()],

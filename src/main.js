@@ -19,6 +19,8 @@ const ramMode = require("./lib/ram-mode");
 // Issue #59: state is written atomically and read with a backup fallback, and the catch
 // blocks in these paths report instead of swallowing.
 const { writeJsonAtomic, readJsonWithBackup, logError } = require("./lib/atomic-json");
+// Issue #58: plain folder sync is opt-in only, and never carries keys, tokens or custom CSS.
+const syncPolicy = require("./lib/sync-policy");
 const passkeysSvc = require("./services/passkeys");
 const passwordMgrSvc = require("./services/password-managers");
 const biometricsSvc = require("./services/biometrics");
@@ -322,6 +324,9 @@ const DEFAULT_SETTINGS = {
   blockNotifications: true,
   httpsFirst: true,
   syncFolder: "",
+  // Issue #58: end-to-end encrypted sync is the supported mode. This writes a readable copy
+  // into the sync folder instead, and is off unless the user turns it on knowingly.
+  allowUnencryptedSync: false,
   syncCustomCss: false,
   lastSyncAt: 0,
   developerTools: false,
@@ -1113,13 +1118,10 @@ function savePersisted(skipSyncWrite = false) {
   } catch (e) { logError("state.save", e); return false; }
   try {
     const payload = buildPersistPayload();
-    if (!skipSyncWrite && state.settings.syncFolder && fs.existsSync(state.settings.syncFolder)) {
+    if (!skipSyncWrite && syncPolicy.shouldWritePlain(state.settings) && fs.existsSync(state.settings.syncFolder)) {
       syncWriteLock = Date.now() + 1500;
       const syncPayload = {
-        ...toSyncable(payload),
-        history: undefined,
-        downloads: undefined,
-        customCss: state.settings.syncCustomCss ? payload.customCss : undefined,
+        ...syncPolicy.sanitizePlainPayload(toSyncable(payload)),
         updatedAt: Date.now()
       };
       const res = writeJsonAtomic(path.join(state.settings.syncFolder, syncFileNameForProfile(currentProfileId)), syncPayload);
@@ -1164,6 +1166,45 @@ function mergeFromSyncFolder(silent = false) {
     if (!silent) toast("Synced with folder");
     return true;
   } catch (e) { toast("Folder Sync ignored an invalid sync file"); return false; }
+}
+
+// Issue #58: a folder may still hold readable argon-sync*.json files from before plain sync
+// became opt-in. Offer to move them into encrypted sync. Nothing is deleted until an
+// encrypted file is actually present: losing someone's bookmarks to a cleanup is worse than
+// leaving a readable file behind.
+async function migratePlainSyncFiles() {
+  const folder = state.settings.syncFolder;
+  if (!folder) return { action: "none" };
+  const plan = syncPolicy.planPlainMigration({ folder, settings: state.settings });
+  if (plan.action !== "offer-encrypt") return plan;
+
+  const names = plan.files.map(f => path.basename(f)).join(", ");
+  const encryptedReady = !!state.syncMeta?.enabled;
+  const choice = await dialog.showMessageBox(mainWin && !mainWin.isDestroyed() ? mainWin : undefined, {
+    type: "warning",
+    buttons: encryptedReady ? ["Keep them", "Encrypt and remove"] : ["OK"],
+    defaultId: 0,
+    cancelId: 0,
+    title: "Unencrypted sync files",
+    message: "This sync folder holds readable copies of your bookmarks and settings.",
+    detail: encryptedReady
+      ? names + " can be read by anything with access to this folder. Argon can encrypt your data and remove the plain copies."
+      : names + " can be read by anything with access to this folder. Set up encrypted sync first, then Argon can replace them."
+  });
+  if (!encryptedReady || choice.response !== 1) return { ...plan, action: "kept" };
+
+  const cycle = runE2EESyncCycle(activeCtx);
+  if (!cycle || cycle.ok === false) {
+    logError("sync.migrate", (cycle && cycle.error) || "encrypted sync did not run");
+    return { ...plan, action: "failed" };
+  }
+  const removed = [];
+  for (const file of plan.files) {
+    if (!syncPolicy.canRemovePlain(folder, file)) continue;
+    try { fs.rmSync(file, { force: true }); removed.push(file); }
+    catch (e) { logError("sync.migrate", e); }
+  }
+  return { ...plan, action: "migrated", removed };
 }
 
 function startSyncWatcher() {
@@ -4418,6 +4459,7 @@ secureHandle("argon:pickSyncFolder", "ui", (e) => withContext(contextForEvent(e)
   state.settings.syncFolder = res.filePaths[0];
   mergeFromSyncFolder(true);
   startSyncWatcher();
+  migratePlainSyncFiles().catch(e => logError("sync.migrate", e));
   toast("Live Folder Sync connected");
 }));
 secureHandle("argon:syncNow", "ui", (e) => withContext(contextForEvent(e), () => mergeFromSyncFolder(false)));

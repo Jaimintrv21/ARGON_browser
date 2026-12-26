@@ -1,12 +1,16 @@
-"""Exercise feedback in Chromium with the same IPC double as renderer-smoke.py."""
+"""Chrome layout in a real Chromium: PDF frame, About version, sidebar modes, ambient
+backdrop, and profile onboarding. Shares renderer-smoke.py IPC double."""
 from pathlib import Path
+import json
 import os
 from playwright.sync_api import sync_playwright
 
 root = Path(__file__).resolve().parents[1]
 setup = (root/'tests/renderer-smoke.py').read_text().split('with sync_playwright()')[0]
 exec(setup)
-bridge = bridge.replace("getState:async", 'appVersion:"0.9.6",setupProfile:async(id,name)=>window.selection=[id,name],getState:async')
+# Issue #67: read the version instead of pinning it, or this test rots at the next release.
+version = json.loads((root/"package.json").read_text(encoding="utf8"))["version"]
+bridge = bridge.replace("getState:async", 'appVersion:"%s",setupProfile:async(id,name)=>window.selection=[id,name],getState:async' % version)
 with sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path=os.getenv("CHROMIUM"))
     for scale in (1,1.5):
@@ -14,7 +18,7 @@ with sync_playwright() as pw:
         page.add_init_script(bridge)
         page.route("https://**/*",lambda r:r.abort())
         page.goto((root/"src/chrome.html").as_uri())
-        page.evaluate("""() => {
+        page.evaluate("""(VERSION) => {
           Object.assign(ST.settings,{dockItems:[],glass:"translucent",translucentFrostPx:35,translucentTransparency:4,translucentReadability:false,sidebarWidth:285});
           render();
           if(document.body.style.getPropertyValue("--translucent-blur")!=="10px") throw Error("blur");
@@ -28,13 +32,13 @@ with sync_playwright() as pw:
             if ([$("pdfFrame"),$("pdfSanAi")].filter(el=>getComputedStyle(el).display!=="none").length!==1) throw Error("pdf");
           }
           activeSettingsSection="About";renderSettingsPage();
-          if(!document.querySelector(".about-brand-sub")?.textContent.includes("0.9.6")) throw Error("version");
+          if(!document.querySelector(".about-brand-sub")?.textContent.includes(VERSION)) throw Error("version");
           for(const tabDisplay of ["letter","favicon","both"]) {
             Object.assign(ST.settings,{layout:"sidebar",tabDisplay});render();
             if($("sidebar").style.width!==(tabDisplay==="both"?"285px":"80px")) throw Error("width");
             if(tabDisplay==="letter" && visual({title:"Settings",url:"argon://settings"}).textContent!=="S") throw Error("letter");
           }
-        }""")
+        }""", version)
         page.evaluate("""async()=>{
           const img=$("ambientWallImg"), canvas=document.createElement("canvas");
           canvas.width=400; canvas.height=200;

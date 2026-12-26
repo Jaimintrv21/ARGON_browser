@@ -70,6 +70,12 @@ jobs:
       - name: Renderer smoke
         run: python tests/renderer-smoke.py
 
+      - name: Chrome layout in a real Chromium
+        run: python tests/chrome-layout-browser.py
+
+      - name: Sidebar address editing in a real Chromium
+        run: python tests/sidebar-url-browser.py
+
   integration:
     name: Electron integration (real app)
     runs-on: windows-latest

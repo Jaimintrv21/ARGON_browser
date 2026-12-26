@@ -12,6 +12,10 @@ Please do not open a public issue. Use GitHub's private report form:
 Include the Argon version, your Windows version, the steps to reproduce and what an attacker gains.
 Never send passwords, tokens or other people's data.
 
+If the form is unavailable, the repository owner has not switched private reporting on yet. In
+that case open an issue titled "security contact request" containing no details of the problem,
+and ask for a private channel. Do not describe the vulnerability in it.
+
 ## Response times
 
 This is a small project, so these are targets and not guarantees:

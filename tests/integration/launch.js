@@ -64,6 +64,33 @@ async function main() {
     const hasBridge = await win.evaluate(() => typeof window.argon === "object" && window.argon !== null);
     check("the argon preload bridge is exposed", () => assert.strictEqual(hasBridge, true));
 
+    // Issue #45: a fresh profile starts in onboarding, so the stage itself can be checked in
+    // the real app rather than only in a DOM double.
+    const stage = await win.evaluate(() => {
+      const el = document.getElementById("onboardBack");
+      if (!el) return null;
+      const cs = getComputedStyle(el);
+      return {
+        open: el.classList.contains("open"),
+        display: cs.display,
+        background: cs.backgroundColor,
+        opacity: cs.opacity,
+        zIndex: cs.zIndex,
+        covers: el.getBoundingClientRect().width >= window.innerWidth - 1 && el.getBoundingClientRect().height >= window.innerHeight - 1
+      };
+    });
+    check("the onboarding stage exists", () => assert.ok(stage, "#onboardBack must be in the document"));
+    if (stage && stage.open) {
+      check("the stage fills the window", () => assert.strictEqual(stage.covers, true));
+      check("the stage is opaque black", () => {
+        assert.strictEqual(stage.background, "rgb(0, 0, 0)");
+        assert.strictEqual(stage.opacity, "1");
+      });
+      check("the stage is above the chrome", () => assert.ok(Number(stage.zIndex) > 1000, "z-index was " + stage.zIndex));
+    } else {
+      console.log("  --  the stage is not open (profile already onboarded); its appearance was not checked");
+    }
+
     // Real process metrics, which is what issue #48's numbers rest on.
     const metrics = await app.evaluate(({ app: a }) => a.getAppMetrics().map(p => ({ type: p.type, keys: Object.keys(p.memory || {}) })));
     check("app.getAppMetrics reports processes", () => assert.ok(metrics.length > 0));

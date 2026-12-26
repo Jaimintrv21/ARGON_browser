@@ -3841,24 +3841,88 @@ $("sfilter").oninput = () => renderSettingsPage();
 
 /* Profile selection precedes setup so preferences belong to the selected profile. */
 let obBusy = false;
+// Issue #45: onboarding is a full-window opaque stage, not a 560px modal. The real UI is
+// built and restyled underneath it as the user chooses, and the last step fades the stage
+// out to reveal the finished browser.
+const OB_STEPS = ["Appearance", "Layout", "Extensions and privacy", "Connect Google", "Import", "Reveal"];
+const OB_LAST = OB_STEPS.length - 1;
+
+function obStage() { return $("onboardBack"); }
+function obIsOpen() { return obStage().classList.contains("open"); }
+
 function openOnboarding() {
-  if (!ST || $("onboardBack").classList.contains("open")) return;
+  if (!ST || obIsOpen()) return;
+  obStage().classList.remove("fading");
   obStep = ST.profiles?.length && !ST.setupProfileChosen ? -1 : 0;
   openModal("onboardBack", renderOnboarding);
+  obFocusFirst();
 }
+
+// Esc must not abandon setup half-done, and Tab must not escape the stage.
+function obKeyDown(e) {
+  if (!obIsOpen()) return;
+  if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); return; }
+  if (e.key !== "Tab") return;
+  const items = obFocusable();
+  if (!items.length) return;
+  const first = items[0], last = items[items.length - 1];
+  const active = typeof document !== "undefined" ? document.activeElement : null;
+  if (e.shiftKey && (active === first || !items.includes(active))) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && active === last) { e.preventDefault(); first.focus(); }
+}
+
+function obFocusable() {
+  const card = typeof document !== "undefined" && document.querySelector("#onboardBack .onboard-card");
+  if (!card || !card.querySelectorAll) return [];
+  return [...card.querySelectorAll('button, select, input, [href], [tabindex]:not([tabindex="-1"])')]
+    .filter(el => !el.hidden && !el.disabled);
+}
+
+function obFocusFirst() {
+  const items = obFocusable();
+  if (items.length) items[0].focus();
+}
+
 async function saveOnboardingSetting(key, value) {
   if (obBusy) return;
   obBusy = true;
   try {
     await window.argon.saveSetting(key, value);
     ST.settings[key] = value;
-    if (key === "onboarded") closeModals();
-    else if ($("onboardBack").classList.contains("open")) renderOnboarding();
+    if (key === "onboarded") obReveal();
+    else if (obIsOpen()) renderOnboarding();
   } catch (err) {
     showToast("Could not save setup preference. Please try again.");
   } finally {
     obBusy = false;
   }
+}
+
+// The reveal: fade the black stage out over about 600 ms so the finished browser appears.
+// prefers-reduced-motion gets an instant cut instead, and anywhere without a DOM (the tests)
+// closes straight away.
+function obReveal() {
+  const stage = obStage();
+  if (typeof document === "undefined" || typeof window.matchMedia !== "function") { closeModals(); return; }
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches || ST?.settings?.reduceMotion;
+  if (reduced) { closeModals(); return; }
+  stage.classList.add("fading");
+  const done = () => { stage.classList.remove("fading"); closeModals(); };
+  if (typeof stage.addEventListener === "function") {
+    stage.addEventListener("transitionend", done, { once: true });
+  }
+  // A missed transitionend must not leave the user stuck behind a black screen.
+  setTimeout(() => { if (stage.classList.contains("fading")) done(); }, 900);
+}
+
+function obPreinstallRows() {
+  const want = [["ublock", "uBlock Origin"], ["bitwarden", "Bitwarden"], ["keepassxc", "KeePassXC"]];
+  const statuses = Array.isArray(ST.preinstallStatuses) ? ST.preinstallStatuses : [];
+  return want.map(([id, label]) => {
+    const found = statuses.find(s => s && typeof s.id === "string" && s.id.includes(id));
+    const state = !found ? "Installing" : found.state === "ready" ? "Ready" : "Not installed";
+    return [label, state, found && found.state === "failed" ? (found.message || "Install did not finish") : ""];
+  });
 }
 
 function renderOnboarding() {
@@ -3869,25 +3933,25 @@ function renderOnboarding() {
   if (obStep === -1) {
     $("obDots").textContent = "Profile";
     $("obNext").textContent = "Continue";
-    box.innerHTML = '<h2>Choose your profile</h2><select id="setupChoice" aria-label="Profile"></select><input id="setupName" maxlength="28" placeholder="Profile name" aria-label="Profile name" hidden>';
+    box.innerHTML = '<h2>Choose your profile</h2><p>Each profile keeps its own tabs, extensions and sign-ins.</p><select id="setupChoice" aria-label="Profile"></select><input id="setupName" maxlength="28" placeholder="Profile name" aria-label="Profile name" hidden>';
     const select = $("setupChoice");
     for (const p of ST.profiles) select.add(new Option(p.name,p.id,false,p.id===ST.profileId));
     select.add(new Option("Create profile",""));
     select.onchange = () => { $("setupName").hidden = !!select.value; };
     return;
   }
-  $("obDots").textContent = `${obStep + 1} / 5`;
-  $("obNext").textContent = obStep === 4 ? "Start Browsing" : "Continue";
+  $("obDots").textContent = `${obStep + 1} / ${OB_STEPS.length}`;
+  $("obNext").textContent = obStep === OB_LAST ? "Start Browsing" : "Continue";
 
   if (obStep === 0) {
-    box.innerHTML = `<div class="ob-brand"><svg class="argon-logo-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 986 611" width="46" role="img" aria-label="Argon Browser logo"><path class="ag-main" d="M 663 414 L 672 434 L 746 570 L 750 572 L 882 572 L 830 500 L 743 366 Z M 548 54 L 520 36 L 500 31 L 482 31 L 450 42 L 429 60 L 171 484 L 220 481 L 281 469 L 390 272 L 402 259 L 419 250 L 566 251 L 580 259 L 593 273 L 626 337 L 699 298 L 561 71 Z" fill-rule="evenodd"/><path class="ag-orbit" d="M 546 278 L 541 280 L 537 284 L 534 291 L 534 297 L 536 302 L 542 308 L 544 308 L 547 310 L 553 310 L 560 307 L 565 301 L 566 298 L 566 289 L 564 285 L 559 280 L 555 278 Z M 482 280 L 478 284 L 475 291 L 475 297 L 477 302 L 482 307 L 488 310 L 498 309 L 504 304 L 507 299 L 507 289 L 504 283 L 496 278 L 487 278 Z M 428 278 L 425 279 L 419 284 L 416 293 L 417 300 L 424 308 L 429 310 L 435 310 L 442 307 L 446 303 L 448 299 L 449 292 L 447 286 L 443 281 L 437 278 Z M 801 298 L 781 277 L 680 337 L 561 395 L 418 452 L 327 481 L 204 506 L 154 506 L 120 496 L 104 481 L 98 462 L 100 443 L 115 410 L 139 378 L 170 347 L 252 285 L 160 341 L 85 410 L 53 453 L 39 480 L 31 509 L 32 533 L 41 552 L 56 566 L 79 576 L 111 581 L 199 574 L 302 549 L 441 499 L 584 432 L 697 368 Z M 833 204 L 817 209 L 811 213 L 802 222 L 795 236 L 795 240 L 794 241 L 794 255 L 796 262 L 801 272 L 809 281 L 823 289 L 826 289 L 831 291 L 846 291 L 856 288 L 862 285 L 869 280 L 876 272 L 879 267 L 883 255 L 883 240 L 881 233 L 877 225 L 871 217 L 866 213 L 853 206 L 844 205 L 843 204 Z M 956 124 L 956 106 L 953 96 L 947 85 L 936 74 L 923 66 L 901 58 L 865 52 L 811 53 L 751 63 L 695 79 L 663 91 L 623 109 L 689 90 L 756 79 L 814 79 L 836 83 L 852 88 L 873 100 L 885 113 L 891 125 L 893 141 L 890 159 L 879 184 L 872 194 L 888 208 L 893 216 L 913 197 L 934 172 L 949 147 Z" fill-rule="evenodd"/></svg><div><div class="ob-brand-name">ARGON</div><div class="ob-brand-tag">Browse with clarity.</div></div></div><h2>Welcome to Argon</h2><p>Apple-inspired Liquid Glass, Translucent frost glass &amp; Solid Color styles, Passkeys, E2EE Sync, multi-layer tracking protection, built-in PDF Viewer, and ultra-low RAM. Pick your surface and theme.</p><div class="ob-grid" id="obGlass"></div><div class="ob-grid cols3" id="obTheme"></div>`;
+    box.innerHTML = `<div class="ob-brand"><svg class="argon-logo-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 986 611" width="46" role="img" aria-label="Argon Browser logo"><path class="ag-main" d="M 663 414 L 672 434 L 746 570 L 750 572 L 882 572 L 830 500 L 743 366 Z M 548 54 L 520 36 L 500 31 L 482 31 L 450 42 L 429 60 L 171 484 L 220 481 L 281 469 L 390 272 L 402 259 L 419 250 L 566 251 L 580 259 L 593 273 L 626 337 L 699 298 L 561 71 Z" fill-rule="evenodd"/><path class="ag-orbit" d="M 546 278 L 541 280 L 537 284 L 534 291 L 534 297 L 536 302 L 542 308 L 544 308 L 547 310 L 553 310 L 560 307 L 565 301 L 566 298 L 566 289 L 564 285 L 559 280 L 555 278 Z M 482 280 L 478 284 L 475 291 L 475 297 L 477 302 L 482 307 L 488 310 L 498 309 L 504 304 L 507 299 L 507 289 L 504 283 L 496 278 L 487 278 Z M 428 278 L 425 279 L 419 284 L 416 293 L 417 300 L 424 308 L 429 310 L 435 310 L 442 307 L 446 303 L 448 299 L 449 292 L 447 286 L 443 281 L 437 278 Z M 801 298 L 781 277 L 680 337 L 561 395 L 418 452 L 327 481 L 204 506 L 154 506 L 120 496 L 104 481 L 98 462 L 100 443 L 115 410 L 139 378 L 170 347 L 252 285 L 160 341 L 85 410 L 53 453 L 39 480 L 31 509 L 32 533 L 41 552 L 56 566 L 79 576 L 111 581 L 199 574 L 302 549 L 441 499 L 584 432 L 697 368 Z M 833 204 L 817 209 L 811 213 L 802 222 L 795 236 L 795 240 L 794 241 L 794 255 L 796 262 L 801 272 L 809 281 L 823 289 L 826 289 L 831 291 L 846 291 L 856 288 L 862 285 L 869 280 L 876 272 L 879 267 L 883 255 L 883 240 L 881 233 L 877 225 L 871 217 L 866 213 L 853 206 L 844 205 L 843 204 Z M 956 124 L 956 106 L 953 96 L 947 85 L 936 74 L 923 66 L 901 58 L 865 52 L 811 53 L 751 63 L 695 79 L 663 91 L 623 109 L 689 90 L 756 79 L 814 79 L 836 83 L 852 88 L 873 100 L 885 113 L 891 125 L 893 141 L 890 159 L 879 184 L 872 194 L 888 208 L 893 216 L 913 197 L 934 172 L 949 147 Z" fill-rule="evenodd"/></svg><div><div class="ob-brand-name">ARGON</div><div class="ob-brand-tag">Browse with clarity.</div></div></div><h2>Welcome to Argon</h2><p>Pick a surface and a theme. The browser behind this screen changes as you choose.</p><div class="ob-grid" id="obGlass"></div><div class="ob-grid cols3" id="obTheme"></div>`;
     [["liquid", "Liquid Glass"], ["translucent", "Clean Translucent"], ["solid", "Solid Color"]].forEach(([v, l]) => {
       const b = mk("button", "ob-opt" + (S.glass === v ? " active" : ""), l);
       b.onclick = async () => {
         const patch = { glass: v, ambientBackdrop: "pc-wallpaper", lgBlur: 0, lgBlurPx: 0, lgLensStrength: 100, translucentTransparency: 100, translucentFrost: 25, translucentFrostPx: 10, translucentReadability: true };
         await window.argon.saveSettingsBatch(patch);
         Object.assign(ST.settings, patch);
-        if ($("onboardBack").classList.contains("open")) renderOnboarding();
+        if (obIsOpen()) renderOnboarding();
       };
       $("obGlass").append(b);
     });
@@ -3897,27 +3961,42 @@ function renderOnboarding() {
       $("obTheme").append(b);
     });
   } else if (obStep === 1) {
-    box.innerHTML = `<h2>Pick your layout</h2><p>Use a vertical sidebar, minimal frame, or classic tabs on top.</p><div class="ob-grid cols3" id="obPre"></div>`;
-    [["arc", "Set Up Like Arc"], ["minimal", "Minimal Sidebar"], ["top", "Top Tabs"]].forEach(([v, l]) => {
-      const b = mk("button", "ob-opt", l); b.onclick = async () => { await window.argon.applyPreset(v); showToast(`Applied ${l}`); };
+    box.innerHTML = `<h2>Pick your layout</h2><p>A full sidebar, a narrow rail, or classic tabs on top. The preview shows where tabs sit.</p><div class="ob-grid cols3" id="obPre"></div>`;
+    [["sidebar", "Full Sidebar", "expanded"], ["icons", "Compact Rail", "compact"], ["top", "Top Tabs", "top"]].forEach(([v, l, mode]) => {
+      const b = mk("button", "ob-opt" + (S.layout === v ? " active" : ""), "");
+      // A live mini-preview, so the choice is visible before it is made.
+      const prev = mk("span", "ob-prev ob-prev-" + mode, "");
+      prev.append(mk("span", "ob-prev-bar", ""), mk("span", "ob-prev-page", ""));
+      b.append(prev, mk("span", "ob-opt-label", l));
+      b.onclick = () => saveOnboardingSetting("layout", v);
       $("obPre").append(b);
     });
   } else if (obStep === 2) {
-    box.innerHTML = `<h2>Search &amp; Ad Blocker</h2><p>Choose your default search engine. Multi-layer Ad Blocking, webpage animation killer, and lazy-loading are enabled by default.</p><div class="ob-grid cols3" id="obEng"></div>`;
+    box.innerHTML = `<h2>Extensions and privacy</h2><p>Tracking protection and the animation killer are on already. These install in the background.</p><div class="ob-keys" id="obExt"></div><div class="ob-grid cols3" id="obEng"></div>`;
+    for (const [label, state, why] of obPreinstallRows()) {
+      const r = mk("div", "ob-krow");
+      r.append(mk("span", "", label), mk("span", "ob-state ob-state-" + state.toLowerCase().replace(/\s+/g, "-"), state));
+      if (why) r.append(mk("span", "ob-why", why));
+      $("obExt").append(r);
+    }
     [["duckduckgo", "DuckDuckGo"], ["google", "Google"], ["brave", "Brave"]].forEach(([v, l]) => {
       const b = mk("button", "ob-opt" + (S.searchEngine === v ? " active" : ""), l);
       b.onclick = () => saveOnboardingSetting("searchEngine", v);
       $("obEng").append(b);
     });
   } else if (obStep === 3) {
-    box.innerHTML = `<h2>Essential Shortcuts</h2><p>Everyday Chrome shortcuts work out of the box alongside Argon gestures.</p><div class="ob-keys" id="obKeys"></div>`;
-    [["New Tab", "Ctrl+N / T"], ["Address / Command", "Ctrl+K / L"], ["Open PDF Viewer", "Ctrl + O"], ["Fullscreen", "F11"], ["Peek (Glance)", "Shift + Click"], ["Split View", "Alt + S"], ["Fold Sidebar", "Ctrl + B"], ["Reading Mode", "Alt + R"]].forEach(([lbl, k]) => {
-      const r = mk("div", "ob-krow"); r.append(mk("span", "", lbl), mk("span", "kbd", k)); $("obKeys").append(r);
-    });
-  } else {
-    box.innerHTML = `<h2>Bring things over</h2><p>Import bookmarks from your existing browsers (read-only, never modifies other browsers).</p><div class="ob-grid cols3" id="obImp"></div>`;
+    // Issue #44 built the sign-in pieces but no flow yet, so this step says so rather than
+    // offering a button that does nothing.
+    box.innerHTML = `<h2>Connect Google</h2><p>Sign in on Google's own pages to keep Gmail, Drive and Calendar signed in. Optional, and you can do it later in Settings.</p><div class="ob-note" id="obGoogle">Not available in this build yet. Skip for now; nothing is lost.</div>`;
+  } else if (obStep === 4) {
+    box.innerHTML = `<h2>Bring things over</h2><p>Import bookmarks from a browser you already use. Read-only: nothing there is changed.</p><div class="ob-grid cols3" id="obImp"></div>`;
     [["chrome", "Chrome"], ["edge", "Edge"], ["brave", "Brave"], ["arc", "Arc"], ["vivaldi", "Vivaldi"], ["opera", "Opera"]].forEach(([v, l]) => {
       const b = mk("button", "ob-opt", l); b.onclick = () => window.argon.importBrowser(v); $("obImp").append(b);
+    });
+  } else {
+    box.innerHTML = `<h2>You're set</h2><p>A few shortcuts worth knowing. Press Start Browsing and this screen fades away.</p><div class="ob-keys" id="obKeys"></div>`;
+    [["New Tab", "Ctrl+N / T"], ["Address / Command", "Ctrl+K / L"], ["Open PDF Viewer", "Ctrl + O"], ["Fullscreen", "F11"], ["Peek (Glance)", "Shift + Click"], ["Split View", "Alt + S"], ["Fold Sidebar", "Ctrl + B"], ["Reading Mode", "Alt + R"]].forEach(([lbl, k]) => {
+      const r = mk("div", "ob-krow"); r.append(mk("span", "", lbl), mk("span", "kbd", k)); $("obKeys").append(r);
     });
   }
 }
@@ -3932,9 +4011,12 @@ $("obNext").onclick = async () => { if (obBusy) return;
     finally { obBusy = false; }
     return;
   }
-  if (obStep < 4) { obStep++; renderOnboarding(); } else { await saveOnboardingSetting("onboarded", true); } };
-$("obPrev").onclick = () => { if (!obBusy && obStep > 0) { obStep--; renderOnboarding(); } };
+  if (obStep < OB_LAST) { obStep++; renderOnboarding(); obFocusFirst(); } else { await saveOnboardingSetting("onboarded", true); } };
+$("obPrev").onclick = () => { if (!obBusy && obStep > 0) { obStep--; renderOnboarding(); obFocusFirst(); } };
 $("obSkip").onclick = () => saveOnboardingSetting("onboarded", true);
+// Capture phase: the global keydown listener closes every modal on Escape, and setup must not
+// be one of them. Stopping it here keeps it from reaching that listener at all.
+if (typeof document !== "undefined") document.addEventListener("keydown", obKeyDown, true);
 
 /* Drawer Panel */
 function renderDownloads() {

@@ -1948,3 +1948,64 @@ body[data-sidebar-mode="compact"] #sidebar {
   & .tabs-card { overflow: hidden; }
   & [hidden] { display: none !important; }
 }
+
+/* Issue #45: onboarding is a full-window opaque stage, not a modal over the UI.
+   The real browser is built and restyled underneath it; the last step fades it out. */
+.onboard-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  background: var(--onboard-stage-bg);
+  opacity: 1;
+  -webkit-app-region: drag;
+}
+.onboard-stage.open { display: flex; }
+/* The card and every control in it must be clickable, not part of the drag strip. The
+   .backdrop rules did this for the old modal; the stage needs its own. */
+.onboard-stage .onboard-card,
+.onboard-stage button,
+.onboard-stage input,
+.onboard-stage select { -webkit-app-region: no-drag; }
+.onboard-stage.fading { opacity: 0; transition: opacity 600ms var(--ease-out, ease); pointer-events: none; }
+@media (prefers-reduced-motion: reduce) {
+  .onboard-stage.fading { transition: none; }
+}
+
+/* The layout step's live mini-preview: where tabs sit, at a glance. */
+.ob-opt-label { display: block; margin-top: var(--space-2); font-size: var(--text-12); }
+.ob-prev {
+  display: block;
+  position: relative;
+  height: 46px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-1);
+  overflow: hidden;
+}
+.ob-prev-bar, .ob-prev-page { position: absolute; }
+.ob-prev-bar { background: var(--accent-soft); border-right: 1px solid var(--border-subtle); }
+.ob-prev-page { background: var(--surface-3); }
+.ob-prev-expanded .ob-prev-bar { inset: 0 auto 0 0; width: 38%; }
+.ob-prev-expanded .ob-prev-page { inset: 0 0 0 38%; }
+.ob-prev-compact .ob-prev-bar { inset: 0 auto 0 0; width: 16%; }
+.ob-prev-compact .ob-prev-page { inset: 0 0 0 16%; }
+.ob-prev-top .ob-prev-bar { inset: 0 0 auto 0; height: 30%; border-right: 0; border-bottom: 1px solid var(--border-subtle); }
+.ob-prev-top .ob-prev-page { inset: 30% 0 0 0; }
+
+/* Live install state on the extensions step (statuses come from the main process). */
+.ob-state { font-size: var(--text-11); font-weight: var(--weight-semibold); }
+.ob-state-ready { color: var(--success, var(--text-primary)); }
+.ob-state-installing { color: var(--text-secondary); }
+.ob-state-not-installed { color: var(--danger, var(--text-primary)); }
+.ob-why { grid-column: 1 / -1; font-size: var(--text-11); color: var(--text-secondary); }
+.ob-note {
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-2);
+  font-size: var(--text-12);
+  color: var(--text-secondary);
+}

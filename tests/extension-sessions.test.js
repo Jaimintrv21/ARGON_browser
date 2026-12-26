@@ -7,7 +7,10 @@ const session = {fromPartition(key) {
   if (!sessions.has(key)) sessions.set(key, {key, isPersistent: () => key.startsWith("persist:")});
   return sessions.get(key);
 }};
-const ctx = {REQUIRED_DOCK:["ublock","bitwarden","settings"],state:{spaces:[{id:"x",isolated:true},{id:"y"}]}, session,
+// Issue #50 R5 changed this contract on purpose: an isolated space only gets extensions loaded
+// into its session once it actually has a tab, so the fixture now says which spaces are in use.
+const extSessions = require("../src/lib/extension-sessions");
+const ctx = {REQUIRED_DOCK:["ublock","bitwarden","settings"],state:{spaces:[{id:"x",isolated:true},{id:"y"}],tabs:[{id:1,spaceId:"x"}]}, session, extSessions,
   currentProfileId:"work",sanitizeProfileId:id=>id, views:new Map([[1,{webContents:{
     isDestroyed:()=>false, session: session.fromPartition("private")
   }}]])};
@@ -15,6 +18,10 @@ for (const name of ["isolatedExtensionSessions","migrateDockItems"]) {
   vm.runInNewContext(source.match(new RegExp("function "+name+"\\([\\s\\S]*?\\n}"))[0],ctx);
 }
 assert.deepEqual([...ctx.isolatedExtensionSessions()].map(x=>x.key), ["persist:argon-p-work-space-x"]);
+// The other half of the same rule: with no tab in it, that space is skipped.
+ctx.state.tabs = [];
+assert.deepEqual([...ctx.isolatedExtensionSessions()].map(x=>x.key), []);
+ctx.state.tabs = [{id:1,spaceId:"x"}];
 assert.deepEqual([...ctx.migrateDockItems(["vpn","shield","adblock","dock","passwords"])],["ublock","dock","bitwarden","settings"]);
 assert.deepEqual([...ctx.migrateDockItems([])],["ublock","bitwarden","settings"]);
 const html = fs.readFileSync(require.resolve("../src/chrome.html"), "utf8");

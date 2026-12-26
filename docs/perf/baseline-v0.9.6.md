@@ -113,3 +113,46 @@ turned BackForwardCache off for everyone, which the measurement above does not j
 views, with an Electron 45.6.2 probe showing a PDF rendering identically without it.
 `tests/sec-17-plugins.test.js` enforces it across `src/`, and `tests/perf-49-bfcache.test.js`
 repeats that guard. **R4 is refuted as already fixed** — no change was needed.
+
+## Batch 8 (issues #50, #51, #52, #55, #58, #59)
+
+Measured on the same machine as the figures above, with batch 8 applied
+(`electron scripts/mem-bench.js --only S0,S2`):
+
+| Scenario | Private | Working set | Processes | After close |
+|---|---|---|---|---|
+| S0 cold start, one New Tab | 129 MB | 271 MB | 4 | - |
+| S2 five live sites | 251 MB | 659 MB | 9 | 135 MB |
+
+Batch 7 measured 128 / 271 at S0 and 257 / 669 at S2, so nothing in this batch
+moved startup or five-tab memory outside run-to-run noise. The per-host page
+config cache (#51 R6) and the pressure assessment (#52 R9) are both small, and
+neither shows up at this resolution.
+
+### Issue #50 R5: uBlock Origin enabled by default?
+
+Not changed, and deliberately so. The requirement is that the full uBO is
+installed but **disabled by default unless measurements justify enabling it**.
+No measurement exists: `bundled-extensions/manifest.json` pins the package and
+its SHA-256, but nothing in this repository downloads or loads it, so its cost
+in S2 and S4 has never been measured here. With no numbers, the condition for
+enabling it is not met, and it stays as it is. Measuring it needs a real
+download of the pinned package, which is a separate piece of work.
+
+### Issue #50 R13: one shared ad-block engine with a serialized cache
+
+Not implemented. R13 assumes an ad-block engine whose state can be serialized to
+disk and shared between sessions. Argon has no such engine: `#43` added vendor
+and tracker classification, not a filter-list engine, and that was stated at the
+time. Building one is a larger change than this batch, and claiming a shared
+engine without one would be false. What this batch does instead is remove the
+duplicated **extension** loading across isolated space sessions (R5), which was
+the measurable part of the same problem.
+
+### Issue #52 R10: lazy heavy modules
+
+Already the case before this batch, so there is no before-and-after to report.
+`@napi-rs/canvas` is required inside `createPdfWorker`, and `pdfjs-dist`,
+`tesseract.js` and `docx` are only reached from the PDF worker, never from
+`src/main.js` at module scope. A guard in
+`tests/perf-52-memory-pressure.test.js` keeps it that way.

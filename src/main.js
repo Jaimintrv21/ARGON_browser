@@ -27,6 +27,8 @@ const { createPageConfigCache } = require("./lib/page-config-cache");
 // Issue #52 R7/R9: one sleep policy, and pressure judged from Argon own footprint as well as
 // from free system RAM.
 const memoryPressure = require("./lib/memory-pressure");
+// Issue #50 R5: an isolated space gets its extensions when it first has a tab, not at startup.
+const extSessions = require("./lib/extension-sessions");
 const passkeysSvc = require("./services/passkeys");
 const passwordMgrSvc = require("./services/password-managers");
 const biometricsSvc = require("./services/biometrics");
@@ -2284,6 +2286,16 @@ async function clearPreviewCustomCssForHost(host) {
 function createViewForTab(tab) {
   if (isInternalUrl(tab.url)) return null;
   const ctx = activeCtx;
+  // Issue #50 R5: this space may not have had a tab when extensions were loaded. Kick the load
+  // off now; the view does not wait for it, so the very first page in a freshly opened isolated
+  // space can render before its content blocker is in place.
+  if (!tab.isPrivate) {
+    const space = state.spaces.find(sp => sp.id === tab.spaceId);
+    if (space && space.isolated) {
+      extLoaderFor(currentProfileId).ensureSpaceLoaded(space)
+        .catch(err => logError("extensions.loadSpace", err));
+    }
+  }
   const v = new WebContentsView({
     webPreferences: {
       partition: getPartition(tab.spaceId, tab.isPrivate, tab.id, currentProfileId),
@@ -2493,6 +2505,8 @@ function closeTab(id, closedReason = "manual") {
     views.delete(id); attachedSet.delete(id); insertedScrollbarKeys.delete(id); insertedCustomCssKeys.delete(id); previewCustomCssKeys.delete(id); if (activeCtx?.trackingTracker) activeCtx.trackingTracker.clearTab(id); if (activeCtx?.consoleLogs) activeCtx.consoleLogs.delete(id);
   }
   state.tabs.splice(idx, 1);
+  // Issue #50 R5: if that was the space last tab, let the next one load its extensions again.
+  forgetEmptyExtensionSpaces();
   if (tab.isPrivate && !state.tabs.some(t => t.isPrivate) && privatePartition) {
     closeGlance();
     const oldPartition = privatePartition; privatePartition = null;
@@ -2972,11 +2986,48 @@ async function unloadExtensionFromSession(ses, extId) {
 
 function isolatedExtensionSessions() {
   const prefix = "persist:argon-p-" + sanitizeProfileId(currentProfileId) + "-space-";
+  // Issue #50 R5: only spaces that actually have a tab. An isolated workspace nobody has
+  // opened was loading every extension into a session with nothing in it.
   return [...new Set([
-    ...state.spaces.filter(sp => sp.isolated).map(sp => session.fromPartition(prefix + sp.id)),
+    ...extSessions.spacesNeedingExtensions({ spaces: state.spaces, tabs: state.tabs })
+      .map(sp => session.fromPartition(prefix + sp.id)),
     ...Array.from(views.values()).filter(v => !v.webContents.isDestroyed())
       .map(v => v.webContents.session).filter(ses => ses.isPersistent())
   ])].filter(ses => ses !== session.fromPartition("persist:argon-p-" + sanitizeProfileId(currentProfileId) + "-shared"));
+}
+
+// Issue #50 R5: an isolated space's extensions are loaded the first time it has a tab. One
+// loader per profile, because the partition name contains the profile id.
+const extLoaders = new Map();
+function extLoaderFor(profileId) {
+  const key = sanitizeProfileId(profileId);
+  let loader = extLoaders.get(key);
+  if (!loader) {
+    loader = extSessions.createLazyLoader({
+      profileId: key,
+      loadInto: async (partition) => {
+        const ses = session.fromPartition(partition);
+        configureSession(ses, false);
+        for (const dir of state.extensionPaths) {
+          const meta = Object.values(state.extensionMeta).find(x => x.path === dir);
+          if (meta && meta.enabled === false) continue;
+          await loadExtensionIntoSession(ses, dir);
+        }
+      }
+    });
+    extLoaders.set(key, loader);
+  }
+  return loader;
+}
+
+// A space whose last tab is gone may have its session torn down, so the next tab must load
+// again rather than trust a stale "already done".
+function forgetEmptyExtensionSpaces() {
+  const occupied = new Set(state.tabs.map(t => t.spaceId));
+  const loader = extLoaderFor(currentProfileId);
+  for (const sp of state.spaces) {
+    if (sp.isolated && !occupied.has(sp.id)) loader.forgetSpace(sp.id);
+  }
 }
 
 const { attachExtensionHost } = require("./services/chrome-extension-host");

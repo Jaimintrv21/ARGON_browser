@@ -9,6 +9,7 @@
 [![Electron](https://img.shields.io/badge/Electron-35-47848F?style=for-the-badge&logo=electron&logoColor=white)](#-architecture)
 [![Node](https://img.shields.io/badge/Node.js-20+-339933?style=for-the-badge&logo=nodedotjs&logoColor=white)](#-run-from-source)
 [![License](https://img.shields.io/badge/license-MIT-000000?style=for-the-badge&labelColor=1a1a1a)](#-license)
+[![Support](https://img.shields.io/badge/Buy_Me_a_Coffee-support-000000?style=for-the-badge&logo=buymeacoffee&logoColor=white&labelColor=1a1a1a)](https://buymeacoffee.com/jaimintrv)
 [![Stars](https://img.shields.io/github/stars/Jaimintrv21/ARGON_browser?style=for-the-badge&logo=github&color=000000&labelColor=1a1a1a)](https://github.com/Jaimintrv21/ARGON_browser/stargazers)
 
 <br/>
@@ -287,6 +288,12 @@ Argon is young and there is plenty to build. Pick something from the [open issue
 3. Open a pull request
 
 Found a security problem? Please report it privately as described in the [security policy](SECURITY.md) instead of posting details in a public issue.
+
+## ☕ Support Argon
+
+Argon is free and open source. If you find it useful, you can [buy me a coffee](https://buymeacoffee.com/jaimintrv) to support its development.
+
+<img src="assets/readme/divider.svg" width="100%" alt="" />
 
 ## ⭐ Star history
 

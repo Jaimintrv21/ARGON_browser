@@ -159,10 +159,19 @@ test("F2 choose or create a profile before onboarding preferences", () => {
   assert(ui.includes("Choose your profile") && host.includes("argon:setupProfile") && host.includes("&& state.settings.onboarded"));
 });
 
-test("F10 report the packaged 0.9.6 version and document feedback checks", () => {
+test("F10 report the packaged version and document feedback checks", () => {
   const read = f => fs.readFileSync(path.join(ROOT, f), "utf8");
   const ui = read("src/chrome.js"), css = read("src/chrome.css"), host = read("src/main.js");
-  assert(read("package.json").includes('"version": "0.9.6"') && !ui.includes("0.9.5 preview") && host.includes("app.getVersion()") && ui.includes("window.argon.appVersion"));
+  // This used to pin the literal "version": "0.9.6", so every release bump failed it for no
+  // reason. The invariant worth keeping is that the app reports its *packaged* version through
+  // app.getVersion() and window.argon.appVersion rather than a string typed into the UI, so the
+  // version is read from the manifest and the UI is checked for hardcoded ones instead.
+  const version = JSON.parse(read("package.json")).version;
+  assert(/^\d+\.\d+\.\d+(-[\w.]+)?$/.test(version), "package.json version must be semver: " + version);
+  assert(!new RegExp('["\'`]' + version.replace(/\./g, "\\.") + '["\'`]').test(ui),
+    "chrome.js hardcodes the version " + version + " instead of reading window.argon.appVersion");
+  assert(!/\d+\.\d+\.\d+ preview/.test(ui), "chrome.js carries a stale preview version string");
+  assert(host.includes("app.getVersion()") && ui.includes("window.argon.appVersion"));
 });
 
 console.log(`\nResults: ${passed} passed, ${failed} failed.\n`);

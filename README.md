@@ -441,7 +441,7 @@ Released under the **MIT License** — see [`LICENSE`](LICENSE). Bundled icons a
 
 <div align="center">
 
-**Built by [@Jaimintrv21](https://github.com/Jaimintrv21)**
+**Built by [@Jaimintrv21](https://github.com/Jaimintrv21) , [@Yatharth-Patel2005](https://github.com/Yatharth-Patel2005) , [@shreya-2543](https://github.com/shreya-2543)**
 
 *If Argon saves you RAM, drop a ⭐*
 

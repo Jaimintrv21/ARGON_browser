@@ -41,7 +41,14 @@ const ALLOWED = [
   "assets/favicon.ico",
   "assets/argon-favicon.svg"
 ];
-const extra = packed.filter(f => !ALLOWED.includes(f) && !f.startsWith("assets/fonts/"));
+// assets/filters/*.txt are the ad-blocking rule lists. They are admitted here only because
+// the app genuinely reads them at runtime; the check below fails if that loader ever goes
+// away, so this stays an allow-list of loaded files rather than a hole in one.
+const filterLoader = fs.readFileSync(path.join(root, "src", "services", "adblock-engine.js"), "utf8");
+assert.ok(/assets["\s,]+.{0,4}filters/.test(filterLoader),
+  "assets/filters is allow-listed because adblock-engine.js reads it; it no longer does");
+const loaded = (f) => ALLOWED.includes(f) || f.startsWith("assets/fonts/") || /^assets\/filters\/[\w.-]+\.txt$/.test(f);
+const extra = packed.filter(f => !loaded(f));
 assert.deepStrictEqual(extra, [], "the installer would ship files the app never loads: " + extra.join(", "));
 
 // Nothing documentation-only may sit in assets/ at all, or the next broad glob ships it again.
@@ -51,7 +58,7 @@ assert.deepStrictEqual(docsOnly, [],
   "documentation art must live under docs/, not assets/: " + docsOnly.join(", "));
 
 // Every file left in assets/ must be one the app loads, so the folder itself is the allow-list.
-const stray = assetFiles.filter(f => !ALLOWED.includes(f) && !f.startsWith("assets/fonts/"));
+const stray = assetFiles.filter(f => !loaded(f));
 assert.deepStrictEqual(stray, [], "assets/ must hold only what the app loads, found: " + stray.join(", "));
 
 // The icon fonts dominate the install, so the figure is recorded rather than guessed at.

@@ -25,10 +25,10 @@ const TARGET = 1500;
 // third-party cookie control #73 asks for, which is the trade the combined cap exists to allow.
 // Both caps are set to the new counts, so the gate is tighter than it was in every direction.
 const CAP = {
-  "src/main.js": 5114,
-  "src/chrome.js": 4569
+  "src/main.js": 5047,
+  "src/chrome.js": 4561
 };
-const CAP_TOTAL = 9683;
+const CAP_TOTAL = 9608;
 
 const report = [];
 for (const [rel, cap] of Object.entries(CAP)) {

@@ -1,8 +1,9 @@
 # Argon Browser `v0.9.7` — the hardening release
 
-Twenty-two issues closed since `v0.9.6`, plus #72, #73 and #74 landing with it: security fixes, a
-real memory baseline, extensions that actually install, and a repository that can now prove its
-own claims. This is the first build to publish checksums.
+Twenty-two issues closed since `v0.9.6`, plus #72, #73 and #74 landing with it. Ad blocking is
+now part of the browser rather than an extension, nothing is installed on your behalf any more,
+and the packaged build actually opens — the previous one did not. This is the first build to
+publish checksums.
 
 > **Windows will warn you about this installer.** It is not code-signed yet — SmartScreen will say
 > "unknown publisher". That is expected, not a sign of tampering. Verify the SHA-256 below, and read
@@ -28,6 +29,72 @@ only the `SHA256SUMS.txt` published *with* this release is authoritative — a h
 else's local build will differ.)
 
 ---
+
+## Ad blocking
+
+- **Ad and tracker blocking now runs on [Brave's adblock-rust](https://github.com/brave/adblock-rust)**,
+  compiled into the browser as a native addon, reading EasyList and EasyPrivacy. 143,002 rules,
+  loaded in about 205 ms at startup. There is no extension to install and none to disable.
+- **It blocks far more than the old blocker did.** Of 503 ad hosts sampled from the lists'
+  own rules, the shipped lists block 503; the hostname corpus Argon used before blocks 2. The
+  lists ship with the app and are read from disk — Argon does not download filter lists at
+  runtime, so a machine that is offline on first run is still protected.
+- **It cannot block less than before.** The built-in hostname lists still run first and keep the
+  last word on everything they already caught; the engine is consulted only for requests they let
+  through. Adopting it could only add coverage.
+- **It cannot take the browser down.** If the addon is missing for a platform, Argon falls back
+  to the hostname lists instead of failing every request.
+- Those fallback lists were measured against a fixed 1,000-request corpus
+  (`npm run bench:adblock`): 3.2 µs median per request, 100% of expected blocks caught and no
+  false positives. The benchmark found two ad hosts missing — `2mdn.net` and `everesttech.net` —
+  which are now blocked. (#50, #71)
+
+## Extensions
+
+- **Argon no longer installs extensions on your behalf.** It used to download four from the
+  Chrome Web Store on first launch — uBlock Origin Lite, Bitwarden, KeePassXC-Browser and a
+  proprietary "Free VPN for Chrome — VPN Proxy VeePN". Blocking is native now, so a blocker
+  extension is redundant, and shipping a closed-source VPN nobody asked for is not a default a
+  browser should pick for you.
+- **That also fixes the dead dock.** The downloads ran at startup, so an offline machine got a
+  dock of entries that could not work — "Installing KeePassXC-Browser (0/4)" and rows that never
+  responded. The dock now shows five things that do something.
+- Installing an extension yourself — Web Store URL, ID, or a local `.crx` — is unchanged, and
+  extension pages get the real `chrome.*` APIs rather than a partial shim. Popup failures offer
+  a retry. (#41)
+
+## Fixes from the 0.9.7 bug report
+
+- **Extensions can be installed again.** Every install failed with "Dangerous zip: symlink
+  entry blocked". The archive check read a file's permission bits where it meant to read its
+  type, so any file with ordinary 0644 permissions was mistaken for a symbolic link — and a
+  real symbolic link, which it existed to stop, went through. Both directions are now covered
+  by tests that were confirmed to fail against the old code.
+- **Choosing a profile icon no longer closes the dialog.** Opening the icon picker from Create
+  Profile dismissed the dialog behind it, so the icon landed nowhere and no profile was made.
+  The picker now returns to the dialog it came from, with what you had typed still there.
+- **Icons are visible on Liquid Glass.** The legibility fix in this release was a text shadow,
+  and icons are drawn as shapes rather than text, so it never reached them. They were also
+  using a muted grey that vanished over a bright wallpaper.
+- **The protection "Custom" button does something now.** It was pressable and revealed nothing,
+  because it is not a choice — it is where you end up after changing any switch below it. It
+  reads "Your settings" and appears only when it applies.
+- **Settings speak plainly.** "Strips Cookie / Set-Cookie headers on cross-site subresource
+  requests" is now "Stops other companies setting cookies to follow you from site to site",
+  and so on through the privacy page. An "Engine Compatibility Notes (Electron 35)" section
+  listing Chrome API names has been removed from Extensions; so has the offer to install
+  uBlock Origin Lite, which would have run a second blocker alongside the built-in one. The
+  Electron version it quoted was wrong as well — Argon runs 45.
+
+## Interface fixes
+
+- **The window buttons say what they do.** Minimize, maximize and close were three bare coloured
+  dots with no marks on them. Each now carries its glyph, and hovering shows the full hit area.
+- **Text stays readable on Liquid Glass.** The legibility guard was a single weak shadow, and it
+  was only applied to the sidebar — the top bar, tab strip, cards and modals had none, so text
+  vanished against a wallpaper. It is now a proper halo across the whole interface.
+- **Tab URLs are no longer clipped.** The second line of a tab used a line box shorter than the
+  font's own descent, so `argon://newtab` rendered with the g sliced in half.
 
 ## Security and privacy
 
@@ -71,22 +138,13 @@ Argon is for people who keep too many tabs open, so this got measured rather tha
 Measured on Windows 11: a cold start is **129 MB private / 271 MB working set across 4 processes**;
 five tabs plus extensions is **251 / 659 across 9**, falling back to 135 MB after closing them.
 
-## Extensions
-
-- **Chrome Web Store extensions install and run reliably**, with the real `chrome.*` APIs available
-  to extension pages instead of a partial shim. Popup failures offer a retry. (#41)
-- **Ad blocking has one owner.** The built-in blocker was measured against a fixed 1,000-request
-  corpus (`npm run bench:adblock`): 0.03 ms to load, 3.2 µs median per request, 100% of expected
-  blocks caught and no false positives. The benchmark found two ad hosts missing — `2mdn.net` and
-  `everesttech.net` — which are now blocked. (#50, #71)
-
-## Interface
+## Interface, from the issue backlog
 
 - **The 72px compact rail is usable.** Buttons are centred, the rail scrolls on short displays, and
   it no longer breaks at small window sizes. (#40)
 - **One source of truth for the sidebar**, so mode and width behave the same in all three
   variants instead of drifting apart. (#38)
-- **Round window controls** in a reserved title strip, as one component. (#39)
+- **Window controls** in a reserved title strip, as one component (#39), now with a glyph on each.
 - **Onboarding is a full-window stage** that fades into the real UI. (#45)
 
 ## Under the hood
@@ -138,75 +196,10 @@ Stated plainly, because a release note that only lists wins is not worth reading
 
 ## Verified for this release
 
-- `npm test` — 74 of 74 test files pass
+- `npm test` — 80 of 80 test files pass
 - `npm run lint:tokens` — 0 violations
 - `npm run test:integration` — 14 checks against the real app on Windows 11
+- `npm run smoke:packaged` — the built `.exe` is launched and its window checked for real content
 - `npm run mem:bench` — no regression against the 0.9.6 baseline
-
----
-# 0.9.6 — feedback build, Windows verification pending
-
-- F1. Saved extensions load concurrently. Popup failures offer a retry.
-- F2. Choose or create a profile before setting preferences.
-- F3. Align the sidebar wallpaper to the active display and sample the tint.
-- F4. Fix Translucent at 100% transparency and 10px blur with readability protection.
-- F5. Center compact rail buttons and allow scrolling on short displays.
-- F6. Use a narrower sidebar for icons or monograms. Retain the full width preference.
-- F7. Check for signed built-in updates on startup and daily, with an opt-out.
-- F8. Keep Settings, uBlock and Bitwarden pinned.
-- F9. Separate PDF modes and check sparse image pages for repeated watermarks before OCR.
-
-# Argon Browser `v0.9.4` — Glass Defaults, Rounded Side Panel, 3x3 Dock & Tab URL Bar
-
-## What's Changed in `v0.9.4`
-1. **Customization & Glass Defaults:**
-   * Removed the **Glass Backdrop Source** selector; glass modes always use the PC wallpaper (`ambientBackdrop: "pc-wallpaper"`).
-   * Removed **Background Blur** and **Edge Refraction** controls from **Settings** and **Customize Dock**, fixing Liquid Glass blur at `0px` and refraction at `100%` (with automatic fallback to no refraction when unsupported or dark).
-   * Set **Clean Translucent** defaults to `100%` transparency and `10px` frost/blur radius (`25` on the `0–100` frost scale, mapping to `0–40px`), keeping the readability guard enabled.
-   * Added one-time settings migration (`v094GlassDefaultsMigrated`), updated defaults, onboarding, and **Reset to Default**, and kept the three modes (**Liquid Glass**, **Clean Translucent**, **Solid Color**).
-2. **Side Panel Outer Corners:**
-   * Added `border-radius: 24px` outer corners to `.chrome` on both left and right sidebar positions with transparent outer corners so no square background shows behind them.
-3. **Side Panel Dock (`3x3` Grid):**
-   * Set `.foot-dock` to a fixed `3x3` grid (`repeat(3, 1fr)`, up to `9` buttons including pinned extensions, with the `9th` slot becoming `"More"` when overflowing), while keeping the collapsed icon rail as a single column (`1fr`).
-4. **Active Tab URL Subtitle & Inline Editor:**
-   * Rendered the active tab's URL under its title truncated with an ellipsis (`text-overflow: ellipsis`), updating across navigations including in-page navigations, with double-click editing (`Enter` navigates, `Escape` or `blur` cancels).
-5. **Favicon, `.exe` Icon & Split View Fixes:**
-   * Cleared stale favicons on cross-origin navigation and ensured a fallback globe renders whenever a site favicon is absent or fails to load.
-   * Verified `build.win.icon`, `256x256` entry in `assets/icon.ico`, `BrowserWindow` icon, and NSIS installer/shortcut config.
-   * Updated `toggleSplit()` so triggering Split View when an internal tab (`argon://newtab` / `argon://settings`) is active activates/creates a web tab before opening the split peer.
-
----
-
-# Argon Browser `v0.9.3` — Bug Fixes & Onyx Glass Tokens
-
-## What's Fixed in `v0.9.3`
-* **Bug 1 (`src/main.js`):** Moved `systemWallpaper`, `preinstallStatus` (from `currentPreinstallStatus`), and `lastPdfDownload` out of `buildPersistPayload()` and into `publicState()`.
-* **Bug 2 (`src/design-system/tokens.css`, `src/chrome.css`, `src/chrome.html`, `src/chrome.js`):**
-  * Bound `--glass-*` tokens with exact supplied **Onyx** values for Dark + Liquid Glass (`blur: 26px`, `sat: 140%`, `tint: #0a0c14`, `opacity: 0.55`, `radius: 24px`, `highlight: 0.24`, `border: 0.14`, `shadow: 0.36`, `text: #ffffff`, `sheen: 0.55`).
-  * Left **Clear** (Light + Liquid Glass) and **Frosted** (Clean Translucent) bound to existing v0.9.2 tokens (preset values not supplied — listed as open).
-  * Converted blur sliders to real pixels (`0–40px`), clamped Edge Refraction to `0–100%` and hid it where `backdrop-filter: url(#liquid-glass)` is unsupported, added `-webkit-backdrop-filter` and `@supports` / `prefers-reduced-transparency` / `prefers-contrast: more` fallbacks, synced `data-sidebar-style`, and standardized the three sidebar mode labels to `Liquid Glass`, `Clean Translucent`, and `Solid Color`.
-* **Bug 5 (`src/chrome.js`, `src/main.js`):** Deduplicated `dockItems` and installed extensions by `id`/`storeId`, labeled VeePN `"VeePN"` instead of `"VPN"`, and unlocked the **Customize Dock** checkbox so users can hide it while keeping it reachable from **Settings → Layout → Customize Dock & Sidebar Style**.
-* **Bug 6 (`src/main.js`, `src/chrome.js`):** Replaced `Number(S.cardPadding) ?? 8` (and `cornerRadius` in `applySettings()`) with `Number.isFinite(...)` clamping so `NaN` falls back cleanly to `8` / `14`, and applied `setBorderRadius()` on native `WebContentsView`s (`0` in fullscreen).
-* **Bug 7 (`src/chrome.js`, `src/chrome.css`):** Throttled sidebar resizing with `requestAnimationFrame`, set `data-resizing="true"` to disable width transitions during drag, and detached native `WebContentsView`s via `setOverlayOpen(true)` on drag start and restored them via `setOverlayOpen(false)` on `mouseup` and `window` `blur`.
-* **Bug 8 (`src/main.js`, `src/chrome.js`, `src/chrome.html`):** Cleared stale favicons on cross-origin `did-navigate`, guaranteed the active unpinned tab stays included in `spaceTabs`, and simplified the `TABS` header (removed `#tabCountBadge` and `#tabsAddBtn`; `#newTabRow` remains below the list).
-* **Bug 9 (`src/main.js`, `src/services/tracking-protection.js`, `src/chrome.js`):** Removed `jnn-pa.googleapis.com` from `AD_TRACKER_HOSTS`, added `isSameVendorEcosystem()` (keeping cookies for Google/YouTube sibling domains while explicitly excluding ad/tracker hosts like `doubleclick.net`, `googlesyndication.com`, `adservice.google.com`, `imasdk.googleapis.com`, and `ads.*` prefixes), and renamed the Shield modal pause action to one-click **Allow this site**.
-
----
-
-# Argon Browser `v0.9.2` — Seamless Frame, 0% Blur Liquid Glass / 30% Translucent & Photo/GIF Profiles
-
-## What's Fixed in `v0.9.2`
-1. **Seamless Browser Frame & Sidebar Borders (`src/chrome.css`, `src/design-system/tokens.css`, `src/main.js`):**
-   * Wrapped `.app-root` in a unified rounded outer browser frame (`border-radius: 14px`, `1px solid var(--frame-border)`, `overflow: hidden`; drops cleanly when maximized or fullscreen via `isMaximized` state).
-   * Removed the awkward standalone `10px` black gap strip above `.shell` (`topBarH = 0` in sidebar mode) so the sidebar and page frame sit flush at the exact same top & bottom baseline while preserving dragging across `.win-bar`, empty sidebar gaps, `.tabs-head`, `.ext-dock-label`, and Compact Rail grip.
-   * Softened harsh bright white sub-card borders inside `.chrome` (`--sidebar-card-border` subtle hairline, reduced `::before` specular opacity to `0.42`) so the sidebar reads as one cohesive part of the browser.
-   * Upgraded `.foot-dock` to a compact `4`-column uniform grid (`min-height: 40px`, `20px` icons) so built-in + installed extensions stay compact without crowding `TABS`.
-   * Fixed horizontal clipping inside **Settings → Customization → Glass Backdrop Source** (wrapping `.ds-seg` + concise labels `PC Wall`, `OS Blur`, `Ambient`, `New Tab`, `Color`, `Image`, `Test RGB`, `Bright`, `Dark`) and eliminated overlapping hover tooltips on full-width tab rows.
-2. **Real Liquid Glass (`0%` Blur) & Translucent (`30%` Blur) Over Your PC Wallpaper (`src/main.js`, `src/chrome.html`, `src/chrome.css`, `src/chrome.js`):**
-   * Replaced giant CSS `background-image: url("data:...")` and opaque `#0C0E11` fallback fill with a real `<img id="ambientWallImg">` inside transparent `#ambientBackdrop`, backed by `nativeImage.resize({ width: 1920 }).toJPEG(88)` for fast, reliable Windows `TranscodedWallpaper` decoding (with automatic `onerror` fallback to live OS Acrylic).
-   * Removed `<feGaussianBlur stdDeviation="0.4"/>` from `#liquid-glass` and defaulted **`lgBlur: 0%` (`0px`)** and **`lgLensStrength: 0%`** (experimental toggle avoids Windows Acrylic GPU blackouts), delivering crisp crystal-clear **Liquid Glass**.
-   * Set **Translucent** defaults to **`translucentFrost: 30%` (`12px` gentle frost blur, 0–40px range)** and **`translucentTransparency: 65%` (`alpha 0.35`)**.
-   * Added vivid non-purple preview colors on **Settings → Sidebar Style** cards so `Liquid Glass`, `Translucent`, and `Solid Color` clearly contrast.
-3. **Profile Photo / Animated GIF Avatars & Inline Profiles Switcher (`src/main.js`, `src/preload-chrome.js`, `src/chrome.html`, `src/chrome.js`):**
-   * Added `argon:pickProfileAvatar` (`PNG`, `JPG`, `JPEG`, `WebP`, animated `GIF`, `SVG`, max 5 MB) with live circular preview & `Remove` button in **Create / Edit Profile** (`#profileBack`).
-   * Replaced the `"Ready to browse"` status-note row inside Section 2 with **`#profileListRow`**: shows a clean **`+ Create profile`** button for new users (single default profile), or **all profiles** as clickable avatar + name pills (click to switch, right-click to edit photo/GIF, open in new window, or delete, plus `+` button).
+- The adblock-rust addon was confirmed loading and blocking inside Electron, and the interface
+  fixes were confirmed against a running build, before and after

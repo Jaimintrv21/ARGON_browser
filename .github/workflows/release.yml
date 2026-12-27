@@ -21,6 +21,12 @@ jobs:
         with:
           node-version: 20
 
+      # adblock-rs compiles Brave's adblock-rust from source on install, so the release build
+      # needs a Rust toolchain. Pinned here so a runner image change cannot silently ship a
+      # build that fell back to the hostname lists.
+      - name: Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
       - name: Install dependencies
         # Issue #74: npm ci installs exactly what package-lock.json pins, so two builds of the
         # same tag ship the same dependencies. npm install can quietly resolve something new.

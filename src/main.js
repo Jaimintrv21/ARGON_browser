@@ -27,10 +27,15 @@ const { createPageConfigCache } = require("./lib/page-config-cache");
 // Issue #52 R7/R9: one sleep policy, and pressure judged from Argon own footprint as well as
 // from free system RAM.
 const memoryPressure = require("./lib/memory-pressure");
+const zipSafety = require("./lib/zip-safety");
 // Issue #50 R5: an isolated space gets its extensions when it first has a tab, not at startup.
 const extSessions = require("./lib/extension-sessions");
 const { createTabLifecycle } = require("./main/tab-lifecycle");
 const { isInsideDir } = require("./main/paths");
+// Refused IP ranges and permission decisions live in their own modules so they can be
+// tested by address and by answer, not by grepping this file for their names.
+const { isBlockedIP } = require("./lib/ssrf-guard");
+const permPolicy = require("./lib/permission-policy");
 // Issue #73: sign-in endpoints need their cookies and matching identity headers. The exception
 // is per endpoint, never per host, so a tracking pixel on a provider host is still stripped.
 const ssoPolicy = require("./lib/sso-policy");
@@ -176,18 +181,6 @@ function readSystemWallpaperDataUrl(force = false) {
   return "";
 }
 
-function resolveBundledExtDir(extId) {
-  const candidates = [
-    process.resourcesPath ? path.join(process.resourcesPath, "app.asar.unpacked", "bundled-extensions", extId) : "",
-    process.resourcesPath ? path.join(process.resourcesPath, "bundled-extensions", extId) : "",
-    path.join(__dirname, "..", "bundled-extensions", extId)
-  ].filter(Boolean);
-  for (const p of candidates) {
-    try { if (fs.existsSync(path.join(p, "manifest.json"))) return p; } catch (e) {}
-  }
-  return "";
-}
-
 let appTray = null;
 function ensureSystemTray() {
   if (appTray) return;
@@ -287,7 +280,7 @@ const DEFAULT_SETTINGS = {
   sidebarSide: "left",
   autoUpdateExtensions: true,
   sidebarWidth: EXPANDED_DEFAULT,
-  dockItems: ["ublock", "dock", "split", "bitwarden", "customize", "settings"],
+  dockItems: ["dock", "split", "extensions", "customize", "settings"], // must match DEFAULT_DOCK_ITEMS in chrome.js
   extraDockOpen: false,
   sidebarAutoHide: false,
   roundedCard: true,
@@ -1290,21 +1283,6 @@ function applyWindowMaterial() {
 /* ── SEC-08: SSRF guard ───────────────────────────────────── */
 const MAX_RESPONSE_BYTES = 1_048_576; // 1 MB: feeds and suggestion replies
 
-// Loopback, private, link-local/metadata, CGNAT, multicast and reserved ranges.
-// BlockList also applies the IPv4 rules to IPv4-mapped IPv6 addresses.
-const BLOCKED_ADDRESSES = new net.BlockList();
-for (const [range, bits] of [["0.0.0.0", 8], ["10.0.0.0", 8], ["100.64.0.0", 10], ["127.0.0.0", 8],
-  ["169.254.0.0", 16], ["172.16.0.0", 12], ["192.168.0.0", 16], ["224.0.0.0", 4], ["240.0.0.0", 4]]) {
-  BLOCKED_ADDRESSES.addSubnet(range, bits, "ipv4");
-}
-for (const [range, bits] of [["::", 128], ["::1", 128], ["fc00::", 7], ["fe80::", 10], ["ff00::", 8]]) {
-  BLOCKED_ADDRESSES.addSubnet(range, bits, "ipv6");
-}
-
-function isBlockedIP(ip) {
-  const family = net.isIP(String(ip || ""));
-  return !family || BLOCKED_ADDRESSES.check(ip, family === 6 ? "ipv6" : "ipv4");
-}
 
 // Same contract as dns.lookup (including { all: true }), but refuses non-public answers.
 function safeLookup(hostname, options, cb) {
@@ -1425,9 +1403,8 @@ function extractCrxOrZip(buf, destDir) {
     const name = z.subarray(cdOffset + 46, cdOffset + 46 + nameLen).toString("utf8");
     cdOffset += 46 + nameLen + extraLen + commentLen;
 
-    // Reject symlink-flag entries (Unix symlink: upper byte of externalAttr has 0xa0)
-    const isSymlink = ((externalAttr >> 16) & 0xf0) === 0xa0;
-    if (isSymlink) throw new Error(`Dangerous zip: symlink entry blocked — ${name}`);
+    // Reject symlinks; file type is mode & 0xF000. Why that mask: src/lib/zip-safety.js.
+    if (zipSafety.isSymlinkMode(externalAttr)) throw new Error(`Dangerous zip: symlink entry blocked — ${name}`);
 
     const safeName = name.replace(/\\/g, "/").replace(/^\/+/, "");
 
@@ -1534,17 +1511,9 @@ function configureSession(ses, isPrivate = false) {
     }
   );
 
-  // SEC-05: Permission sets — default-deny with explicit allow/prompt categories
-  const PROMPT_PERMISSIONS = new Set([
-    "media", "geolocation", "notifications", "clipboard-read",
-    "display-capture", "midi", "midi-sysex", "camera", "microphone"
-  ]);
-  const AUTO_ALLOW_PERMISSIONS = new Set([
-    "fullscreen", "pointerLock", "clipboard-sanitized-write", "window-management"
-  ]);
-  const DEVICE_PERMISSIONS = new Set([
-    "hid", "serial", "usb", "bluetooth"
-  ]);
+  // SEC-05: which permissions ask, which are granted, which are refused, and in what order,
+  // all live in src/lib/permission-policy.js where tests/permission-policy.test.js checks the
+  // answers rather than the spelling. This handler does the Electron work around them.
 
   ses.setPermissionRequestHandler((wc, perm, cb, details) => {
     const ctx = contextForWebContents(wc);
@@ -1558,40 +1527,22 @@ function configureSession(ses, isPrivate = false) {
       cb = granted => { if (granted) tab.mediaActive = true; reply(granted); };
     }
 
-    // 1. Notifications blocked by user setting
-    if (perm === "notifications" && blockNotif) return cb(false);
-
-    // 2. Auto-allow low-risk permissions
-    if (AUTO_ALLOW_PERMISSIONS.has(perm)) return cb(true);
-
-    // 3. Deny device permissions (HID/serial/USB/Bluetooth) unless granted by chooser
-    if (DEVICE_PERMISSIONS.has(perm)) return cb(false);
-
-    // 4. Determine requesting origin for per-origin decisions
     const requestingUrl = (details && details.requestingUrl) || (wc && wc.getURL ? wc.getURL() : "");
     let origin = "";
     try { origin = new URL(requestingUrl).origin; } catch {}
-    if (!origin || origin === "null") return cb(false);
-
-    // 5. Cross-origin iframe check: if request is NOT from main frame, deny
-    const isMainFrame = details ? details.isMainFrame !== false : true;
-    if (!isMainFrame) {
-      // Sub-frame requests from a different origin are denied
-      const topUrl = wc && wc.getURL ? wc.getURL() : "";
-      let topOrigin = "";
-      try { topOrigin = new URL(topUrl).origin; } catch {}
-      if (origin !== topOrigin) return cb(false);
-    }
-
-    // 6. Check if permission needs prompting
-    if (!PROMPT_PERMISSIONS.has(perm)) return cb(false); // Unknown permission: default deny
-
-    // 7. Check stored per-origin decisions (skip for private tabs)
+    const topUrl = wc && wc.getURL ? wc.getURL() : "";
+    let topOrigin = "";
+    try { topOrigin = new URL(topUrl).origin; } catch {}
     if (!st.permissionDecisions) st.permissionDecisions = {};
-    const isPrivateTab = tab && tab.isPrivate;
-    if (!isPrivateTab && st.permissionDecisions[origin] && st.permissionDecisions[origin][perm] !== undefined) {
-      return cb(st.permissionDecisions[origin][perm]);
-    }
+    const isPrivateTab = !!(tab && tab.isPrivate);
+    const verdict = permPolicy.decidePermission({
+      permission: perm, origin, topOrigin,
+      isMainFrame: details ? details.isMainFrame !== false : true,
+      isPrivateTab, blockNotifications: blockNotif,
+      storedDecisions: st.permissionDecisions
+    });
+    if (verdict === "allow") return cb(true);
+    if (verdict === "deny") return cb(false);
 
     // 8. Show permission prompt in privileged UI (dialog.showMessageBox)
     const permLabels = {
@@ -1625,21 +1576,19 @@ function configureSession(ses, isPrivate = false) {
 
   // SEC-05: Permission check handler in main.js — default-deny, consistent with request handler
   ses.setPermissionCheckHandler((wc, permission, requestingOrigin) => {
-    // Auto-allow low-risk permissions
-    if (AUTO_ALLOW_PERMISSIONS.has(permission)) return true;
-    // Deny device permissions unless explicitly granted
-    if (DEVICE_PERMISSIONS.has(permission)) return false;
-    // For prompted permissions, check stored decisions
-    if (PROMPT_PERMISSIONS.has(permission)) {
-      const ctx = wc ? contextForWebContents(wc) : null;
-      const st = ctx ? ctx.state : state;
-      if (!st.permissionDecisions) return false;
-      let origin = "";
-      try { origin = new URL(requestingOrigin).origin; } catch {}
-      if (!origin || origin === "null") return false;
-      const {tab} = wc ? findTabAndContextByWcId(wc.id) : { tab: null };
-      if (tab && tab.isPrivate) return false; // Private tabs never have stored grants
-      return !!(st.permissionDecisions[origin] && st.permissionDecisions[origin][permission]);
+    const ctx = wc ? contextForWebContents(wc) : null;
+    const st = ctx ? ctx.state : state;
+    let origin = "";
+    try { origin = new URL(requestingOrigin).origin; } catch {}
+    const {tab: checkTab} = wc ? findTabAndContextByWcId(wc.id) : { tab: null };
+    if (permPolicy.PROMPT_PERMISSIONS.has(permission) ||
+        permPolicy.AUTO_ALLOW_PERMISSIONS.has(permission) ||
+        permPolicy.DEVICE_PERMISSIONS.has(permission)) {
+      return permPolicy.checkPermission({
+        permission, origin, isPrivateTab: !!(checkTab && checkTab.isPrivate),
+        blockNotifications: (ctx ? ctx.state : state).settings.blockNotifications,
+        storedDecisions: st.permissionDecisions
+      });
     }
     // Block notifications if setting is on
     if (permission === "notifications") {
@@ -1680,7 +1629,7 @@ function configureSession(ses, isPrivate = false) {
     if (policy.thirdPartyCookies && details.resourceType !== "mainFrame") {
       const ref = details.referrer || details.requestHeaders["Referer"] || details.requestHeaders["referer"] || "";
       if (trackingSvc.isCrossSiteRequest(details.url, ref) && !trackingSvc.isSameVendorEcosystem(details.url, ref)) {
-        const cls = trackingSvc.classifyRequest(details.url, st.customBlockedDomains, st.customFilterDomains, policy.fingerprinting);
+        const cls = trackingSvc.classifyRequest(details.url, st.customBlockedDomains, st.customFilterDomains, policy.fingerprinting, ref, details.resourceType);
         // Without this the strict preset strips the cookie a sign-in popup just set.
         const keepForSignIn = ssoPolicy.allowsThirdPartyCookie(details.url, ref, st.settings);
         if (!keepForSignIn && (cls.blocked || details.resourceType === "image" || details.resourceType === "ping" || policy.preset === "strict")) {
@@ -1723,7 +1672,7 @@ function configureSession(ses, isPrivate = false) {
     if (policy.trackers && details.resourceType !== "mainFrame" && !ssoPolicy.isBlockerExempt(details.url)) {
       const cls = trackingSvc.classifyRequest(details.url, st.customBlockedDomains,
         st.customFilterDomains,
-        policy.fingerprinting
+        policy.fingerprinting, details.referrer || "", details.resourceType
       );
       if (cls.blocked) {
         st.totalBlocked++;
@@ -3231,25 +3180,9 @@ function copyDirRecursive(src, dest) {
 
 // Issue #41: one extension's failure must not hide the others, and the dock must show
 // which one failed instead of an empty button.
+// Argon bundles no third-party extensions: nothing is shipped inside the installer and
+// nothing is fetched on the user's behalf. Anything installed here was asked for by hand.
 async function installOnePreinstalled(item) {
-  const bundledSrc = item.bundleable ? resolveBundledExtDir(item.id) : "";
-  if (bundledSrc) {
-    try {
-      const dest = path.join(EXT_DIR, item.id);
-      fs.mkdirSync(EXT_DIR, { recursive: true });
-      if (fs.existsSync(dest)) fs.rmSync(dest, { recursive: true, force: true });
-      copyDirRecursive(bundledSrc, dest);
-      const info = extMgr.inspectExtensionManifest(dest);
-      if (info.ok) {
-        const ses = session.fromPartition(`persist:argon-p-${sanitizeProfileId(currentProfileId)}-shared`);
-        const ext = await loadExtensionIntoSession(ses, dest);
-        if (!state.extensionPaths.includes(dest)) state.extensionPaths.push(dest);
-        state.extensionMeta[ext.id] = buildExtRecord(ext, dest, info, { id: ext.id, source: "bundled", storeId: item.id, pinnedToDock: true, enabled: true });
-        if (!state.settings.extDockOrder.includes(ext.id)) state.settings.extDockOrder.push(ext.id);
-        return { version: ext.version || "" };
-      }
-    } catch (e) { console.warn("Bundled extension failed", item.name, e.message); }
-  }
   const res = await installChromeStoreExtension(item.id);
   if (!res || !res.ok) throw new Error((res && res.error) || "Install did not finish");
   return { version: res.version || "" };
@@ -4807,13 +4740,12 @@ secureHandle("argon:lockArgonAuth", "ui", (e) => withContext(contextForEvent(e),
 secureHandle("argon:setTrackingPreset", "ui", (e, preset) => withContext(contextForEvent(e), () => {
   if (!["standard", "strict", "custom"].includes(preset)) return { ok: false };
   state.settings.trackingPreset = preset;
-  if (preset === "standard") {
-    Object.assign(state.settings, { adBlock: true, blockThirdPartyCookies: true, fingerprintingProtection: false, httpsFirst: true, privacyStrip: true });
-  } else if (preset === "strict") {
-    Object.assign(state.settings, { adBlock: true, blockThirdPartyCookies: true, fingerprintingProtection: true, httpsFirst: true, privacyStrip: true });
-  }
+  // The switch values a preset stands for were spelled out here as well as in
+  // tracking-protection.js. Two copies of the same table is how the page and the request path
+  // come to disagree, so there is one copy now and this asks for it.
+  if (preset !== "custom") Object.assign(state.settings, trackingSvc.settingsForPreset(preset));
   savePersisted(true); broadcastState(true);
-  toast(`Tracking Protection: ${preset}`);
+  toast(preset === "custom" ? "Protection: your settings" : `Protection: ${preset}`);
   return { ok: true };
 }));
 secureHandle("argon:setSitePrivacy", "ui", (e, host, patch) => withContext(contextForEvent(e), () => {

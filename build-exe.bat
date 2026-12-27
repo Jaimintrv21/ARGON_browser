@@ -17,7 +17,7 @@ if %errorlevel% neq 0 (
   exit /b 1
 )
 for /f "delims=" %%v in ('node -p "process.versions.node"') do set "NODEV=%%v"
-echo [1/7] Node v!NODEV!
+echo [1/6] Node v!NODEV!
 
 :: ---- Version must match, or the file name lies about what is inside -------
 for /f "delims=" %%v in ('node -p "require('./package.json').version"') do set "PKGV=%%v"
@@ -28,17 +28,17 @@ if not "!PKGV!"=="%EXPECTED_VERSION%" (
   pause
   exit /b 1
 )
-echo [2/7] Version !PKGV! matches
+echo [2/6] Version !PKGV! matches
 
 :: ---- Dependencies --------------------------------------------------------
 :: npm ci installs exactly what package-lock.json pins, so two builds of the
 :: same commit ship the same dependencies. Falls back to npm install only if
 :: there is no lock file to go from.
 if exist "package-lock.json" (
-  echo [3/7] Installing dependencies with npm ci...
+  echo [3/6] Installing dependencies with npm ci...
   call npm ci
 ) else (
-  echo [3/7] No package-lock.json found, falling back to npm install...
+  echo [3/6] No package-lock.json found, falling back to npm install...
   call npm install
 )
 if %errorlevel% neq 0 (
@@ -48,7 +48,7 @@ if %errorlevel% neq 0 (
 )
 
 :: ---- Icons and bundled extensions ----------------------------------------
-echo [4/7] Syncing icon font...
+echo [4/6] Syncing icon font...
 call npm run sync:icons
 if %errorlevel% neq 0 (
   echo [X] Icon sync failed. Nothing was built.
@@ -56,22 +56,13 @@ if %errorlevel% neq 0 (
   exit /b 1
 )
 
-echo [5/7] Fetching bundled extensions...
-call npm run fetch:extensions
-if %errorlevel% neq 0 (
-  echo [!] Extension fetch failed. The build can continue without them,
-  echo     but the installer will ship with no bundled extensions.
-  echo     Press Ctrl+C to stop, or any key to carry on.
-  pause >nul
-)
-
 :: ---- Gates ---------------------------------------------------------------
 :: A release must not be cut from a tree that fails its own tests. Pass
 :: SKIP_TESTS=1 only when you already ran them in this checkout.
 if "%SKIP_TESTS%"=="1" (
-  echo [6/7] SKIP_TESTS=1 - tests skipped, this build is unverified
+  echo [5/6] SKIP_TESTS=1 - tests skipped, this build is unverified
 ) else (
-  echo [6/7] Running tests and token lint...
+  echo [5/6] Running tests and token lint...
   call npm test
   if !errorlevel! neq 0 (
     echo.
@@ -83,7 +74,7 @@ if "%SKIP_TESTS%"=="1" (
 )
 
 :: ---- Build ---------------------------------------------------------------
-echo [7/7] Building Argon-Setup-%EXPECTED_VERSION%.exe...
+echo [6/6] Building Argon-Setup-%EXPECTED_VERSION%.exe...
 call npm run build:win
 if %errorlevel% neq 0 (
   echo [X] electron-builder failed. See the output above.

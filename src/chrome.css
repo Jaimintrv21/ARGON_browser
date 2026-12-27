@@ -324,6 +324,31 @@ body[data-layout="top"] .resizer { display: none !important; }
   transition: width var(--duration-base) var(--ease-standard),
               background-color var(--duration-fast) var(--ease-standard);
 }
+/* The legibility guard was set on .chrome alone, so only the sidebar got it. Everything else
+   drawn over the wallpaper - the top bar, the tab strip in the top layout, cards, menus, modals
+   and the new-tab surface - had none, which is why text went unreadable outside the sidebar.
+   Setting it on body lets it inherit to the whole chrome UI. It costs nothing in the Solid
+   material, where --sidebar-text-shadow resolves to none. Page content renders in its own
+   WebContentsView and is untouched. */
+body[data-glass="liquid"],
+body[data-glass="translucent"] {
+  text-shadow: var(--sidebar-text-shadow);
+}
+
+/* Icons are SVG painted with fill, so the text-shadow above does nothing for them: on a bright
+   wallpaper the muted secondary grey simply disappeared. Give them full contrast and a halo of
+   their own. */
+body[data-glass="liquid"] .icon-btn,
+body[data-glass="translucent"] .icon-btn {
+  color: var(--text-primary);
+}
+body[data-glass="liquid"] .mi,
+body[data-glass="translucent"] .mi,
+body[data-glass="liquid"] .ms,
+body[data-glass="translucent"] .ms {
+  filter: var(--sidebar-icon-shadow);
+}
+
 body[data-glass="liquid"] .chrome {
   background-image: linear-gradient(var(--desktop-tint,transparent),var(--desktop-tint,transparent));
   -webkit-backdrop-filter: blur(0px) saturate(var(--glass-sat, var(--sidebar-saturate)));
@@ -1527,20 +1552,6 @@ body[data-glass="liquid"] .sb-card {
   -webkit-backdrop-filter: none;
 }
 
-.ext-init-banner {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  padding: var(--space-1) var(--space-3);
-  border-radius: var(--radius-lg);
-  background: var(--sidebar-surface);
-  border: 1px solid var(--sidebar-border);
-  font-size: var(--text-11);
-  color: var(--sidebar-fg);
-  flex-shrink: 0;
-}
-.ext-init-banner[hidden] { display: none !important; }
 
 .pdf-dl-banner {
   display: flex;
@@ -1659,6 +1670,7 @@ body[data-glass="liquid"] .sb-card {
   -webkit-app-region: no-drag;
 }
 .traffic-light {
+  position: relative;
   width: 28px;
   height: 28px;
   padding: 0;
@@ -1682,6 +1694,27 @@ body[data-glass="liquid"] .sb-card {
 .traffic-light:hover::before { transform: scale(1.14); }
 .traffic-light:active::before { transform: scale(0.94); }
 .traffic-light:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
+
+/* The dots alone said nothing about which button did what - three coloured circles with no
+   marks on them. On Windows, where the convention is a glyph per control, that reads as
+   decoration rather than as minimize / maximize / close. The glyph now sits on the dot and
+   stays visible, instead of appearing on hover the way macOS does it: you should not have to
+   go looking to find out what a button does. */
+.traffic-light .tl-glyph {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  fill: none;
+  stroke: var(--traffic-glyph);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+  transition: opacity var(--duration-fast) var(--ease-standard);
+}
+/* A ring on hover so the 28px hit area is discoverable, not just the 12px dot. */
+.traffic-light:hover { background: var(--control-bg-hover); }
+.traffic-light:hover .tl-glyph { stroke: var(--traffic-glyph-strong); }
 #wMin { --traffic-dot: var(--traffic-min); }
 #wMax { --traffic-dot: var(--traffic-max); }
 #wClose { --traffic-dot: var(--traffic-close); }
@@ -1721,7 +1754,7 @@ body[data-sidebar-mode="compact"] .win-bar {
 .tabs-head { -webkit-app-region: drag; }
 .tabs-head-right, .tabs-count, .tabs-add-btn { -webkit-app-region: no-drag; }
 .ext-dock-label { -webkit-app-region: drag; }
-.profile-card, .spaces-card, .player-card, .cws-banner, .ext-init-banner, .pdf-dl-banner { -webkit-app-region: no-drag; }
+.profile-card, .spaces-card, .player-card, .cws-banner, .pdf-dl-banner { -webkit-app-region: no-drag; }
 .tabs, .pins-wrap, .sb-bookmarks, .new-tab-row, .foot-dock, .resizer, .folded-space-pill { -webkit-app-region: no-drag; }
 .chrome button, .chrome input, .chrome select, .chrome textarea, .chrome a, .chrome label { -webkit-app-region: no-drag; }
 .newtab-view { -webkit-app-region: drag; }
@@ -1887,7 +1920,11 @@ body[data-resizing="true"] .chrome {
 }
 .tab-url-sub {
   font-size: var(--text-11);
-  line-height: 1.2;
+  /* 1.2 gave an 11px font a 13.2px line box, which is shorter than the font's own descent, so
+     with overflow: hidden the tails of g, p, y and the slashes in a URL were sliced off at the
+     bottom - "argon://newtab" rendered with the g cut in half. 1.45 clears the descender.
+     overflow stays hidden: it is what gives the line its ellipsis. */
+  line-height: 1.45;
   color: var(--text-secondary);
   overflow: hidden;
   text-overflow: ellipsis;

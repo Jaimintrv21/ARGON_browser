@@ -37,9 +37,9 @@
   <!-- Full-width frameless window drag handle (Fix 4 — never overlaps page controls) -->
   <div class="window-drag-strip" id="windowDragStrip" title="Drag to move window · Double-click to maximize">
     <div class="traffic-lights" role="group" aria-label="Window controls">
-      <button class="traffic-light" id="wMin" aria-label="Minimize" title="Minimize"></button>
-      <button class="traffic-light" id="wMax" aria-label="Maximize or Restore" title="Maximize"></button>
-      <button class="traffic-light" id="wClose" aria-label="Close" title="Close"></button>
+      <button class="traffic-light" id="wMin" aria-label="Minimize" title="Minimize"><svg class="tl-glyph" viewBox="0 0 10 10" aria-hidden="true" focusable="false"><path d="M1.6 5h6.8"/></svg></button>
+      <button class="traffic-light" id="wMax" aria-label="Maximize or Restore" title="Maximize"><svg class="tl-glyph" viewBox="0 0 10 10" aria-hidden="true" focusable="false"><rect x="1.8" y="1.8" width="6.4" height="6.4" rx="1.2"/></svg></button>
+      <button class="traffic-light" id="wClose" aria-label="Close" title="Close"><svg class="tl-glyph" viewBox="0 0 10 10" aria-hidden="true" focusable="false"><path d="M2.1 2.1l5.8 5.8M7.9 2.1l-5.8 5.8"/></svg></button>
     </div>
   </div>
   <!-- Optional Top Tabs Bar (layout === "top", Ctrl+Shift+S) -->
@@ -108,9 +108,6 @@
         </div>
       </div>
 
-      <div class="ext-init-banner" id="extInitBanner" hidden>
-        <span id="extInitText">Setting up extensions…</span>
-      </div>
 
       <div class="pdf-dl-banner" id="pdfDlBanner" hidden>
         <span id="pdfDlText" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">PDF downloaded</span>
@@ -188,12 +185,11 @@
         <div class="player-dots" id="mediaDots" hidden></div>
       </div>
 
-      <!-- SECTION 5 — Extensions Dock (uBlock Origin Lite, Dock, Split View, Bitwarden, Customize Dock) -->
+      <!-- SECTION 5 — Extensions Dock (Dock, Split View, Extensions, Customize Dock, Settings) -->
       <section class="sb-card ext-dock-card" id="extDockCard" aria-label="Extensions dock">
         <div class="ext-dock-label">EXTENSIONS</div>
         <div class="foot-dock" id="extDockGrid">
 
-          <button class="dock-btn ds-tooltip" id="ublockBtn" data-dock="ublock" aria-label="uBlock Origin Lite" data-tooltip="uBlock Origin Lite"><span class="dock-ic"></span><span class="dock-txt">uBlock Origin Lite</span></button>
           <button class="dock-btn ds-tooltip" id="dockMenuBtn" data-dock="dock" data-tooltip="Dock" aria-label="Quick dock tools" title="Dock — Quick Tools & Bookmarks">
             <span class="dock-ic" id="dockMenuIcon"></span>
             <span class="dock-txt">Dock</span>
@@ -426,7 +422,8 @@
     <div class="seg" id="shieldPresetSeg" style="width:100%">
       <button data-p="standard" style="flex:1">Standard</button>
       <button data-p="strict" style="flex:1">Strict</button>
-      <button data-p="custom" style="flex:1">Custom</button>
+      <!-- No "Custom" button: custom is where you land after changing a switch below, not a
+           choice you can pick. The row above says so when that is the case. -->
     </div>
     <div class="shield-stats">
       <div class="stat-box"><div class="stat-val" id="shTabCount">0</div><div class="stat-lbl">Blocked on this page</div></div>

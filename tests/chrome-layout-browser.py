@@ -22,9 +22,14 @@ with sync_playwright() as pw:
           Object.assign(ST.settings,{dockItems:[],glass:"translucent",translucentFrostPx:35,translucentTransparency:4,translucentReadability:false,sidebarWidth:285});
           render();
           if(document.body.style.getPropertyValue("--translucent-blur")!=="10px") throw Error("blur");
-          for (const id of ["ublockBtn","bitwardenBtn","cog"]) if ($(id).hidden) throw Error(id);
+          // Settings is the only button pinned into every dock now. uBlock and Bitwarden used to
+          // be forced here too, back when Argon installed them for you; with nothing
+          // auto-installed, pinning them only produced permanently dead buttons.
+          if ($("cog").hidden) throw Error("cog");
+          if ($("ublockBtn")) throw Error("ublockBtn must be gone - blocking is native now");
+          if (!$("bitwardenBtn").hidden) throw Error("bitwardenBtn must not be pinned");
           openCustomizeDockModal();
-          if(document.querySelectorAll(".p3-perm-item input:checked:disabled").length < 3) throw Error("locks");
+          if(document.querySelectorAll(".p3-perm-item input:checked:disabled").length < 1) throw Error("locks");
           closeModals();
           ST.pdfTab={srcUrl:"about:blank",pages:["one"]};
           for (pdfMode of ["native","sanai"]) {

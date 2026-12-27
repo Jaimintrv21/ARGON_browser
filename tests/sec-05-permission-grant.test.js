@@ -48,116 +48,108 @@ check(
   !/setPermissionRequestHandler[\s\S]{0,600}cb\(true\);\s*\}\)/.test(mainSrc)
 );
 
-// 2. Dangerous permissions are NOT auto-granted — the handler must check against a set or list
+// 2-5. These four were alternations of up to six guessed identifier names, any one of which
+// passing counted as a pass. They now say one thing each, precisely: that the handlers are
+// registered, and that both of them route their answer through the shared policy rather than
+// deciding for themselves. What the policy answers is checked in permission-policy.test.js
+// and, through the real handler, in sec-21-media-flag.test.js.
+const permPolicy = require("../src/lib/permission-policy");
+
 check(
-  "dangerous permissions are gated (not auto-granted)",
-  // After fix there should be a set/list of permissions that need prompting
-  /PROMPT_PERMISSIONS|DANGEROUS_PERMISSIONS|PROMPT_PERMS|SENSITIVE_PERMS|needsPrompt|GATED_PERMS/.test(mainSrc) ||
-  // Or individual checks for media, geolocation etc
-  (/setPermissionRequestHandler[\s\S]{0,2000}media/.test(mainSrc) &&
-   /setPermissionRequestHandler[\s\S]{0,2000}geolocation/.test(mainSrc))
+  "dangerous permissions are gated: the request handler asks the shared policy",
+  /ses\.setPermissionRequestHandler\(/.test(mainSrc) &&
+  /permPolicy\.decidePermission\(/.test(mainSrc)
 );
 
-// 3. Low-risk permissions are allowed silently
 check(
-  "low-risk permissions (fullscreen, pointerLock) are defined for auto-allow",
-  /AUTO_ALLOW|SAFE_PERMS|LOW_RISK|allowedSilently|fullscreen[\s\S]{0,100}pointerLock|pointerLock[\s\S]{0,100}fullscreen/.test(mainSrc)
+  "low-risk permissions are auto-allowed, and only those four",
+  [...permPolicy.AUTO_ALLOW_PERMISSIONS].sort().join(",") ===
+    "clipboard-sanitized-write,fullscreen,pointerLock,window-management"
 );
 
-// 4. setPermissionCheckHandler is called in main.js (not just passkeys)
 check(
-  "setPermissionCheckHandler is called in main.js",
-  // Must appear in main.js directly, not just via passkeys.js
-  /ses\.setPermissionCheckHandler|session[\s\S]{0,50}\.setPermissionCheckHandler/.test(mainSrc) ||
-  /setPermissionCheckHandler/.test(mainSrc)
+  "setPermissionCheckHandler is registered in main.js, not only in passkeys.js",
+  /ses\.setPermissionCheckHandler\(/.test(mainSrc)
 );
 
-// 5. Permission check handler does NOT return true for everything
-// The passkeys.js handler returns true as default — main.js must override or supplement
 check(
-  "permission check handler does not blanket-allow all permissions",
-  // After fix: the check handler in main should have per-permission logic, not just return true
-  /setPermissionCheckHandler[\s\S]{0,1500}(permissionDecisions|storedPermissions|permissionStore|grantedPermissions|PROMPT_PERMISSIONS|GATED_PERMS)/.test(mainSrc)
+  "the check handler does not blanket-allow: it returns the shared policy's answer",
+  /permPolicy\.checkPermission\(/.test(mainSrc) &&
+  permPolicy.checkPermission({ permission: "media", origin: "https://example.com" }) === false
 );
 
-// 6. Permission check handler denies media by default
-check(
-  "permission check denies media by default",
-  // Either directly checks media, or uses the PROMPT_PERMISSIONS set that includes media
-  /setPermissionCheckHandler[\s\S]{0,1500}media/.test(mainSrc) ||
-  (/setPermissionCheckHandler[\s\S]{0,1500}PROMPT_PERMISSIONS/.test(mainSrc) &&
-   /PROMPT_PERMISSIONS[\s\S]{0,500}media/.test(mainSrc))
-);
-
-// 7. Permission check handler denies geolocation by default
-check(
-  "permission check denies geolocation by default",
-  /setPermissionCheckHandler[\s\S]{0,1500}geolocation/.test(mainSrc) ||
-  (/setPermissionCheckHandler[\s\S]{0,1500}PROMPT_PERMISSIONS/.test(mainSrc) &&
-   /PROMPT_PERMISSIONS[\s\S]{0,500}geolocation/.test(mainSrc))
-);
-
-// 8. Permission check handler denies clipboard-read by default
-check(
-  "permission check denies clipboard-read by default",
-  /setPermissionCheckHandler[\s\S]{0,1500}clipboard-read/.test(mainSrc) ||
-  (/setPermissionCheckHandler[\s\S]{0,1500}PROMPT_PERMISSIONS/.test(mainSrc) &&
-   /PROMPT_PERMISSIONS[\s\S]{0,500}clipboard-read/.test(mainSrc))
-);
+// 6-8. Sensitive permissions are not silently available.
+// These used to look for the word "media" within 1,500 characters of setPermissionCheckHandler
+// in main.js - satisfied by a comment, and blind to whether the answer was yes or no. The
+// decision now lives in src/lib/permission-policy.js, exercised properly by
+// tests/permission-policy.test.js; here we call it and read the answer.
+for (const perm of ["media", "geolocation", "clipboard-read", "camera", "microphone",
+  "display-capture", "notifications", "midi", "midi-sysex"]) {
+  check(
+    "permission check denies " + perm + " until the user allows it",
+    permPolicy.checkPermission({ permission: perm, origin: "https://example.com" }) === false &&
+    permPolicy.decidePermission({ permission: perm, origin: "https://example.com" }) === "prompt"
+  );
+}
 
 // 9. A PROMPT_PERMISSIONS or similar set exists
 check(
-  "a set of permissions that need prompting is defined",
-  /PROMPT_PERMISSIONS|GATED_PERMS|SENSITIVE_PERMS|DANGEROUS_PERMISSIONS/.test(mainSrc)
+  "the permission sets are defined, disjoint, and used by main.js",
+  permPolicy.PROMPT_PERMISSIONS.size > 0 && permPolicy.DEVICE_PERMISSIONS.size > 0 &&
+  [...permPolicy.PROMPT_PERMISSIONS].every(p => !permPolicy.AUTO_ALLOW_PERMISSIONS.has(p)) &&
+  /require\(["']\.\/lib\/permission-policy["']\)/.test(mainSrc)
 );
 
-// 10. Permission decisions stored per-origin
+// 10-15. Six more alternations, each accepting any of three or four guessed names anywhere
+// in main.js. "/private|isPrivate|incognito/.test(mainSrc)" is true of almost any browser
+// source file. Each now asserts one thing, and the behaviour behind it is covered by
+// permission-policy.test.js and by sec-21-media-flag.test.js, which drives the real handler.
+
 check(
-  "permission decisions are stored per-origin",
-  /permissionDecisions|permissionStore|grantedPermissions|permGrants/.test(mainSrc) &&
-  /origin/.test(mainSrc)
+  "decisions are remembered per origin, and one origin's grant is not another's",
+  permPolicy.decidePermission({ permission: "geolocation", origin: "https://a.example",
+    storedDecisions: { "https://a.example": { geolocation: true } } }) === "allow" &&
+  permPolicy.decidePermission({ permission: "geolocation", origin: "https://b.example",
+    storedDecisions: { "https://a.example": { geolocation: true } } }) === "prompt"
 );
 
-// 11. Private tabs do not persist permission decisions
 check(
-  "private/incognito tabs do not persist permission decisions",
-  /private|isPrivate|incognito/.test(mainSrc) &&
-  /permissionDecisions|permissionStore|grantedPermissions|permGrants/.test(mainSrc)
+  "a private tab neither reads nor writes a stored decision",
+  permPolicy.decidePermission({ permission: "geolocation", origin: "https://a.example",
+    isPrivateTab: true, storedDecisions: { "https://a.example": { geolocation: true } } }) === "prompt" &&
+  /checkboxChecked && !isPrivateTab/.test(mainSrc)
 );
 
-// 12. Cross-origin iframe check (requestingUrl or isMainFrame)
 check(
-  "cross-origin iframe requests are checked (requestingUrl or isMainFrame)",
-  /requestingUrl|isMainFrame|requestingOrigin/.test(mainSrc) &&
-  /setPermissionRequestHandler[\s\S]{0,3000}(requestingUrl|isMainFrame|details\.requestingUrl)/.test(mainSrc)
+  "a cross-origin subframe cannot request a permission in the page's name",
+  permPolicy.decidePermission({ permission: "camera", origin: "https://ads.example",
+    topOrigin: "https://site.example", isMainFrame: false }) === "deny" &&
+  /isMainFrame: details \? details\.isMainFrame !== false : true/.test(mainSrc)
 );
 
-// 13. Permission prompt rendered in privileged UI (dialog or custom chrome UI)
 check(
-  "permission prompt rendered in privileged UI, not page content",
-  /dialog\.showMessageBox|BrowserWindow[\s\S]{0,200}permission|showPermissionPrompt|permissionPrompt/.test(mainSrc)
+  "the prompt is drawn by the main process, not by page content",
+  /dialog\.showMessageBox\(mainWin, \{/.test(mainSrc)
 );
 
-// 14. Permission prompt shows origin
 check(
-  "permission prompt shows the requesting origin",
-  /origin[\s\S]{0,200}(dialog\.showMessageBox|permissionPrompt|showPermission)/.test(mainSrc) ||
-  /(dialog\.showMessageBox|permissionPrompt|showPermission)[\s\S]{0,200}origin/.test(mainSrc)
+  "the prompt names the origin that asked",
+  /message: `\$\{origin\}/.test(mainSrc)
 );
 
-// 15. dialog.showMessageBox or privileged UI is used
 check(
-  "dialog.showMessageBox or privileged UI used for permission prompts",
-  /dialog\.showMessageBox[\s\S]{0,500}(permission|perm|camera|microphone|location)/.test(mainSrc) ||
-  /(permission|perm)[\s\S]{0,500}dialog\.showMessageBox/.test(mainSrc)
+  "the prompt defaults to Block, so dismissing it does not grant",
+  /buttons: \["Allow", "Block"\]/.test(mainSrc) &&
+  /defaultId: 1/.test(mainSrc) && /cancelId: 1/.test(mainSrc) &&
+  /const granted = response === 0;/.test(mainSrc)
 );
 
 // 16. HID/serial/USB/Bluetooth denied unless explicitly granted
 check(
   "HID/serial/USB/Bluetooth denied unless explicitly granted by chooser",
-  /setPermissionRequestHandler[\s\S]{0,3000}(hid|serial|usb|bluetooth)/.test(mainSrc) ||
-  /PROMPT_PERMISSIONS[\s\S]{0,500}(hid|serial|usb|bluetooth)/.test(mainSrc) ||
-  /(hid|serial|usb|bluetooth)[\s\S]{0,200}(false|deny|block)/.test(mainSrc)
+  ["hid", "serial", "usb", "bluetooth"].every(p =>
+    permPolicy.decidePermission({ permission: p, origin: "https://example.com" }) === "deny" &&
+    permPolicy.checkPermission({ permission: p, origin: "https://example.com" }) === false)
 );
 
 console.log(`\n${pass} passed, ${fail} failed out of ${pass + fail}`);

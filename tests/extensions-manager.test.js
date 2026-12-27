@@ -105,13 +105,13 @@ const bCap = extMgr.computeAnchoredPopupBounds({
 assert.equal(bCap.width, 800);
 assert.equal(bCap.height, 600);
 
-// Loop 3: Verify exact pre-installed IDs & licensing flags
+// Nothing is auto-installed any more. This used to pin four Web Store IDs that Argon fetched
+// on first launch; the downloads happened at runtime, so an offline machine got a dock full of
+// entries that could not work, and one of the four was a proprietary VPN the user never chose.
+// Ad blocking is native now, so the blocker extension is redundant too.
 const pre = extMgr.PREINSTALLED_EXTENSIONS;
-assert.equal(pre.length, 4);
-assert.ok(pre.some(p => p.id === "ddkjiahejlhfcafbddmgiahcphecmpfh" && p.bundleable === true));
-assert.ok(pre.some(p => p.id === "nngceckbapebfimnlniiiahkandclblb" && p.bundleable === true));
-assert.ok(pre.some(p => p.id === "oboonakemofpalcgghocfoadofidjkkk" && p.bundleable === true));
-assert.ok(pre.some(p => p.id === "majdfhpaihoncoakbjgbdhglocklcgno" && p.bundleable === false));
+assert.equal(pre.length, 0, "nothing may be installed on the user's behalf");
+assert.ok(Object.isFrozen(pre), "the empty list must be frozen so nothing can push onto it");
 
 // Loop 6B: DPR-aware icon picker
 const picked2x = extMgr.pickBestIconForDpr({ iconsBySize: { "16": "a", "32": "b", "48": "c", "128": "d" } }, 20, 1.5);

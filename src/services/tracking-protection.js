@@ -1,6 +1,7 @@
 /**
  * Argon Browser — Phase 3: Advanced Tracking Protection Service
- * Extends Argon's existing blocklists & uBlock Origin Lite without adding a competing engine.
+ * Matching now runs on Brave's adblock-rust engine, with the hand-maintained hostname lists
+ * kept as the fallback for when the native addon is not available.
  * Provides presets (standard/strict/custom), per-site overrides, 3rd-party cookie stripping,
  * fingerprinting domain blocking + high-entropy client-hint stripping, custom filter lists,
  * and per-tab block-reason logs.
@@ -8,6 +9,30 @@
 
 const { AD_TRACKER_HOSTS, AD_SUBDOMAIN_PREFIXES, AD_URL_PATTERNS } = require("./blocklists");
 const { baseDomain, normalizeDomainInput } = require("../lib/url-policy");
+const adblockEngine = require("./adblock-engine");
+
+/**
+ * The native engine, built once on first use. Compiling the rules costs a few milliseconds, so
+ * it does not belong on the module-load path of a file that tests import constantly.
+ * null means "not built yet"; false means "tried and could not", so we stop retrying.
+ */
+let nativeEngine = null;
+function getNativeEngine() {
+  if (nativeEngine === false) return null;
+  if (nativeEngine) return nativeEngine;
+  // The bundled lists are what make the engine worth having: without them it matches the same
+  // ~200 hostnames this file already had, just faster. The hostnames stay as a floor for the
+  // case where the lists are missing from a build.
+  const built = adblockEngine.createAdblockEngine({
+    hosts: AD_TRACKER_HOSTS,
+    extraRules: adblockEngine.readBundledFilterLists()
+  });
+  if (!built || !built.isAvailable()) { nativeEngine = false; return null; }
+  nativeEngine = built;
+  return nativeEngine;
+}
+/** Test seam: drop the cached engine so a test can exercise both paths. */
+function resetNativeEngine() { nativeEngine = null; }
 
 const FINGERPRINTING_HOSTS = new Set([
   "fpjs.io", "api.fpjs.io", "fingerprintjs.com", "fingerprint.com",
@@ -26,22 +51,56 @@ const HIGH_ENTROPY_HINT_HEADERS = [
   "sec-ch-ua-wow64"
 ];
 
-const PROTECTION_PRESETS = {
+// A preset is a named set of switch positions, nothing more. It is stored by writing these
+// values to the settings, so the switches on the page and the request path read the same thing.
+//
+// They did not used to. getEffectiveSitePolicy preferred this table over the settings whenever
+// a preset name was stored, so turning "Block ads and trackers" off and then choosing Standard
+// left the switch reading OFF while every ad request was still blocked. Keyed by the setting
+// name now, so there is one spelling of each switch rather than two.
+const PRESET_SETTINGS = {
   standard: {
-    trackers: true,
-    thirdPartyCookies: true,
-    fingerprinting: false,
-    httpsUpgrade: true,
-    stripParams: true
+    adBlock: true,
+    blockThirdPartyCookies: true,
+    fingerprintingProtection: false,
+    privacyStrip: true,
+    httpsFirst: true
   },
   strict: {
-    trackers: true,
-    thirdPartyCookies: true,
-    fingerprinting: true,
-    httpsUpgrade: true,
-    stripParams: true
+    adBlock: true,
+    blockThirdPartyCookies: true,
+    fingerprintingProtection: true,
+    privacyStrip: true,
+    httpsFirst: true
   }
 };
+
+/** The switch positions a preset stands for. Callers store these, not the name alone. */
+function settingsForPreset(name) {
+  const preset = PRESET_SETTINGS[String(name || "").toLowerCase()];
+  return preset ? { ...preset } : { ...PRESET_SETTINGS.standard };
+}
+
+/**
+ * Which preset the current switches amount to, or "custom" when they match neither. The page
+ * shows this as where you are; it is never the thing that decides what gets blocked.
+ */
+function presetForSettings(settings = {}) {
+  for (const [name, preset] of Object.entries(PRESET_SETTINGS)) {
+    if (Object.entries(preset).every(([k, v]) => readSwitch(settings, k) === v)) return name;
+  }
+  return "custom";
+}
+
+/**
+ * How the settings page renders one switch, in one place so the page, the policy and the test
+ * cannot disagree. The three that default off are opt-in; the rest are on unless turned off.
+ */
+function readSwitch(settings, key) {
+  const DEFAULT_OFF = new Set(["fingerprintingProtection"]);
+  if (DEFAULT_OFF.has(key)) return Boolean(settings[key]);
+  return settings[key] !== false;
+}
 
 // baseDomain, normalizeDomainInput — now imported from ../lib/url-policy.js (CLEAN-03)
 
@@ -64,21 +123,16 @@ function parseCustomFilterList(rawText, maxEntries = 2000) {
 
 function getEffectiveSitePolicy(host, settings = {}, siteOverrides = {}, pausedSites = []) {
   const cleanHost = String(host || "").toLowerCase();
-  const presetName = settings.trackingPreset || "standard";
-  const basePreset = PROTECTION_PRESETS[presetName] || {
-    trackers: settings.adBlock !== false,
-    thirdPartyCookies: settings.blockThirdPartyCookies !== false,
-    fingerprinting: Boolean(settings.fingerprintingProtection),
-    httpsUpgrade: settings.httpsFirst !== false,
-    stripParams: settings.privacyStrip !== false
+  // The switches decide, always. The stored preset name is a label for the page, not an input
+  // here: choosing a preset works by writing the switches (settingsForPreset).
+  const presetName = settings.trackingPreset || presetForSettings(settings);
+  const customGlobal = {
+    trackers: readSwitch(settings, "adBlock"),
+    thirdPartyCookies: readSwitch(settings, "blockThirdPartyCookies"),
+    fingerprinting: readSwitch(settings, "fingerprintingProtection"),
+    httpsUpgrade: readSwitch(settings, "httpsFirst"),
+    stripParams: readSwitch(settings, "privacyStrip")
   };
-  const customGlobal = presetName === "custom" ? {
-    trackers: settings.adBlock !== false,
-    thirdPartyCookies: settings.blockThirdPartyCookies !== false,
-    fingerprinting: Boolean(settings.fingerprintingProtection),
-    httpsUpgrade: settings.httpsFirst !== false,
-    stripParams: settings.privacyStrip !== false
-  } : basePreset;
 
   const ov = (cleanHost && siteOverrides && siteOverrides[cleanHost]) || {};
   const paused = cleanHost && Array.isArray(pausedSites) && pausedSites.includes(cleanHost);
@@ -131,10 +185,37 @@ function classifyBlockedResource(urlStr, trackerHostsSet, subdomainPrefixes, url
 }
 
 
-/** Classifies a request against the built-in lists plus the user's own. */
-function classifyRequest(url, customBlockedDomains, customFilterDomains, enableFingerprinting = false) {
-  return classifyBlockedResource(url, AD_TRACKER_HOSTS, AD_SUBDOMAIN_PREFIXES, AD_URL_PATTERNS,
+/**
+ * Classifies a request against the built-in lists plus the user's own.
+ *
+ * Order matters and is deliberate. The hostname lists run FIRST and keep the last word on
+ * anything they recognise, so every verdict and every category this function returned before
+ * the native engine existed it still returns, byte for byte. Brave's adblock-rust engine is
+ * consulted only for requests the lists let through, where it can add blocks they missed -
+ * it understands real filter syntax, anchors, exceptions and request types, which hostname
+ * comparison cannot. So the engine can only ever block more, never less. Do not "optimise"
+ * this by asking the engine first: that would let a gap in the filter rules un-block something
+ * the lists catch today, and it would drop the category the UI reads.
+ *
+ * sourceUrl and resourceType are optional. Callers on the request path have them and get real
+ * filter-list semantics; callers that do not (settings previews, tests) still work and get
+ * exactly the hostname matching that was here before.
+ */
+function classifyRequest(url, customBlockedDomains, customFilterDomains, enableFingerprinting = false,
+                         sourceUrl = "", resourceType = "other") {
+  const base = classifyBlockedResource(url, AD_TRACKER_HOSTS, AD_SUBDOMAIN_PREFIXES, AD_URL_PATTERNS,
     customBlockedDomains, customFilterDomains, enableFingerprinting);
+  if (base && base.blocked) return base;
+
+  const engine = getNativeEngine();
+  if (engine) {
+    const hit = engine.check(url, sourceUrl, resourceType);
+    // hit === null means the engine could not answer; keep the lists' verdict rather than guess.
+    if (hit && hit.blocked) {
+      return { blocked: true, category: "filter-list", engine: "adblock-rust", important: hit.important };
+    }
+  }
+  return base;
 }
 
 // Consumer vendor sibling ecosystems allowed to retain cross-subdomain/sibling cookies (Bug 9).
@@ -254,15 +335,20 @@ class TrackingProtectionTracker {
 }
 
 module.exports = {
+  AD_TRACKER_HOSTS,
+  PRESET_SETTINGS, settingsForPreset, presetForSettings, readSwitch,
   FINGERPRINTING_HOSTS,
   HIGH_ENTROPY_HINT_HEADERS,
-  PROTECTION_PRESETS,
+  // Kept as an alias: PRESET_SETTINGS is keyed by setting name, which is the only spelling now.
+  PROTECTION_PRESETS: PRESET_SETTINGS,
   baseDomain,
   normalizeDomainInput,
   parseCustomFilterList,
   getEffectiveSitePolicy,
   classifyBlockedResource,
   classifyRequest,
+  getNativeEngine,
+  resetNativeEngine,
   isCrossSiteRequest,
   isSameVendorEcosystem,
   vendorKeyFor,

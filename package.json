@@ -14,10 +14,9 @@
     "build:win": "electron-builder --win nsis --publish never",
     "lint:tokens": "node scripts/check-design-tokens.js",
     "sync:icons": "node scripts/sync-material-symbols.js",
-    "fetch:extensions": "node scripts/fetch-bundled-extensions.js",
+    "update:filters": "node scripts/update-filter-lists.js",
     "postinstall": "node scripts/sync-material-symbols.js",
-    "prebuild:win": "node scripts/sync-material-symbols.js",
-    "build:win:offline": "npm run fetch:extensions && node scripts/check-bundles.cjs && npm run build:win"
+    "prebuild:win": "node scripts/sync-material-symbols.js"
   },
   "repository": {
     "type": "git",
@@ -31,6 +30,7 @@
     "@tesseract.js-data/eng": "^1.0.0",
     "@tesseract.js-data/guj": "^1.0.0",
     "@tesseract.js-data/hin": "^1.0.0",
+    "adblock-rs": "0.14.0",
     "docx": "^9.5.1",
     "electron-chrome-extensions": "^4.10.0",
     "material-symbols": ">=0.23.0 <1.0.0",
@@ -76,9 +76,15 @@
       "assets/favicon.ico",
       "assets/argon-favicon.svg",
       "assets/fonts/**/*",
-      "bundled-extensions/**/*",
+      "assets/filters/*.txt",
       "ICONS-LICENSE.txt",
-      "THIRD_PARTY_NOTICES.md"
+      "THIRD_PARTY_NOTICES.md",
+      "!node_modules/adblock-rs/target/**",
+      "!node_modules/adblock-rs/benches/**",
+      "!node_modules/adblock-rs/fuzz/**",
+      "!node_modules/adblock-rs/src/**",
+      "!node_modules/adblock-rs/Cargo.lock",
+      "!node_modules/adblock-rs/data/**"
     ],
     "nsis": {
       "oneClick": false,
@@ -94,9 +100,9 @@
       "assets/icon.ico",
       "assets/icon.png",
       "assets/favicon.ico",
-      "bundled-extensions/**/*",
       "src/services/pdf-convert.cjs",
       "node_modules/@napi-rs/**/*",
+      "node_modules/adblock-rs/js/*.node",
       "node_modules/pdfjs-dist/**/*",
       "node_modules/tesseract.js*/**/*",
       "node_modules/@tesseract.js-data/**/*",

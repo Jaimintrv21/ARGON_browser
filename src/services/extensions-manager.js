@@ -7,46 +7,21 @@ const fs = require("fs");
 const path = require("path");
 const { isChromeWebStoreHost } = require("../lib/url-policy");
 
-// Verified Chrome Web Store IDs (checked against live Web Store URLs)
-const PREINSTALLED_EXTENSIONS = [
-  {
-    id: "ddkjiahejlhfcafbddmgiahcphecmpfh",
-    name: "uBlock Origin Lite",
-    storeUrl: "https://chromewebstore.google.com/detail/ublock-origin-lite/ddkjiahejlhfcafbddmgiahcphecmpfh",
-    license: "GPL-3.0",
-    bundleable: true,
-    category: "adblock",
-    note: "Open source (GPL-3.0); eligible for offline bundling under bundled-extensions/."
-  },
-  {
-    id: "nngceckbapebfimnlniiiahkandclblb",
-    name: "Bitwarden Password Manager",
-    storeUrl: "https://chromewebstore.google.com/detail/bitwarden-password-manage/nngceckbapebfimnlniiiahkandclblb",
-    license: "GPL-3.0 / Bitwarden",
-    bundleable: true,
-    category: "password-manager",
-    note: "Open source; eligible for offline bundling under bundled-extensions/."
-  },
-  {
-    id: "oboonakemofpalcgghocfoadofidjkkk",
-    name: "KeePassXC-Browser",
-    storeUrl: "https://chromewebstore.google.com/detail/keepassxc-browser/oboonakemofpalcgghocfoadofidjkkk",
-    license: "GPL-3.0",
-    bundleable: true,
-    category: "password-manager",
-    requiresNativeHost: true,
-    note: "Open source (GPL-3.0); eligible for offline bundling. Requires KeePassXC Desktop Browser Integration."
-  },
-  {
-    id: "majdfhpaihoncoakbjgbdhglocklcgno",
-    name: "Free VPN for Chrome - VPN Proxy VeePN",
-    storeUrl: "https://chromewebstore.google.com/detail/free-vpn-for-chrome-vpn-p/majdfhpaihoncoakbjgbdhglocklcgno",
-    license: "Proprietary (VeePN CORP — All Rights Reserved)",
-    bundleable: false,
-    category: "vpn",
-    note: "Proprietary license does not permit third-party redistribution; downloaded from Chrome Web Store on first launch with exponential backoff retry if offline."
-  }
-];
+// Nothing is installed behind the user's back any more.
+//
+// Argon used to download four extensions from the Chrome Web Store on first launch: uBlock
+// Origin Lite, Bitwarden, KeePassXC-Browser and a proprietary "Free VPN for Chrome - VPN Proxy
+// VeePN". Three problems with that. Ad blocking is now native, on Brave's adblock-rust, so the
+// blocker extension is redundant. Shipping a closed-source VPN extension nobody asked for is
+// not a default a browser should pick for someone. And because the downloads happen at runtime,
+// any machine that is offline or behind a filter gets a dock full of entries that cannot work -
+// which is exactly what users saw: "Installing KeePassXC-Browser (0/4)" and an extension row
+// that never responded.
+//
+// Password managers and anything else are a choice the user makes, through the extension
+// installer that is still there. The list stays as an empty, frozen array rather than being
+// deleted so the install machinery, its retry logic and its tests all keep their shape.
+const PREINSTALLED_EXTENSIONS = Object.freeze([]);
 
 function buildChromeUserAgent(chromeVersion = process.versions?.chrome || "134.0.0.0", platform = process.platform) {
   const safeVer = String(chromeVersion || "134.0.0.0").replace(/[^0-9.]/g, "") || "134.0.0.0";

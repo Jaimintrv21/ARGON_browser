@@ -18,8 +18,14 @@ missing = [n for n in needed if not re.search(n + r" = (\d+)", layout)]
 assert not missing, "sidebar-layout.js no longer defines: " + ", ".join(missing)
 consts = "".join("const %s=%s;" % (n, re.search(n + r" = (\d+)", layout).group(1)) for n in needed)
 
+# DEFAULT_SETTINGS is lifted out of main.js as source text and evaluated here, so every module
+# it references has to exist in this page. If one does not, the bridge throws on that line and
+# window.argon is never assigned either - which surfaces as a confusing "appVersion of
+# undefined" pointing at renderer code that is fine. memoryPressure arrived with #52.
+# tests/renderer-bridge-evaluates.test.js keeps this list honest from `npm test`.
 bridge = consts + """
 const passkeysSvc={},biometricsSvc={},mcpSvc={},handoffSvc={},e2eeSyncSvc={ALLOWED_CATEGORIES:[]};
+const memoryPressure={DEFAULT_SLEEP_MINUTES:15,assess:()=>({level:"normal"}),sleepMinutesFor:()=>15};
 """ + defaults + state + """
 window.initial=makeFreshState();
 initial.settings.onboarded=true;

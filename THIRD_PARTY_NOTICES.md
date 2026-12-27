@@ -336,22 +336,41 @@ SOFTWARE.
 
 ---
 
-## Bundled browser extensions (issue #42)
+## Browser extensions
 
-Argon ships these extensions unmodified, as separate packages. Each is pinned by version
-and SHA-256 in `bundled-extensions/manifest.json`, and the build fails if a download does
-not match its pin. Argon contains none of their code.
+Argon bundles no browser extensions. Nothing third-party is inside the installer, and nothing
+is downloaded on the user's behalf at first launch or afterwards.
 
-| Extension | Version | License | Source |
+Ad and tracker blocking is built in, so no blocker extension is needed. Everything else is the
+user's choice, installed by hand from the Chrome Web Store or from a local `.crx`. Extensions
+installed that way are the user's own software: Argon contains none of their code and makes no
+claim about their licensing.
+
+KeePassXC is a separate desktop application that the user installs themselves. Argon talks to
+it only through its own `keepassxc-proxy`, over Chromium native messaging, and never reads or
+copies its database or credentials.
+
+## Bundled filter lists
+
+Argon's ad and tracker blocking is Brave's adblock-rust engine reading the lists below. They
+are shipped in `assets/filters/` and read from disk at startup; Argon does not download filter
+lists at runtime.
+
+| List | Snapshot | Licence | Source |
 | --- | --- | --- | --- |
-| uBlock Origin | 1.78.2 | GPL-3.0 | https://github.com/gorhill/uBlock |
-| Bitwarden Password Manager | 2026.11.2 | GPL-3.0 | https://github.com/bitwarden/clients |
-| KeePassXC-Browser | 1.10.5.1 | GPL-3.0 | https://github.com/keepassxreboot/keepassxc-browser |
+| EasyList | 202612270112 | GPL-3.0 / CC BY-SA 3.0 | https://easylist.to/ |
+| EasyPrivacy | 202612270112 | GPL-3.0 / CC BY-SA 3.0 | https://easylist.to/ |
 
-uBlock Origin is the full MV2 build from the official release, not uBlock Origin Lite.
-Bitwarden is the `oss-dist` build, which is GPL-3.0; the `bit-dist` build carries the
-Bitwarden licence and is deliberately not bundled.
+Licence terms: https://easylist.to/pages/licence.html
 
-KeePassXC itself is a separate desktop application that the user installs. Argon talks to
-it only through its own `keepassxc-proxy`, over Chromium native messaging, and never reads
-or copies its database or credentials.
+The lists are data, not code: they are parsed by the engine and never executed. Refresh them
+with `npm run update:filters`, which rewrites the files in place and prints the new version
+stamps for the commit message.
+
+## adblock-rust
+
+| Package | Version | Licence | Source |
+| --- | --- | --- | --- |
+| adblock-rs | 0.14.0 | MPL-2.0 | https://github.com/brave/adblock-rust |
+
+Note that the npm package named `adblock-rust` is not Brave's; Brave publishes `adblock-rs`.

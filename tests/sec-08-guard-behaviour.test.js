@@ -8,8 +8,13 @@ const dns = require("dns");
 
 const main = fs.readFileSync(path.join(__dirname, "..", "src", "main.js"), "utf8");
 const guard = main.slice(main.indexOf("const MAX_RESPONSE_BYTES"), main.indexOf("/* ── end SEC-08 guard"));
-const { isBlockedIP, safeLookup, validateFetchUrl } =
-  new Function("net", "dns", "URL", guard + "return { isBlockedIP, safeLookup, validateFetchUrl };")(net, dns, URL);
+// isBlockedIP moved to src/lib/ssrf-guard.js, where it is tested by address
+// (tests/ssrf-guard.test.js). It is injected here so this file still exercises the real
+// function that main.js calls, rather than a copy that could drift from it.
+const { isBlockedIP } = require("../src/lib/ssrf-guard");
+const { safeLookup, validateFetchUrl } =
+  new Function("net", "dns", "URL", "isBlockedIP",
+    guard + "return { safeLookup, validateFetchUrl };")(net, dns, URL, isBlockedIP);
 
 const look = (host, opts) => new Promise(resolve => safeLookup(host, opts, (err, address) => resolve({ err, address })));
 

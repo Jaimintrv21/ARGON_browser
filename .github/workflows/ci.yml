@@ -33,6 +33,13 @@ jobs:
           node-version: "24"
           cache: npm
 
+      # adblock-rs compiles Brave's adblock-rust from source on install, so every job that
+      # runs npm ci needs a Rust toolchain. The GitHub runner images happen to ship one, but
+      # pinning it here means a runner image change cannot silently drop ad blocking to the
+      # hostname-list fallback.
+      - name: Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
       - name: Install
         run: npm ci
 
@@ -60,6 +67,13 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      # adblock-rs compiles Brave's adblock-rust from source on install, so every job that
+      # runs npm ci needs a Rust toolchain. The GitHub runner images happen to ship one, but
+      # pinning it here means a runner image change cannot silently drop ad blocking to the
+      # hostname-list fallback.
+      - name: Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
       - name: Install
         run: npm ci
       - name: Install Playwright for Python
@@ -85,6 +99,13 @@ jobs:
         with:
           node-version: "24"
           cache: npm
+      # adblock-rs compiles Brave's adblock-rust from source on install, so every job that
+      # runs npm ci needs a Rust toolchain. The GitHub runner images happen to ship one, but
+      # pinning it here means a runner image change cannot silently drop ad blocking to the
+      # hostname-list fallback.
+      - name: Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
       - name: Install
         run: npm ci
       - name: Launch the real app and assert against it
@@ -99,6 +120,13 @@ jobs:
         with:
           node-version: "24"
           cache: npm
+      # adblock-rs compiles Brave's adblock-rust from source on install, so every job that
+      # runs npm ci needs a Rust toolchain. The GitHub runner images happen to ship one, but
+      # pinning it here means a runner image change cannot silently drop ad blocking to the
+      # hostname-list fallback.
+      - name: Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
       - name: Install
         run: npm ci
       - name: Measure
@@ -120,6 +148,13 @@ jobs:
         with:
           node-version: "24"
           cache: npm
+      # adblock-rs compiles Brave's adblock-rust from source on install, so every job that
+      # runs npm ci needs a Rust toolchain. The GitHub runner images happen to ship one, but
+      # pinning it here means a runner image change cannot silently drop ad blocking to the
+      # hostname-list fallback.
+      - name: Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
       - name: Install
         run: npm ci
       - name: Audit shipped dependencies

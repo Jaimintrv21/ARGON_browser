@@ -36,31 +36,40 @@ const httpGetBufferBody = (() => {
   return mainSrc.slice(start, i + 1);
 })();
 
-// After fix: httpGetBuffer (or a wrapper/guard) should reject non-https URLs
-// Check for HTTPS enforcement anywhere in the fetch pipeline
-ok("#1 httpGetBuffer or fetch pipeline has HTTPS-only enforcement",
-  /https.*only|!.*startsWith\(["']https/i.test(httpGetBufferBody) ||
-  mainSrc.includes("isUrlSafe") ||
-  mainSrc.includes("validateFetchUrl") ||
-  /(?:safeFetch|safeHttpGet|secureFetch)/i.test(mainSrc));
+// This accepted any of four guessed names appearing anywhere in main.js. What it meant to
+// ask is whether validateFetchUrl refuses a non-HTTPS URL, and that is checked for real in
+// tests/sec-08-guard-behaviour.test.js, which runs the function. Here: the function exists
+// and the fetch path uses it.
+ok("#1 a fetch guard exists and the MCP fetch path awaits it",
+  /async function validateFetchUrl\(/.test(mainSrc) &&
+  /await validateFetchUrl\(/.test(mainSrc));
 
-/* ── Part B: Private IP range blocking ── */
-// The fix should include checks for private/loopback/link-local/CGNAT/metadata IPs
-ok("#2 Source contains private IP range checks (loopback)",
-  /127\.\d+\.\d+\.\d+|isLoopback|isPrivateIP|isBlockedIP/.test(mainSrc));
+/* ── Part B: Private IP range blocking ──
+   These three used to grep main.js for "127.", "169.254" or the word "isBlockedIP". Any one
+   of those appearing anywhere in a 5,000-line file passed the check, including inside a
+   comment, and nothing noticed whether the guard worked or was inverted.
+   The decision now lives in src/lib/ssrf-guard.js, where tests/ssrf-guard.test.js runs real
+   addresses through it - loopback, private, CGNAT, metadata, IPv4-mapped IPv6 and the range
+   boundaries. Here we only check that main.js uses that guard rather than a private copy. */
+const ssrf = require("../src/lib/ssrf-guard");
+ok("#2 Loopback, private and metadata addresses are refused",
+  ssrf.isBlockedIP("127.0.0.1") && ssrf.isBlockedIP("10.0.0.5") && ssrf.isBlockedIP("192.168.1.1"));
 
-ok("#3 Source contains link-local/CGNAT/metadata IP checks (169.254 or 100.64 or 169.254.169.254)",
-  /169\.254|100\.64|metadata|link.local/i.test(mainSrc));
+ok("#3 Link-local, CGNAT and cloud metadata are refused",
+  ssrf.isBlockedIP("169.254.169.254") && ssrf.isBlockedIP("100.64.0.1") &&
+  ssrf.isBlockedIP("::ffff:169.254.169.254") && !ssrf.isBlockedIP("8.8.8.8"));
 
-ok("#4 Source contains private range checks (10.x or 192.168 or 172.16-31)",
-  /10\.\d|192\.168|172\.(1[6-9]|2\d|3[01])/.test(mainSrc));
+ok("#4 main.js uses the tested guard instead of its own IP check",
+  /require\(["']\.\/lib\/ssrf-guard["']\)/.test(mainSrc) &&
+  !/new net\.BlockList\(/.test(mainSrc));
 
 /* ── Part C: Response body size cap ── */
 // httpGetBuffer should enforce a maximum response size (1 MB per issue spec)
-ok("#5 httpGetBuffer has response size cap",
-  /1[_,]?0[0-4][0-9][_,]?[0-9]{3}|1\s*\*\s*1024\s*\*\s*1024|MAX.*BODY|maxBody|bodyLimit|size.*cap|1048576|1_048_576/i.test(httpGetBufferBody) ||
-  mainSrc.includes("MAX_RESPONSE_BYTES") ||
-  mainSrc.includes("maxResponseSize"));
+// Eight alternative spellings of "a number near a megabyte" meant this passed on any file
+// containing a six-digit number. The cap is one value; read it and check it.
+ok("#5 the response cap is defined as 1 MB and passed to the fetch helper",
+  /const MAX_RESPONSE_BYTES = 1_048_576;/.test(mainSrc) &&
+  /maxBytes: MAX_RESPONSE_BYTES/.test(mainSrc));
 
 /* ── Part D: refreshLiveFolder validates item URLs ── */
 const refreshBody = (() => {
@@ -75,15 +84,15 @@ const refreshBody = (() => {
 })();
 
 // Feed item URLs must be validated — no javascript:/data:/file: schemes
-ok("#6 refreshLiveFolder validates item URLs (filters non-http schemes)",
-  /classifyUrl|isUrlSafe|allowList|^https?:/i.test(refreshBody) ||
-  /javascript:|data:|file:/i.test(refreshBody) ||
-  /startsWith\(["']https?:/i.test(refreshBody));
+// The old version passed if the body merely contained the text "javascript:" - which a
+// comment warning about javascript: URLs would satisfy. This asserts the guard: anything
+// that is not http(s) is skipped, and the loop continues rather than falling through.
+ok("#6 refreshLiveFolder drops feed item URLs that are not http(s)",
+  /if \(!\/\^https\?:\/i\.test\(itemUrl\)\)[\s\S]{0,120}continue;/.test(refreshBody));
 
 // feedUrl itself must be HTTPS-only
-ok("#7 refreshLiveFolder enforces HTTPS for feedUrl",
-  /https.*only|!.*https|startsWith\(["']https/i.test(refreshBody) ||
-  /isUrlSafe|validateFetchUrl|safeFetch/i.test(refreshBody));
+ok("#7 refreshLiveFolder returns early unless the feed URL itself is HTTPS",
+  /if \(!f\.feedUrl\.startsWith\("https:"\)\)[\s\S]{0,140}return;/.test(refreshBody));
 
 /* ── Part E: MCP argon_download_url validates URL ── */
 const mcpDownloadSection = (() => {
@@ -103,9 +112,10 @@ ok("#10 Redirect hops re-check resolved IP",
   /redirect.*check|redirect.*validat|re.check|checkRedirect|isBlockedIP|isPrivateIP/i.test(mainSrc) ||
   (mainSrc.includes("httpGetBuffer") && /redirect.*isUrlSafe|redirect.*blocked/i.test(mainSrc)));
 
-/* ── Part G: IPv6 loopback ── */
-ok("#11 IPv6 loopback (::1) is blocked",
-  /::1|ipv6.*loopback|isIPv6.*private/i.test(mainSrc));
+/* ── Part G: IPv6 ── */
+ok("#11 IPv6 loopback, link-local and unique-local are blocked, public IPv6 is not",
+  ssrf.isBlockedIP("::1") && ssrf.isBlockedIP("fe80::1") && ssrf.isBlockedIP("fc00::1") &&
+  !ssrf.isBlockedIP("2606:4700:4700::1111"));
 
 /* ── Results ── */
 console.log(`\nSEC-08 SSRF live-folder: ${passed} passed, ${failed} failed out of ${passed + failed}`);

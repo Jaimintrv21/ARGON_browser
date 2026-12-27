@@ -350,7 +350,7 @@ npm run build:win    # build dist/Argon-Setup-<version>.exe
 
 > 💡 **Prefer double-clicking?** Use `start.bat` to run, `test-alpha.bat` to test, or `build-exe.bat` to build the installer.
 
-Other scripts: `npm run build:win:offline`, `npm run fetch:extensions`, `npm run lint:tokens`, `npm run sync:icons`.
+Other scripts: `npm run update:filters`, `npm run lint:tokens`, `npm run sync:icons`, `npm run smoke:packaged`.
 
 ### 🧪 Testing
 

@@ -70,11 +70,22 @@ check(
   /["']argon:showDownload["'][\s\S]{0,500}downloads\.find/.test(src)
 );
 
-// ── 7. Path containment check exists (resolve + startsWith or similar) ──
+// ── 7. Path containment ──
+// This used to accept any of four function names appearing anywhere in main.js, which says
+// nothing about whether the check works. tests/paths-containment.test.js now runs real paths
+// through isInsideDir, including the prefix trap (/Downloads-evil is not inside /Downloads)
+// on both platforms. Here we check main.js gates on it and has not grown a copy of its own.
+const { isInsideDir } = require("../src/main/paths");
 check(
-  "path containment validation exists (resolve + startsWith or normalize)",
-  /path\.resolve[\s\S]{0,300}startsWith/.test(src) ||
-  /isInsideDownloadsDir|isPathContained|pathContainment|safePath/.test(src)
+  "the downloads guard refuses a sibling directory with a shared prefix",
+  isInsideDir("/home/u/Downloads/a.pdf", "/home/u/Downloads",
+    { path: require("node:path").posix, platform: "linux" }) === true &&
+  isInsideDir("/home/u/Downloads-evil/x", "/home/u/Downloads",
+    { path: require("node:path").posix, platform: "linux" }) === false
+);
+check(
+  "main.js gates opening a download on that shared guard",
+  /isInsideDownloadsDir\(/.test(src) && /require\(["']\.\/main\/paths["']\)/.test(src)
 );
 
 // ── 8. fs.existsSync guard before opening ──

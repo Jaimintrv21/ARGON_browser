@@ -49,7 +49,7 @@ npm run lint:tokens
 
 If `npm ci` fails, delete `node_modules` and try again; if it still fails, open an issue with the full error. Handy shortcuts for Windows users: `start.bat` runs the app and `test-alpha.bat` runs the tests.
 
-Other scripts you may need: `npm run build:win` (build the installer into `dist/`), `npm run fetch:extensions` (download the bundled extension files) and `npm run sync:icons` (refresh the icon set).
+Other scripts you may need: `npm run build:win` (build the installer into `dist/`), `npm run update:filters` (refresh the ad-blocking lists in `assets/filters/`) and `npm run sync:icons` (refresh the icon set).
 
 > [!TIP]
 > Keep your fork up to date: `git remote add upstream https://github.com/Jaimintrv21/ARGON_browser.git`, then `git fetch upstream && git switch main && git merge upstream/main` before you start new work.

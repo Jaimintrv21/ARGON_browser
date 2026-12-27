@@ -15,10 +15,8 @@
     "lint:tokens": "node scripts/check-design-tokens.js",
     "sync:icons": "node scripts/sync-material-symbols.js",
     "update:filters": "node scripts/update-filter-lists.js",
-    "fetch:extensions": "node scripts/fetch-bundled-extensions.js",
     "postinstall": "node scripts/sync-material-symbols.js",
-    "prebuild:win": "node scripts/sync-material-symbols.js",
-    "build:win:offline": "npm run fetch:extensions && node scripts/check-bundles.cjs && npm run build:win"
+    "prebuild:win": "node scripts/sync-material-symbols.js"
   },
   "repository": {
     "type": "git",
@@ -79,7 +77,6 @@
       "assets/argon-favicon.svg",
       "assets/fonts/**/*",
       "assets/filters/*.txt",
-      "bundled-extensions/**/*",
       "ICONS-LICENSE.txt",
       "THIRD_PARTY_NOTICES.md",
       "!node_modules/adblock-rs/target/**",
@@ -103,7 +100,6 @@
       "assets/icon.ico",
       "assets/icon.png",
       "assets/favicon.ico",
-      "bundled-extensions/**/*",
       "src/services/pdf-convert.cjs",
       "node_modules/@napi-rs/**/*",
       "node_modules/adblock-rs/js/*.node",

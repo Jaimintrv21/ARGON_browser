@@ -5,15 +5,20 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const main = fs.readFileSync(path.join(__dirname, "..", "src", "main.js"), "utf8");
-const block = main.slice(main.indexOf("  // SEC-05: Permission sets"), main.indexOf("  // SEC-05: Permission check handler"));
+// The permission sets moved to src/lib/permission-policy.js; the handler that uses them is
+// still here, and that handler is what this test exercises. permPolicy is injected so the
+// real decision function runs, not a stand-in.
+const permPolicy = require("../src/lib/permission-policy");
+const block = main.slice(main.indexOf("  // SEC-05: which permissions ask"), main.indexOf("  // SEC-05: Permission check handler"));
+if (!block) throw new Error("could not slice the permission request handler out of main.js");
 
 async function ask(perm, { click = 1, stored, isMainFrame = true, url = "https://site.example/" } = {}) {
   let handler, answer;
   const tab = {};
   const state = { settings: {}, permissionDecisions: stored === undefined ? {} : { "https://site.example": { [perm]: stored } } };
-  new Function("ses", "contextForWebContents", "findTabAndContextByWcId", "state", "dialog", "mainWin", "savePersisted", "isPrivate", block)(
+  new Function("ses", "contextForWebContents", "findTabAndContextByWcId", "state", "dialog", "mainWin", "savePersisted", "isPrivate", "permPolicy", block)(
     { setPermissionRequestHandler: fn => { handler = fn; } }, () => null, () => ({ tab }), state,
-    { showMessageBox: async () => ({ response: click, checkboxChecked: false }) }, null, () => {}, false);
+    { showMessageBox: async () => ({ response: click, checkboxChecked: false }) }, null, () => {}, false, permPolicy);
   handler({ id: 1, getURL: () => "https://top.example/" }, perm, ok => { answer = ok; }, { requestingUrl: url, isMainFrame });
   await new Promise(r => setImmediate(r));
   return { granted: answer, marked: !!tab.mediaActive };

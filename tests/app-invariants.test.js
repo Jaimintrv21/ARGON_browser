@@ -29,8 +29,7 @@ console.log("\n=== Argon Browser v0.9.2 Fix Pass v4 Test Suite ===\n");
   "src/services/mcp-server.js",
   "src/services/handoff.js",
   "scripts/check-design-tokens.js",
-  "scripts/sync-material-symbols.js",
-  "scripts/fetch-bundled-extensions.js"
+  "scripts/sync-material-symbols.js"
 ].forEach(rel => {
   test(`Syntax valid: ${rel}`, () => execFileSync(process.execPath, ["--check", path.join(ROOT, rel)], { stdio: "pipe" }));
 });

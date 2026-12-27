@@ -336,25 +336,19 @@ SOFTWARE.
 
 ---
 
-## Bundled browser extensions (issue #42)
+## Browser extensions
 
-Argon ships these extensions unmodified, as separate packages. Each is pinned by version
-and SHA-256 in `bundled-extensions/manifest.json`, and the build fails if a download does
-not match its pin. Argon contains none of their code.
+Argon bundles no browser extensions. Nothing third-party is inside the installer, and nothing
+is downloaded on the user's behalf at first launch or afterwards.
 
-| Extension | Version | License | Source |
-| --- | --- | --- | --- |
-| uBlock Origin | 1.78.2 | GPL-3.0 | https://github.com/gorhill/uBlock |
-| Bitwarden Password Manager | 2026.11.2 | GPL-3.0 | https://github.com/bitwarden/clients |
-| KeePassXC-Browser | 1.10.5.1 | GPL-3.0 | https://github.com/keepassxreboot/keepassxc-browser |
+Ad and tracker blocking is built in, so no blocker extension is needed. Everything else is the
+user's choice, installed by hand from the Chrome Web Store or from a local `.crx`. Extensions
+installed that way are the user's own software: Argon contains none of their code and makes no
+claim about their licensing.
 
-uBlock Origin is the full MV2 build from the official release, not uBlock Origin Lite.
-Bitwarden is the `oss-dist` build, which is GPL-3.0; the `bit-dist` build carries the
-Bitwarden licence and is deliberately not bundled.
-
-KeePassXC itself is a separate desktop application that the user installs. Argon talks to
-it only through its own `keepassxc-proxy`, over Chromium native messaging, and never reads
-or copies its database or credentials.
+KeePassXC is a separate desktop application that the user installs themselves. Argon talks to
+it only through its own `keepassxc-proxy`, over Chromium native messaging, and never reads or
+copies its database or credentials.
 
 ## Bundled filter lists
 

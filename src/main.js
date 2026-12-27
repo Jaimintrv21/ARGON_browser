@@ -1680,7 +1680,7 @@ function configureSession(ses, isPrivate = false) {
     if (policy.thirdPartyCookies && details.resourceType !== "mainFrame") {
       const ref = details.referrer || details.requestHeaders["Referer"] || details.requestHeaders["referer"] || "";
       if (trackingSvc.isCrossSiteRequest(details.url, ref) && !trackingSvc.isSameVendorEcosystem(details.url, ref)) {
-        const cls = trackingSvc.classifyRequest(details.url, st.customBlockedDomains, st.customFilterDomains, policy.fingerprinting);
+        const cls = trackingSvc.classifyRequest(details.url, st.customBlockedDomains, st.customFilterDomains, policy.fingerprinting, ref, details.resourceType);
         // Without this the strict preset strips the cookie a sign-in popup just set.
         const keepForSignIn = ssoPolicy.allowsThirdPartyCookie(details.url, ref, st.settings);
         if (!keepForSignIn && (cls.blocked || details.resourceType === "image" || details.resourceType === "ping" || policy.preset === "strict")) {
@@ -1723,7 +1723,7 @@ function configureSession(ses, isPrivate = false) {
     if (policy.trackers && details.resourceType !== "mainFrame" && !ssoPolicy.isBlockerExempt(details.url)) {
       const cls = trackingSvc.classifyRequest(details.url, st.customBlockedDomains,
         st.customFilterDomains,
-        policy.fingerprinting
+        policy.fingerprinting, details.referrer || "", details.resourceType
       );
       if (cls.blocked) {
         st.totalBlocked++;

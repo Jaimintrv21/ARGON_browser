@@ -20,7 +20,13 @@ let nativeEngine = null;
 function getNativeEngine() {
   if (nativeEngine === false) return null;
   if (nativeEngine) return nativeEngine;
-  const built = adblockEngine.createAdblockEngine({ hosts: AD_TRACKER_HOSTS });
+  // The bundled lists are what make the engine worth having: without them it matches the same
+  // ~200 hostnames this file already had, just faster. The hostnames stay as a floor for the
+  // case where the lists are missing from a build.
+  const built = adblockEngine.createAdblockEngine({
+    hosts: AD_TRACKER_HOSTS,
+    extraRules: adblockEngine.readBundledFilterLists()
+  });
   if (!built || !built.isAvailable()) { nativeEngine = false; return null; }
   nativeEngine = built;
   return nativeEngine;
@@ -300,6 +306,7 @@ class TrackingProtectionTracker {
 }
 
 module.exports = {
+  AD_TRACKER_HOSTS,
   FINGERPRINTING_HOSTS,
   HIGH_ENTROPY_HINT_HEADERS,
   PROTECTION_PRESETS,

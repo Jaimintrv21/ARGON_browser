@@ -3036,35 +3036,44 @@ function renderPrivacySecuritySection(sec) {
   const g = mk("div", "sgroup");
   const presetRow = mk("div", "srow");
   const left = mk("div");
-  left.append(mk("div", "stitle", "Protection Preset"), mk("div", "sdesc", "Extends Argon's built-in blocker & uBlock Origin Lite without running a duplicate engine."));
+  left.append(mk("div", "stitle", "Protection level"), mk("div", "sdesc", "How much Argon blocks on every site."));
   const seg = mk("div", "seg");
-  for (const [v, lbl] of [["standard", "Standard"], ["strict", "Strict"], ["custom", "Custom"]]) {
-    const b = mk("button", (S.trackingPreset || "standard") === v ? "active" : "", lbl);
+  // "Custom" was offered as a third choice, but choosing it changed nothing and revealed
+  // nothing: it is the state you land in when you flip one of the switches below. So it is
+  // shown as where you are, not as somewhere to go.
+  const preset = S.trackingPreset || "standard";
+  for (const [v, lbl] of [["standard", "Standard"], ["strict", "Strict"]]) {
+    const b = mk("button", preset === v ? "active" : "", lbl);
     b.onclick = () => window.argon.setTrackingPreset(v);
     seg.append(b);
   }
+  if (preset === "custom") {
+    const c = mk("button", "active", "Your settings");
+    c.disabled = true;
+    c.title = "You changed the switches below. Pick Standard or Strict to go back.";
+    seg.append(c);
+  }
   presetRow.append(left, seg);
   g.append(presetRow);
-  g.append(makeToggleRow("Built-in Multi-Layer Ad & Tracker Blocker", "Blocks 200+ ad/tracker networks, subdomain trackers & YouTube ad endpoints", S.adBlock, v => window.argon.saveSettingsBatch({ trackingPreset: "custom", adBlock: v })));
-  g.append(makeToggleRow("Cosmetic Ad Hiding & YouTube Skip", "Removes sponsored containers & auto-skips video ads", S.cosmeticAdBlock, v => window.argon.saveSetting("cosmeticAdBlock", v)));
-  g.append(makeToggleRow("Block 3rd-Party Cookies", "Strips Cookie / Set-Cookie headers on cross-site subresource requests", S.blockThirdPartyCookies !== false, v => window.argon.saveSettingsBatch({ trackingPreset: "custom", blockThirdPartyCookies: v })));
-  g.append(makeToggleRow("Fingerprinting Hardening (Conservative)", "Blocks known fingerprinting hosts & strips high-entropy Sec-CH-UA headers (reduces surface; not full browser randomization)", S.fingerprintingProtection, v => window.argon.saveSettingsBatch({ trackingPreset: "custom", fingerprintingProtection: v })));
-  g.append(makeToggleRow("Strip Tracking Parameters", "Removes utm_*, fbclid, gclid, mc_cid, igshid from links", S.privacyStrip, v => window.argon.saveSettingsBatch({ trackingPreset: "custom", privacyStrip: v })));
-  g.append(makeToggleRow("Try HTTPS First", "Automatically upgrades http:// addresses to https://", S.httpsFirst, v => window.argon.saveSettingsBatch({ trackingPreset: "custom", httpsFirst: v })));
-  g.append(makeToggleRow("Block Notification Prompts", "Automatically denies website notification popups", S.blockNotifications, v => window.argon.saveSetting("blockNotifications", v)));
+  g.append(makeToggleRow("Block ads and trackers", "Stops ads loading, and blocks the trackers that follow you between sites.", S.adBlock, v => window.argon.saveSettingsBatch({ trackingPreset: "custom", adBlock: v })));
+  g.append(makeToggleRow("Hide leftover ad space", "Closes the gaps where ads were, and skips ads on videos.", S.cosmeticAdBlock, v => window.argon.saveSetting("cosmeticAdBlock", v)));
+  g.append(makeToggleRow("Block third-party cookies", "Stops other companies setting cookies to follow you from site to site.", S.blockThirdPartyCookies !== false, v => window.argon.saveSettingsBatch({ trackingPreset: "custom", blockThirdPartyCookies: v })));
+  g.append(makeToggleRow("Make your device harder to recognise", "Hides details sites use to tell your device apart. It helps, but it cannot make you anonymous.", S.fingerprintingProtection, v => window.argon.saveSettingsBatch({ trackingPreset: "custom", fingerprintingProtection: v })));
+  g.append(makeToggleRow("Clean tracking codes from links", "Removes the tracking tags sites add to links you open and share.", S.privacyStrip, v => window.argon.saveSettingsBatch({ trackingPreset: "custom", privacyStrip: v })));
+  g.append(makeToggleRow("Use secure connections", "Tries the secure version of a site before the unsecured one.", S.httpsFirst, v => window.argon.saveSettingsBatch({ trackingPreset: "custom", httpsFirst: v })));
+  g.append(makeToggleRow("Block notification pop-ups", "Turns down every site that asks to send you notifications.", S.blockNotifications, v => window.argon.saveSetting("blockNotifications", v)));
 
   const cdRow = mk("div", "srow");
-  const cdt = mk("div"); cdt.append(mk("div", "stitle", "Custom Blocked Domains"), mk("div", "sdesc", "Add individual domains to block across all tabs"));
+  const cdt = mk("div"); cdt.append(mk("div", "stitle", "Block a specific site"), mk("div", "sdesc", "Nothing from this address will load, in any tab."));
   const cdWrap = mk("div", "p3-actions");
   const cdInp = mk("input", "field"); cdInp.placeholder = "e.g. ads.example.com"; cdInp.style.width = "190px";
   const cdBtn = mk("button", "chip-btn active", "Block");
   cdBtn.onclick = () => { if (cdInp.value.trim()) { window.argon.addCustomBlockDomain(cdInp.value.trim()); cdInp.value = ""; } };
   cdWrap.append(cdInp, cdBtn); cdRow.append(cdt, cdWrap); g.append(cdRow);
   for (const dom of (ST.customBlockedDomains || [])) {
-    g.append(makeBtnRow(dom, "Custom blocked domain", "Unblock", () => window.argon.removeCustomBlockDomain(dom), false));
+    g.append(makeBtnRow(dom, "Blocked by you", "Unblock", () => window.argon.removeCustomBlockDomain(dom), false));
   }
-  g.append(makeBtnRow("Install Official uBlock Origin Lite (MV3)", "One-click install from Chrome Web Store", "Install uBO Lite", () => window.argon.installUBlock("lite")));
-  g.append(makeBtnRow("Clear Browsing Data", "Wipes cookies, HTTP cache, site storage & history for this profile", "Clear All Data", () => window.argon.clearBrowsingData(), false));
+  g.append(makeBtnRow("Clear browsing data", "Signs you out of sites and deletes history and cached files for this profile.", "Clear All Data", () => window.argon.clearBrowsingData(), false));
   sec.append(g);
 
   sec.append(mk("div", "p3-subhead", `Custom Domain Filter List (${ST.customFilterCount || 0} active rules)`));
@@ -3768,7 +3777,7 @@ function renderSettingsPage() {
       const lk = mk("div", "about-brand-lockup");
       lk.innerHTML = '<svg class="argon-logo-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 986 611" width="52" role="img" aria-label="Argon Browser logo"><path class="ag-main" d="M 663 414 L 672 434 L 746 570 L 750 572 L 882 572 L 830 500 L 743 366 Z M 548 54 L 520 36 L 500 31 L 482 31 L 450 42 L 429 60 L 171 484 L 220 481 L 281 469 L 390 272 L 402 259 L 419 250 L 566 251 L 580 259 L 593 273 L 626 337 L 699 298 L 561 71 Z" fill-rule="evenodd"/><path class="ag-orbit" d="M 546 278 L 541 280 L 537 284 L 534 291 L 534 297 L 536 302 L 542 308 L 544 308 L 547 310 L 553 310 L 560 307 L 565 301 L 566 298 L 566 289 L 564 285 L 559 280 L 555 278 Z M 482 280 L 478 284 L 475 291 L 475 297 L 477 302 L 482 307 L 488 310 L 498 309 L 504 304 L 507 299 L 507 289 L 504 283 L 496 278 L 487 278 Z M 428 278 L 425 279 L 419 284 L 416 293 L 417 300 L 424 308 L 429 310 L 435 310 L 442 307 L 446 303 L 448 299 L 449 292 L 447 286 L 443 281 L 437 278 Z M 801 298 L 781 277 L 680 337 L 561 395 L 418 452 L 327 481 L 204 506 L 154 506 L 120 496 L 104 481 L 98 462 L 100 443 L 115 410 L 139 378 L 170 347 L 252 285 L 160 341 L 85 410 L 53 453 L 39 480 L 31 509 L 32 533 L 41 552 L 56 566 L 79 576 L 111 581 L 199 574 L 302 549 L 441 499 L 584 432 L 697 368 Z M 833 204 L 817 209 L 811 213 L 802 222 L 795 236 L 795 240 L 794 241 L 794 255 L 796 262 L 801 272 L 809 281 L 823 289 L 826 289 L 831 291 L 846 291 L 856 288 L 862 285 L 869 280 L 876 272 L 879 267 L 883 255 L 883 240 L 881 233 L 877 225 L 871 217 L 866 213 L 853 206 L 844 205 L 843 204 Z M 956 124 L 956 106 L 953 96 L 947 85 L 936 74 L 923 66 L 901 58 L 865 52 L 811 53 L 751 63 L 695 79 L 663 91 L 623 109 L 689 90 L 756 79 L 814 79 L 836 83 L 852 88 L 873 100 L 885 113 L 891 125 L 893 141 L 890 159 L 879 184 L 872 194 L 888 208 L 893 216 L 913 197 L 934 172 L 949 147 Z" fill-rule="evenodd"/></svg>';
       const meta = mk("div");
-      meta.append(mk("div", "about-brand-title", "ARGON"), mk("div", "about-brand-sub", `Version ${APP_VERSION} · Electron 35 · MIT License`));
+      meta.append(mk("div", "about-brand-title", "ARGON"), mk("div", "about-brand-sub", `Version ${APP_VERSION} · MIT License`));
       lk.append(meta);
       top.append(lk);
       bc.append(top);
@@ -3829,12 +3838,6 @@ function renderSettingsPage() {
       }
       sec.append(ag);
 
-      if (Array.isArray(ST.unsupportedChromeApis) && ST.unsupportedChromeApis.length) {
-        sec.append(dsEl("div", "p3-subhead", "Engine Compatibility Notes (Electron 35)"));
-        const lg = dsEl("div", "ext-perm-list");
-        for (const apiNote of ST.unsupportedChromeApis) lg.append(dsEl("div", "", "• " + apiNote));
-        sec.append(lg);
-      }
       frag.append(sec);
       continue;
     }
@@ -3924,16 +3927,6 @@ function obReveal() {
   setTimeout(() => { if (stage.classList.contains("fading")) done(); }, 900);
 }
 
-function obPreinstallRows() {
-  const want = [["ublock", "uBlock Origin"], ["bitwarden", "Bitwarden"], ["keepassxc", "KeePassXC"]];
-  const statuses = Array.isArray(ST.preinstallStatuses) ? ST.preinstallStatuses : [];
-  return want.map(([id, label]) => {
-    const found = statuses.find(s => s && typeof s.id === "string" && s.id.includes(id));
-    const state = !found ? "Installing" : found.state === "ready" ? "Ready" : "Not installed";
-    return [label, state, found && found.state === "failed" ? (found.message || "Install did not finish") : ""];
-  });
-}
-
 function renderOnboarding() {
   const S = ST.settings;
   const box = $("obContent");
@@ -3981,13 +3974,7 @@ function renderOnboarding() {
       $("obPre").append(b);
     });
   } else if (obStep === 2) {
-    box.innerHTML = `<h2>Extensions and privacy</h2><p>Tracking protection and the animation killer are on already. These install in the background.</p><div class="ob-keys" id="obExt"></div><div class="ob-grid cols3" id="obEng"></div>`;
-    for (const [label, state, why] of obPreinstallRows()) {
-      const r = mk("div", "ob-krow");
-      r.append(mk("span", "", label), mk("span", "ob-state ob-state-" + state.toLowerCase().replace(/\s+/g, "-"), state));
-      if (why) r.append(mk("span", "ob-why", why));
-      $("obExt").append(r);
-    }
+    box.innerHTML = `<h2>Search and privacy</h2><p>Ad and tracker blocking is already on. Choose where your searches go.</p><div class="ob-grid cols3" id="obEng"></div>`;
     [["duckduckgo", "DuckDuckGo"], ["google", "Google"], ["brave", "Brave"]].forEach(([v, l]) => {
       const b = mk("button", "ob-opt" + (S.searchEngine === v ? " active" : ""), l);
       b.onclick = () => saveOnboardingSetting("searchEngine", v);
@@ -4305,11 +4292,22 @@ function renderMarkdownInto(container, md) {
 
 
 let iconPickerCallback = null;
+let iconPickerReturnTo = null;
+// openModal() closes every modal, so remember the dialog we came from: reopening it through
+// openProfileDialog() would reset the name the user had already typed.
 function openIconPicker(onPick) {
   iconPickerCallback = onPick;
+  iconPickerReturnTo = ["profileBack", "spaceBack"].find(id => $(id)?.classList.contains("open")) || null;
   if ($("iconPickerSearch")) $("iconPickerSearch").value = "";
   renderIconPickerGrid("");
   openModal("iconPickerBack", () => $("iconPickerSearch")?.focus());
+}
+function closeIconPicker() {
+  iconPickerCallback = null;
+  if ($("iconPickerBack")) $("iconPickerBack").classList.remove("open");
+  const back = iconPickerReturnTo;
+  iconPickerReturnTo = null;
+  if (back && $(back)) { $(back).classList.add("open"); window.argon.setOverlayOpen(true); } else window.argon.setOverlayOpen(false);
 }
 function renderIconPickerGrid(query) {
   const grid = $("iconPickerGrid");
@@ -4323,8 +4321,7 @@ function renderIconPickerGrid(query) {
     b.append(icon(item.name, { size: 20 }), mk("span", "ip-lbl", item.name.replace(/_/g, " ")));
     b.onclick = () => {
       const cb = iconPickerCallback;
-      iconPickerCallback = null;
-      closeModals();
+      closeIconPicker();
       if (cb) cb(item.name);
     };
     return b;
@@ -4555,7 +4552,7 @@ window.addEventListener("drop", (e) => {
 });
 
 // Loop 5: Searchable Material Symbols Icon Picker modal + repaint when self-hosted font finishes loading
-if ($("iconPickerClose")) $("iconPickerClose").onclick = closeModals;
+if ($("iconPickerClose")) $("iconPickerClose").onclick = closeIconPicker;
 if ($("iconPickerSearch")) $("iconPickerSearch").oninput = (e) => renderIconPickerGrid(e.target.value);
 window.addEventListener("argon:materialFontReady", () => {
   render();

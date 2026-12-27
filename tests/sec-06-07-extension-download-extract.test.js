@@ -134,9 +134,18 @@ check("15. Names ending in dot or space rejected",
   /throw[\s\S]{0,200}(?:trailing|dot|space|reserved)/i.test(extractZip)
 );
 
-// 16. Reject symlink-flag entries
-check("16. Symlink-flag entries rejected",
-  /(?:symlink|externalAttr|0xa0|linkFlag|isSymlink)/i.test(extractZip)
+// 16. Reject symlink-flag entries.
+// This used to accept the mere presence of the word "symlink", which a wrong bitmask passes.
+// It did: ((externalAttr >> 16) & 0xf0) === 0xa0 masked permission bits, so it rejected every
+// 0644 file and let real symlinks through, and no extension could be installed. The decision
+// now lives in src/lib/zip-safety.js, where tests/zip-safety.test.js checks it both ways; here
+// we only insist the extractor delegates to it rather than growing its own mask again.
+check("16. Symlink-flag entries rejected via the tested helper",
+  /zipSafety\.isSymlinkMode\s*\(/.test(extractZip)
+);
+const extractZipCode = extractZip.replace(/\/\/[^\n]*/g, "");  // judge the code, not the comments
+check("16b. The extractor does not hand-roll a file-mode mask",
+  !/externalAttr\s*>>/.test(extractZipCode) && !/&\s*0xf0\b/i.test(extractZipCode)
 );
 
 // 17. Fail the whole install on any rejected entry (throw, not continue)

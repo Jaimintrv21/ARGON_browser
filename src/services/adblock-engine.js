@@ -1,4 +1,7 @@
 "use strict";
+
+const fs = require("fs");
+const path = require("path");
 /**
  * Native ad and tracker blocking on Brave's adblock-rust engine, through the adblock-rs
  * bindings (https://github.com/brave/adblock-rust).
@@ -89,6 +92,29 @@ function createEngine(ruleText, { debug = false } = {}) {
  * itself raised - and the caller must then fall back. It returns false for "seen it, allow it",
  * which is a real answer and must not be confused with null.
  */
+/**
+ * The Adblock Plus format lists shipped in assets/filters, concatenated.
+ *
+ * These are what make the engine worth having. Without them it matches the same ~200 hostnames
+ * the old blocker did, just faster. They are read from disk rather than fetched at startup:
+ * downloading on first run is what left offline machines with a half-configured browser.
+ *
+ * Returns "" if the directory is missing, so a build without the lists still blocks by
+ * hostname rather than failing to start.
+ */
+function readBundledFilterLists() {
+  try {
+    const dir = path.join(__dirname, "..", "..", "assets", "filters");
+    return fs.readdirSync(dir)
+      .filter(f => f.endsWith(".txt"))
+      .sort()
+      .map(f => fs.readFileSync(path.join(dir, f), "utf8"))
+      .join("\n");
+  } catch {
+    return "";
+  }
+}
+
 function createAdblockEngine({ hosts = [], extraRules = "", debug = false } = {}) {
   const ruleText = hostsToRules(hosts).concat(String(extraRules || "").split("\n")).join("\n");
   const engine = createEngine(ruleText, { debug });
@@ -143,6 +169,7 @@ function createAdblockEngine({ hosts = [], extraRules = "", debug = false } = {}
 }
 
 module.exports = {
+  readBundledFilterLists,
   createAdblockEngine,
   hostsToRules,
   toRequestType,

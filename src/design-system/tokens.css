@@ -261,6 +261,13 @@
      busy or mid-tone picture the text disappeared. These are halos rather than drop shadows -
      a tight opaque core plus a wider soft spread - which is what keeps text legible over an
      image whose colour you cannot know in advance. */
+  /* Icons are SVG painted with fill, so a text-shadow never reaches them. */
+  --lg-icon-guard-light:
+    drop-shadow(0 0 1.5px rgba(255, 255, 255, 0.95))
+    drop-shadow(0 1px 2px rgba(255, 255, 255, 0.75));
+  --lg-icon-guard-dark:
+    drop-shadow(0 0 1.5px rgba(0, 0, 0, 0.95))
+    drop-shadow(0 1px 2px rgba(0, 0, 0, 0.78));
   --lg-text-guard-light:
     0 0 1px rgba(255, 255, 255, 0.92),
     0 1px 2px rgba(255, 255, 255, 0.78),
@@ -559,6 +566,7 @@ body[data-resolved-theme="light"] {
   --sidebar-filter: none;
   --sidebar-noise-opacity: 0;
   --sidebar-text-shadow: none;
+  --sidebar-icon-shadow: none;
   --sidebar-guard-tint: rgba(255, 255, 255, 0);
   --sidebar-solid-bg: var(--solid-sidebar-light);
 
@@ -605,6 +613,7 @@ body[data-resolved-theme="dark"] {
   --sidebar-filter: none;
   --sidebar-noise-opacity: 0;
   --sidebar-text-shadow: none;
+  --sidebar-icon-shadow: none;
   --sidebar-guard-tint: rgba(12, 14, 17, 0);
   --sidebar-solid-bg: var(--solid-sidebar-dark);
 
@@ -643,6 +652,7 @@ body[data-glass="liquid"][data-resolved-theme="light"] {
   --sidebar-saturate: var(--lg-saturate);
   --sidebar-noise-opacity: 0;
   --sidebar-text-shadow: var(--lg-text-guard-light);
+  --sidebar-icon-shadow: var(--lg-icon-guard-light);
   --sidebar-tab-selected: var(--lg-light-plate-active);
   --sidebar-tab-hover: rgba(255, 255, 255, 0.30);
 }
@@ -664,6 +674,7 @@ body[data-glass="liquid"][data-resolved-theme="dark"] {
   --sidebar-saturate: var(--lg-saturate);
   --sidebar-noise-opacity: 0;
   --sidebar-text-shadow: var(--lg-text-guard-dark);
+  --sidebar-icon-shadow: var(--lg-icon-guard-dark);
   --sidebar-tab-selected: var(--lg-dark-plate-active);
   --sidebar-tab-hover: rgba(255, 255, 255, 0.14);
 }
@@ -684,6 +695,7 @@ body[data-glass="translucent"][data-resolved-theme="light"] {
   --sidebar-filter: none;
   --sidebar-noise-opacity: var(--translucent-noise);
   --sidebar-text-shadow: var(--lg-text-guard-light);
+  --sidebar-icon-shadow: var(--lg-icon-guard-light);
   --sidebar-guard-tint: rgba(255, 255, 255, var(--translucent-guard-alpha));
   --sidebar-tab-selected: rgba(255, 255, 255, 0.42);
   --sidebar-tab-hover: rgba(255, 255, 255, 0.22);
@@ -703,6 +715,7 @@ body[data-glass="translucent"][data-resolved-theme="dark"] {
   --sidebar-filter: none;
   --sidebar-noise-opacity: var(--translucent-noise);
   --sidebar-text-shadow: var(--lg-text-guard-dark);
+  --sidebar-icon-shadow: var(--lg-icon-guard-dark);
   --sidebar-guard-tint: rgba(12, 14, 17, var(--translucent-guard-alpha));
   --sidebar-tab-selected: rgba(255, 255, 255, 0.18);
   --sidebar-tab-hover: rgba(255, 255, 255, 0.10);
@@ -723,6 +736,7 @@ body[data-glass="solid"] {
   --sidebar-filter: none;
   --sidebar-noise-opacity: 0;
   --sidebar-text-shadow: none;
+  --sidebar-icon-shadow: none;
   --sidebar-guard-tint: rgba(0, 0, 0, 0);
 }
 

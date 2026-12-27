@@ -27,6 +27,7 @@ const { createPageConfigCache } = require("./lib/page-config-cache");
 // Issue #52 R7/R9: one sleep policy, and pressure judged from Argon own footprint as well as
 // from free system RAM.
 const memoryPressure = require("./lib/memory-pressure");
+const zipSafety = require("./lib/zip-safety");
 // Issue #50 R5: an isolated space gets its extensions when it first has a tab, not at startup.
 const extSessions = require("./lib/extension-sessions");
 const { createTabLifecycle } = require("./main/tab-lifecycle");
@@ -1425,9 +1426,8 @@ function extractCrxOrZip(buf, destDir) {
     const name = z.subarray(cdOffset + 46, cdOffset + 46 + nameLen).toString("utf8");
     cdOffset += 46 + nameLen + extraLen + commentLen;
 
-    // Reject symlink-flag entries (Unix symlink: upper byte of externalAttr has 0xa0)
-    const isSymlink = ((externalAttr >> 16) & 0xf0) === 0xa0;
-    if (isSymlink) throw new Error(`Dangerous zip: symlink entry blocked — ${name}`);
+    // Reject symlinks; file type is mode & 0xF000. Why that mask: src/lib/zip-safety.js.
+    if (zipSafety.isSymlinkMode(externalAttr)) throw new Error(`Dangerous zip: symlink entry blocked — ${name}`);
 
     const safeName = name.replace(/\\/g, "/").replace(/^\/+/, "");
 

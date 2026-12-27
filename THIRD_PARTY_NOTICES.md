@@ -355,3 +355,28 @@ Bitwarden licence and is deliberately not bundled.
 KeePassXC itself is a separate desktop application that the user installs. Argon talks to
 it only through its own `keepassxc-proxy`, over Chromium native messaging, and never reads
 or copies its database or credentials.
+
+## Bundled filter lists
+
+Argon's ad and tracker blocking is Brave's adblock-rust engine reading the lists below. They
+are shipped in `assets/filters/` and read from disk at startup; Argon does not download filter
+lists at runtime.
+
+| List | Snapshot | Licence | Source |
+| --- | --- | --- | --- |
+| EasyList | 202612270112 | GPL-3.0 / CC BY-SA 3.0 | https://easylist.to/ |
+| EasyPrivacy | 202612270112 | GPL-3.0 / CC BY-SA 3.0 | https://easylist.to/ |
+
+Licence terms: https://easylist.to/pages/licence.html
+
+The lists are data, not code: they are parsed by the engine and never executed. Refresh them
+with `npm run update:filters`, which rewrites the files in place and prints the new version
+stamps for the commit message.
+
+## adblock-rust
+
+| Package | Version | Licence | Source |
+| --- | --- | --- | --- |
+| adblock-rs | 0.14.0 | MPL-2.0 | https://github.com/brave/adblock-rust |
+
+Note that the npm package named `adblock-rust` is not Brave's; Brave publishes `adblock-rs`.

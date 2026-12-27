@@ -335,6 +335,20 @@ body[data-glass="translucent"] {
   text-shadow: var(--sidebar-text-shadow);
 }
 
+/* Icons are SVG painted with fill, so the text-shadow above does nothing for them: on a bright
+   wallpaper the muted secondary grey simply disappeared. Give them full contrast and a halo of
+   their own. */
+body[data-glass="liquid"] .icon-btn,
+body[data-glass="translucent"] .icon-btn {
+  color: var(--text-primary);
+}
+body[data-glass="liquid"] .mi,
+body[data-glass="translucent"] .mi,
+body[data-glass="liquid"] .ms,
+body[data-glass="translucent"] .ms {
+  filter: var(--sidebar-icon-shadow);
+}
+
 body[data-glass="liquid"] .chrome {
   background-image: linear-gradient(var(--desktop-tint,transparent),var(--desktop-tint,transparent));
   -webkit-backdrop-filter: blur(0px) saturate(var(--glass-sat, var(--sidebar-saturate)));

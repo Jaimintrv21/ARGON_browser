@@ -79,7 +79,13 @@
       "assets/fonts/**/*",
       "bundled-extensions/**/*",
       "ICONS-LICENSE.txt",
-      "THIRD_PARTY_NOTICES.md"
+      "THIRD_PARTY_NOTICES.md",
+      "!node_modules/adblock-rs/target/**",
+      "!node_modules/adblock-rs/benches/**",
+      "!node_modules/adblock-rs/fuzz/**",
+      "!node_modules/adblock-rs/src/**",
+      "!node_modules/adblock-rs/Cargo.lock",
+      "!node_modules/adblock-rs/data/**"
     ],
     "nsis": {
       "oneClick": false,
@@ -98,7 +104,7 @@
       "bundled-extensions/**/*",
       "src/services/pdf-convert.cjs",
       "node_modules/@napi-rs/**/*",
-      "node_modules/adblock-rs/**/*",
+      "node_modules/adblock-rs/js/*.node",
       "node_modules/pdfjs-dist/**/*",
       "node_modules/tesseract.js*/**/*",
       "node_modules/@tesseract.js-data/**/*",

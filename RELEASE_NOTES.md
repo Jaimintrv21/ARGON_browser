@@ -1,8 +1,9 @@
 # Argon Browser `v0.9.7` — the hardening release
 
-Twenty-two issues closed since `v0.9.6`, plus #72, #73 and #74 landing with it: security fixes, a
-real memory baseline, extensions that actually install, and a repository that can now prove its
-own claims. This is the first build to publish checksums.
+Twenty-two issues closed since `v0.9.6`, plus #72, #73 and #74 landing with it. Ad blocking is
+now part of the browser rather than an extension, nothing is installed on your behalf any more,
+and the packaged build actually opens — the previous one did not. This is the first build to
+publish checksums.
 
 > **Windows will warn you about this installer.** It is not code-signed yet — SmartScreen will say
 > "unknown publisher". That is expected, not a sign of tampering. Verify the SHA-256 below, and read
@@ -28,6 +29,46 @@ only the `SHA256SUMS.txt` published *with* this release is authoritative — a h
 else's local build will differ.)
 
 ---
+
+## Ad blocking
+
+- **Ad and tracker blocking now runs on [Brave's adblock-rust](https://github.com/brave/adblock-rust)**,
+  compiled into the browser as a native addon. Real Adblock Plus filter semantics — anchors,
+  exceptions, per-resource-type rules — instead of hostname comparison. There is no extension
+  to install and none to disable.
+- **It cannot block less than before.** The built-in hostname lists still run first and keep the
+  last word on everything they already caught; the engine is consulted only for requests they let
+  through. Adopting it could only add coverage.
+- **It cannot take the browser down.** If the addon is missing for a platform, Argon falls back
+  to the hostname lists instead of failing every request.
+- Those fallback lists were measured against a fixed 1,000-request corpus
+  (`npm run bench:adblock`): 3.2 µs median per request, 100% of expected blocks caught and no
+  false positives. The benchmark found two ad hosts missing — `2mdn.net` and `everesttech.net` —
+  which are now blocked. (#50, #71)
+
+## Extensions
+
+- **Argon no longer installs extensions on your behalf.** It used to download four from the
+  Chrome Web Store on first launch — uBlock Origin Lite, Bitwarden, KeePassXC-Browser and a
+  proprietary "Free VPN for Chrome — VPN Proxy VeePN". Blocking is native now, so a blocker
+  extension is redundant, and shipping a closed-source VPN nobody asked for is not a default a
+  browser should pick for you.
+- **That also fixes the dead dock.** The downloads ran at startup, so an offline machine got a
+  dock of entries that could not work — "Installing KeePassXC-Browser (0/4)" and rows that never
+  responded. The dock now shows five things that do something.
+- Installing an extension yourself — Web Store URL, ID, or a local `.crx` — is unchanged, and
+  extension pages get the real `chrome.*` APIs rather than a partial shim. Popup failures offer
+  a retry. (#41)
+
+## Interface fixes
+
+- **The window buttons say what they do.** Minimize, maximize and close were three bare coloured
+  dots with no marks on them. Each now carries its glyph, and hovering shows the full hit area.
+- **Text stays readable on Liquid Glass.** The legibility guard was a single weak shadow, and it
+  was only applied to the sidebar — the top bar, tab strip, cards and modals had none, so text
+  vanished against a wallpaper. It is now a proper halo across the whole interface.
+- **Tab URLs are no longer clipped.** The second line of a tab used a line box shorter than the
+  font's own descent, so `argon://newtab` rendered with the g sliced in half.
 
 ## Security and privacy
 
@@ -71,22 +112,13 @@ Argon is for people who keep too many tabs open, so this got measured rather tha
 Measured on Windows 11: a cold start is **129 MB private / 271 MB working set across 4 processes**;
 five tabs plus extensions is **251 / 659 across 9**, falling back to 135 MB after closing them.
 
-## Extensions
-
-- **Chrome Web Store extensions install and run reliably**, with the real `chrome.*` APIs available
-  to extension pages instead of a partial shim. Popup failures offer a retry. (#41)
-- **Ad blocking has one owner.** The built-in blocker was measured against a fixed 1,000-request
-  corpus (`npm run bench:adblock`): 0.03 ms to load, 3.2 µs median per request, 100% of expected
-  blocks caught and no false positives. The benchmark found two ad hosts missing — `2mdn.net` and
-  `everesttech.net` — which are now blocked. (#50, #71)
-
-## Interface
+## Interface, from the issue backlog
 
 - **The 72px compact rail is usable.** Buttons are centred, the rail scrolls on short displays, and
   it no longer breaks at small window sizes. (#40)
 - **One source of truth for the sidebar**, so mode and width behave the same in all three
   variants instead of drifting apart. (#38)
-- **Round window controls** in a reserved title strip, as one component. (#39)
+- **Window controls** in a reserved title strip, as one component (#39), now with a glyph on each.
 - **Onboarding is a full-window stage** that fades into the real UI. (#45)
 
 ## Under the hood
@@ -138,7 +170,10 @@ Stated plainly, because a release note that only lists wins is not worth reading
 
 ## Verified for this release
 
-- `npm test` — 74 of 74 test files pass
+- `npm test` — 75 of 75 test files pass
 - `npm run lint:tokens` — 0 violations
 - `npm run test:integration` — 14 checks against the real app on Windows 11
+- `npm run smoke:packaged` — the built `.exe` is launched and its window checked for real content
 - `npm run mem:bench` — no regression against the 0.9.6 baseline
+- The adblock-rust addon was confirmed loading and blocking inside Electron, and the interface
+  fixes were confirmed against a running build, before and after

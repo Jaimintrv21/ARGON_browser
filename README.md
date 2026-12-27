@@ -15,6 +15,7 @@
 <br/>
 
 **[⬇ Download](#-download)** &nbsp;&middot;&nbsp;
+**[🛡 Blocking](#-ad-blocking-that-is-part-of-the-browser)** &nbsp;&middot;&nbsp;
 **[✨ Features](#-feature-tour)** &nbsp;&middot;&nbsp;
 **[⚖ Compare](#-argon-next-to-a-typical-browser)** &nbsp;&middot;&nbsp;
 **[⌨ Shortcuts](#-keyboard-shortcuts)** &nbsp;&middot;&nbsp;
@@ -25,20 +26,25 @@
 
 <br/>
 
-<img src="docs/readme/marquee.svg" alt="Feature ticker: Liquid Glass, Spaces, Glance Peek, Split View, Command Bar, PDF and OCR, Passkeys, Ad and Tracker Shield, Chrome Web Store, tabs that sleep, Windows 11 native" width="100%" />
+<img src="docs/readme/marquee.svg" alt="Feature ticker: Liquid Glass, Spaces, Glance Peek, Split View, Command Bar, PDF and OCR, Passkeys, native ad and tracker blocking, tabs that sleep, Windows 11 native" width="100%" />
 
 <br/><br/>
 
-<img src="docs/readme/stats.svg" alt="Argon at a glance: 3 glass materials, 3 sidebar layouts, 4 built-in extensions, 21 test files" width="100%" />
+<img src="docs/readme/stats.svg" alt="Argon at a glance: 3 glass materials, 3 sidebar layouts, 0 bundled extensions, 75 test files" width="100%" />
 
 </div>
 
 <br/>
 
-> ## Your tabs can sleep.
+> ## Your tabs can sleep. Your ads never load.
 >
-> Argon is a low-RAM Chromium browser for Windows 11, with an ad blocker and a PDF viewer built in.
+> Argon is a low-RAM Chromium browser for Windows 11. Ad and tracker blocking runs on
+> **Brave's adblock-rust**, compiled into the browser — not an extension you have to install,
+> and not something that can be switched off by a Web Store policy change.
 > No neon, no toolbar clutter — black, white and neutral grey, and native Windows 11 materials.
+>
+> **Nothing is installed on your behalf.** Argon ships with zero bundled extensions and
+> downloads nothing on first launch. What you install is what you get.
 >
 > **A cold start is 129 MB of private memory across 4 processes.** Five tabs with extensions is 251 MB,
 > and it falls back to 135 MB when you close them. Those are measured numbers, not estimates —
@@ -61,7 +67,7 @@
 | 🗂️ **Spaces** | Isolated Spaces run in their own Chromium session partition, so cookies and logins do not leak between work, personal and anything else. |
 | 😴 **Tabs that sleep** | Background tabs can be paused and their renderer released, then wake when you return. New Tab and Settings are internal pages with no web renderer. |
 | 🛡️ **Private by default** | Ad and tracker blocking, click-tracker stripping, HTTPS-first, Global Privacy Control, and opt-in for the risky stuff. |
-| 🔐 **Passwords and passkeys** | Built-in Bitwarden and KeePassXC-Browser entries, plus a passkey and biometrics service. |
+| 🔐 **Passwords and passkeys** | A passkey and biometrics service, with Windows Hello. Password managers are yours to install — Argon bundles none. |
 
 <img src="docs/readme/divider.svg" width="100%" alt="" />
 
@@ -102,6 +108,38 @@ intact; it is not a signature and says nothing about who built it.
 > [!NOTE]
 > Argon is in **active development** — version 0.9.7, Windows 11 only. Expect rough edges, and
 > please [open an issue](https://github.com/Jaimintrv21/ARGON_browser/issues) when you find one.
+
+<img src="docs/readme/divider.svg" width="100%" alt="" />
+
+## 🛡 Ad blocking that is part of the browser
+
+Most browsers hand this job to an extension. Argon compiles
+**[Brave's adblock-rust](https://github.com/brave/adblock-rust)** in and runs it in the main
+process, through the `adblock-rs` bindings as a Node-API addon.
+
+| | |
+| --- | --- |
+| **Engine** | Brave's adblock-rust, the same matcher Brave Browser ships |
+| **Where it runs** | In the browser, on every request, before anything reaches the page |
+| **Filter syntax** | Real Adblock Plus rules — anchors, exceptions, per-resource-type rules |
+| **Extensions needed** | None |
+| **Can a store policy disable it?** | No. There is no extension to disable |
+
+**It cannot block less than the browser did before.** The built-in hostname lists still run
+first and keep the last word on everything they already catch; the engine is asked only about
+requests they let through, where it adds what hostname comparison cannot do. Adopting it was
+only ever allowed to add coverage.
+
+**It cannot take the browser down with it.** The engine is a compiled addon, so on a platform
+it was not built for, `require()` fails. Argon treats that as "no answer" and falls back to the
+hostname lists rather than throwing on every request — a browser that blocks less beats a
+browser that cannot load a page. `src/services/adblock-engine.js` is the only file that knows
+the addon exists, and a test keeps it that way.
+
+> [!NOTE]
+> Building from source needs a Rust toolchain, because `adblock-rs` compiles adblock-rust from
+> source on install. [rustup.rs](https://rustup.rs) on Windows also needs the Visual Studio C++
+> build tools. The published `.exe` needs none of this — it is already compiled.
 
 <img src="docs/readme/divider.svg" width="100%" alt="" />
 
@@ -162,7 +200,7 @@ intact; it is not a signature and says nothing about who built it.
 
 - **Ad and Tracker Blocker.** Network-level blocking across ad, tracker, telemetry and popunder networks, URL patterns and cosmetic hiding, with a live **Shield counter** and per-site pause. See the [roadmap](#-status-and-roadmap) for what is being strengthened on YouTube.
 - **Privacy Shield.** Strips `utm_*`, `fbclid`, `gclid`, `mc_cid`, `igshid` and other click trackers. Enforces **Try HTTPS First**, sends Global Privacy Control (`Sec-GPC: 1`), blocks notification prompts, and offers ephemeral **Private Tabs**.
-- **Built-in extensions.** uBlock Origin Lite, Bitwarden, KeePassXC-Browser and VeePN are offered as built-ins, with **signed built-in updates**.
+- **No bundled extensions.** Argon installs nothing on your behalf and downloads nothing on first launch. Install what you want from the Chrome Web Store, by ID, or from a local `.crx`, and updates stay signed.
 - **Chrome Web Store extensions.** Browse the real store inside Argon, hit **Add to Argon**, install by URL or ID, or load unpacked extensions.
 - **Passkeys and biometrics.** A WebAuthn passkey service and biometric unlock.
 - **Encrypted sync.** An end-to-end encrypted sync service for your settings.

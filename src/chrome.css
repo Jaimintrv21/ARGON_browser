@@ -1552,20 +1552,6 @@ body[data-glass="liquid"] .sb-card {
   -webkit-backdrop-filter: none;
 }
 
-.ext-init-banner {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  padding: var(--space-1) var(--space-3);
-  border-radius: var(--radius-lg);
-  background: var(--sidebar-surface);
-  border: 1px solid var(--sidebar-border);
-  font-size: var(--text-11);
-  color: var(--sidebar-fg);
-  flex-shrink: 0;
-}
-.ext-init-banner[hidden] { display: none !important; }
 
 .pdf-dl-banner {
   display: flex;
@@ -1768,7 +1754,7 @@ body[data-sidebar-mode="compact"] .win-bar {
 .tabs-head { -webkit-app-region: drag; }
 .tabs-head-right, .tabs-count, .tabs-add-btn { -webkit-app-region: no-drag; }
 .ext-dock-label { -webkit-app-region: drag; }
-.profile-card, .spaces-card, .player-card, .cws-banner, .ext-init-banner, .pdf-dl-banner { -webkit-app-region: no-drag; }
+.profile-card, .spaces-card, .player-card, .cws-banner, .pdf-dl-banner { -webkit-app-region: no-drag; }
 .tabs, .pins-wrap, .sb-bookmarks, .new-tab-row, .foot-dock, .resizer, .folded-space-pill { -webkit-app-region: no-drag; }
 .chrome button, .chrome input, .chrome select, .chrome textarea, .chrome a, .chrome label { -webkit-app-region: no-drag; }
 .newtab-view { -webkit-app-region: drag; }

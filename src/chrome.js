@@ -1524,19 +1524,8 @@ function render() {
   $("cwsBanner").hidden = !detectedCwsId;
   renderInstalledExtensionsDock();
 
-  // First-launch silent pre-installed extensions progress banner (Loop 3)
-  const pis = ST.preinstallStatus;
-  if ($("extInitBanner")) {
-    if (pis && pis.active) {
-      $("extInitBanner").hidden = false;
-      $("extInitText").textContent = `Installing ${pis.current || "extensions"} (${pis.done}/${pis.total})…`;
-    } else if (pis && Array.isArray(pis.pendingRetries) && pis.pendingRetries.length) {
-      $("extInitBanner").hidden = false;
-      $("extInitText").textContent = `Offline — will retry ${pis.pendingRetries.join(", ")}`;
-    } else {
-      $("extInitBanner").hidden = true;
-    }
-  }
+  // The "Setting up extensions…" banner is gone with the bundle: Argon installs nothing on
+  // the user's behalf, so there is no first-launch progress to report.
 
   // Attachment PDF "Open in Argon" banner (Loop 4)
   if ($("pdfDlBanner")) {
@@ -1994,6 +1983,11 @@ $("toolsBtn").onclick = e => {
 };
 
 /* Enhanced Privacy & Tracking Protection Shield Modal (Feature 4) */
+// Which preset the switches amount to; mirrors presetForSettings() in tracking-protection.js.
+function presetFromSwitches(s) {
+  const all = s.adBlock !== false && s.blockThirdPartyCookies !== false && s.privacyStrip !== false && s.httpsFirst !== false;
+  return all ? (s.fingerprintingProtection ? "strict" : "standard") : "custom";
+}
 function openShieldModal() {
   openModal("shieldBack", () => {
     const cur = ST.tabs.find(t => t.id === ST.activeTabId);
@@ -2003,12 +1997,12 @@ function openShieldModal() {
     const paused = host && (ST.adBlockPausedSites || []).includes(host);
     const preset = ST.settings.trackingPreset || "standard";
 
-    $("shSiteHost").textContent = host ? (paused ? `${host} · Protection paused` : `${host}${ST.sitePrivacy?.[host] ? " · Custom override" : ""}`) : "Global defaults";
+    $("shSiteHost").textContent = host ? (paused ? `${host} · Protection paused` : `${host}${ST.sitePrivacy?.[host] ? " · your exception for this site" : ""}`) : "All sites";
     $("shTabCount").textContent = String(cur?.blockedCount || 0);
     $("shTotalCount").textContent = String(ST.totalBlocked || 0);
 
     $("shieldPresetSeg").querySelectorAll("button").forEach(b => {
-      b.classList.toggle("active", b.dataset.p === preset);
+      b.classList.toggle("active", b.dataset.p === presetFromSwitches(ST.settings || {}));
       b.onclick = async () => {
         await window.argon.setTrackingPreset(b.dataset.p);
         openShieldModal();
@@ -2021,10 +2015,10 @@ function openShieldModal() {
     const effHttps = typeof ov.httpsUpgrade === "boolean" ? ov.httpsUpgrade : (ST.settings.httpsFirst !== false);
 
     const rows = [
-      { title: "Block Trackers & Ads", desc: host ? `Per-site toggle for ${host}` : "200+ tracker networks & subdomain trackers", checked: effTrackers, on: v => host ? window.argon.setSitePrivacy(host, { trackers: v }) : window.argon.saveSettingsBatch({ trackingPreset: "custom", adBlock: v }) },
-      { title: "Block 3rd-Party Cookies", desc: "Strips cross-site Cookie / Set-Cookie headers", checked: effCookies, on: v => host ? window.argon.setSitePrivacy(host, { thirdPartyCookies: v }) : window.argon.saveSettingsBatch({ trackingPreset: "custom", blockThirdPartyCookies: v }) },
-      { title: "Fingerprinting Hardening", desc: "Blocks known fingerprinting hosts & strips high-entropy client hints", checked: effFp, on: v => host ? window.argon.setSitePrivacy(host, { fingerprinting: v }) : window.argon.saveSettingsBatch({ trackingPreset: "custom", fingerprintingProtection: v }) },
-      { title: "Upgrade HTTP to HTTPS", desc: "Redirects insecure main-frame requests to HTTPS", checked: effHttps, on: v => host ? window.argon.setSitePrivacy(host, { httpsUpgrade: v }) : window.argon.saveSettingsBatch({ trackingPreset: "custom", httpsFirst: v }) }
+      { title: "Block ads and trackers", desc: host ? `Just for ${host}` : "Stops ads loading, and blocks the trackers that follow you between sites.", checked: effTrackers, on: v => host ? window.argon.setSitePrivacy(host, { trackers: v }) : window.argon.saveSettingsBatch({ trackingPreset: "custom", adBlock: v }) },
+      { title: "Block third-party cookies", desc: "Stops other companies setting cookies to follow you from site to site.", checked: effCookies, on: v => host ? window.argon.setSitePrivacy(host, { thirdPartyCookies: v }) : window.argon.saveSettingsBatch({ trackingPreset: "custom", blockThirdPartyCookies: v }) },
+      { title: "Make your device harder to recognise", desc: "Hides details sites use to tell your device apart. It helps, but it cannot make you anonymous.", checked: effFp, on: v => host ? window.argon.setSitePrivacy(host, { fingerprinting: v }) : window.argon.saveSettingsBatch({ trackingPreset: "custom", fingerprintingProtection: v }) },
+      { title: "Use secure connections", desc: "Tries the secure version of a site before the unsecured one.", checked: effHttps, on: v => host ? window.argon.setSitePrivacy(host, { httpsUpgrade: v }) : window.argon.saveSettingsBatch({ trackingPreset: "custom", httpsFirst: v }) }
     ];
 
     const box = $("shieldControls");
@@ -3038,10 +3032,9 @@ function renderPrivacySecuritySection(sec) {
   const left = mk("div");
   left.append(mk("div", "stitle", "Protection level"), mk("div", "sdesc", "How much Argon blocks on every site."));
   const seg = mk("div", "seg");
-  // "Custom" was offered as a third choice, but choosing it changed nothing and revealed
-  // nothing: it is the state you land in when you flip one of the switches below. So it is
-  // shown as where you are, not as somewhere to go.
-  const preset = S.trackingPreset || "standard";
+  // "Custom" was a third button that changed nothing: it is where you land after flipping a
+  // switch below, so it is shown as where you are rather than as somewhere to go.
+  const preset = presetFromSwitches(S);
   for (const [v, lbl] of [["standard", "Standard"], ["strict", "Strict"]]) {
     const b = mk("button", preset === v ? "active" : "", lbl);
     b.onclick = () => window.argon.setTrackingPreset(v);
@@ -3090,11 +3083,13 @@ function renderPrivacySecuritySection(sec) {
 
   const overrides = Object.entries(ST.sitePrivacy || {});
   if (overrides.length) {
-    sec.append(mk("div", "p3-subhead", "Site-Specific Overrides"));
+    sec.append(mk("div", "p3-subhead", "Sites you changed"));
     const og = mk("div", "sgroup");
+    // Was the raw setting keys: "thirdPartyCookies: off · fingerprinting: on".
+    const OV_LABEL = { trackers: "ads and trackers", thirdPartyCookies: "third-party cookies", fingerprinting: "device recognition", httpsUpgrade: "secure connections", stripParams: "link cleaning" };
     for (const [h, ov] of overrides) {
-      const desc = Object.entries(ov).map(([k, v]) => `${k}: ${v ? "on" : "off"}`).join(" · ");
-      og.append(makeBtnRow(h, desc || "Custom override", "Reset", () => window.argon.setSitePrivacy(h, null), false));
+      const desc = Object.entries(ov).map(([k, v]) => `${v ? "Blocking" : "Allowing"} ${OV_LABEL[k] || k}`).join(" · ");
+      og.append(makeBtnRow(h, desc || "Your own settings", "Reset", () => window.argon.setSitePrivacy(h, null), false));
     }
     sec.append(og);
   }

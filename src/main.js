@@ -4740,13 +4740,12 @@ secureHandle("argon:lockArgonAuth", "ui", (e) => withContext(contextForEvent(e),
 secureHandle("argon:setTrackingPreset", "ui", (e, preset) => withContext(contextForEvent(e), () => {
   if (!["standard", "strict", "custom"].includes(preset)) return { ok: false };
   state.settings.trackingPreset = preset;
-  if (preset === "standard") {
-    Object.assign(state.settings, { adBlock: true, blockThirdPartyCookies: true, fingerprintingProtection: false, httpsFirst: true, privacyStrip: true });
-  } else if (preset === "strict") {
-    Object.assign(state.settings, { adBlock: true, blockThirdPartyCookies: true, fingerprintingProtection: true, httpsFirst: true, privacyStrip: true });
-  }
+  // The switch values a preset stands for were spelled out here as well as in
+  // tracking-protection.js. Two copies of the same table is how the page and the request path
+  // come to disagree, so there is one copy now and this asks for it.
+  if (preset !== "custom") Object.assign(state.settings, trackingSvc.settingsForPreset(preset));
   savePersisted(true); broadcastState(true);
-  toast(`Tracking Protection: ${preset}`);
+  toast(preset === "custom" ? "Protection: your settings" : `Protection: ${preset}`);
   return { ok: true };
 }));
 secureHandle("argon:setSitePrivacy", "ui", (e, host, patch) => withContext(contextForEvent(e), () => {

@@ -30,7 +30,7 @@
 
 <br/><br/>
 
-<img src="docs/readme/stats.svg" alt="Argon at a glance: 3 glass materials, 3 sidebar layouts, 0 bundled extensions, 75 test files" width="100%" />
+<img src="docs/readme/stats.svg" alt="Argon at a glance: 3 glass materials, 3 sidebar layouts, 0 bundled extensions, 85 test files" width="100%" />
 
 </div>
 
@@ -46,7 +46,7 @@
 > **Nothing is installed on your behalf.** Argon ships with zero bundled extensions and
 > downloads nothing on first launch. What you install is what you get.
 >
-> **A cold start is 129 MB of private memory across 4 processes.** Five tabs with extensions is 251 MB,
+> **A cold start is 129 MB of private memory across 4 processes.** Five live sites is 251 MB,
 > and it falls back to 135 MB when you close them. Those are measured numbers, not estimates —
 > `npm run mem:bench` reproduces them and [`docs/perf/`](docs/perf/) records the runs.
 
@@ -86,7 +86,7 @@ Switch at any time with <kbd>Ctrl</kbd> + <kbd>B</kbd> (fold the sidebar) or <kb
 > **Windows 11**
 
 1. Open the [**Releases**](https://github.com/Jaimintrv21/ARGON_browser/releases) page.
-2. Download **`Argon-Setup-0.9.7.exe`** (212 MB) from the latest release.
+2. Download **`Argon-Setup-0.9.7.exe`** (214 MB) from the latest release.
 3. Run it. Done.
 
 **Check what you downloaded.** Every release ships a `SHA256SUMS.txt`:
@@ -121,9 +121,18 @@ process, through the `adblock-rs` bindings as a Node-API addon.
 | --- | --- |
 | **Engine** | Brave's adblock-rust, the same matcher Brave Browser ships |
 | **Where it runs** | In the browser, on every request, before anything reaches the page |
+| **Rules** | EasyList + EasyPrivacy, ~143,000 rules, shipped inside the installer |
 | **Filter syntax** | Real Adblock Plus rules — anchors, exceptions, per-resource-type rules |
 | **Extensions needed** | None |
 | **Can a store policy disable it?** | No. There is no extension to disable |
+
+**The rules ship with it.** An engine with nothing to match on blocks nothing, so the installer
+carries EasyList and EasyPrivacy rather than fetching them on first launch. On a sample of 503
+ad and tracker hosts drawn from the lists themselves, the shipped rules block all 503 where the
+hand-written hostname list caught 2 — `npm test tests/adblock-filter-lists.test.js` prints that
+comparison, and refuses to report it if the hostname baseline is empty. It also fails if the
+engine blocks a plain request to `wikipedia.org`, `github.com`, `example.com` or
+`cloudflare.com`. `npm run update:filters` refreshes the snapshot.
 
 **It cannot block less than the browser did before.** The built-in hostname lists still run
 first and keep the last word on everything they already catch; the engine is asked only about

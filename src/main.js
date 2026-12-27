@@ -287,7 +287,7 @@ const DEFAULT_SETTINGS = {
   sidebarSide: "left",
   autoUpdateExtensions: true,
   sidebarWidth: EXPANDED_DEFAULT,
-  dockItems: ["ublock", "dock", "split", "bitwarden", "customize", "settings"],
+  dockItems: ["dock", "split", "extensions", "customize", "settings"], // must match DEFAULT_DOCK_ITEMS in chrome.js
   extraDockOpen: false,
   sidebarAutoHide: false,
   roundedCard: true,

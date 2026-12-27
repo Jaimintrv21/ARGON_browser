@@ -26,7 +26,10 @@ assert.deepEqual([...ctx.migrateDockItems(["vpn","shield","adblock","dock","pass
 assert.deepEqual([...ctx.migrateDockItems([])],["ublock","bitwarden","settings"]);
 const html = fs.readFileSync(require.resolve("../src/chrome.html"), "utf8");
 assert.doesNotMatch(html,/id="(vpnBtn|shieldBtn|passwordsBtn|tPasswords|tShield)"/);
-for (const id of ["bitwardenBtn","ublockBtn"]) assert.ok(html.includes('id="'+id+'"'));
+assert.ok(html.includes('id="bitwardenBtn"'), "the Bitwarden dock button stays, for anyone who installs it");
+// uBlock Origin Lite is gone from the markup: ad blocking is native on adblock-rust now, so a
+// dock button offering to install a blocker extension is a button that undoes the feature.
+assert.ok(!html.includes('id="ublockBtn"'), "the uBlock dock button must be gone");
 const hook = fs.readFileSync(require.resolve("../src/preload-page.js"),"utf8").split("// Chrome Web Store compatibility helper")[1];
 const location={hostname:"chromewebstore.google.com",pathname:"/detail/one/"+"a".repeat(32)};
 const sent=[];

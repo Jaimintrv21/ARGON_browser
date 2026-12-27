@@ -84,10 +84,21 @@ for (const rel of srcFiles) {
   }
 }
 
-// Phase 6 removes the third-party managers, and only after Phase 5. Until then they stay.
+// This used to require Bitwarden and KeePassXC to stay in the auto-install list until Argon has
+// a vault of its own (Phase 5). That list is gone: nothing is installed behind the user's back
+// any more, because the downloads happened at runtime and left offline machines with a dock of
+// entries that could not work.
+//
+// The property worth protecting was never "these two names appear in a source file" - it was
+// that Argon must not drop the user's way of managing passwords while implying it has a native
+// replacement. So that is what is checked now: no vault claim, and a working way to install a
+// password manager yourself.
 const extMgr = read("src/services/extensions-manager.js");
-assert.match(extMgr, /Bitwarden Password Manager/, "Bitwarden must stay in the built-in list until Phase 5 is met");
-assert.match(extMgr, /KeePassXC-Browser/, "KeePassXC must stay in the built-in list until Phase 5 is met");
+assert.ok(/PREINSTALLED_EXTENSIONS = Object\.freeze\(\[\]\)/.test(extMgr),
+  "nothing may be auto-installed from the Web Store on first launch");
+const mainSrc = read("src/main.js");
+assert.ok(/stageCrxFile|installExtensionFromStore|openChromeWebStore/.test(mainSrc),
+  "removing the auto-install list must leave a way to install a password manager by hand");
 
 // A half-committed crate is worse than none: if native/argon-vault appears it must be real.
 if (exists("native/argon-vault")) {

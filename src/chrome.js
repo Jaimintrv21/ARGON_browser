@@ -8,7 +8,6 @@ const STATUS_META = {
   busy: { label: "Do Not Disturb" }
 };
 const STORE_BUTTONS = [
-  { id: "ublock", label: "uBlock Origin Lite", el: "ublockBtn", storeId: "ddkjiahejlhfcafbddmgiahcphecmpfh", fallback: "shield" },
   { id: "bitwarden", label: "Bitwarden", el: "bitwardenBtn", storeId: "nngceckbapebfimnlniiiahkandclblb", fallback: "password" }
 ];
 const DOCK_CATALOG = [
@@ -23,8 +22,9 @@ const DOCK_CATALOG = [
   { id: "extensions", label: "Extensions", el: "extDockBtn" },
   { id: "settings", label: "Settings", el: "cog" }
 ];
-const REQUIRED_DOCK = ["ublock", "bitwarden", "settings"];
-const DEFAULT_DOCK_ITEMS = ["ublock", "dock", "split", "bitwarden", "customize", "settings"];
+// Nothing is auto-installed now; pinning uBlock/Bitwarden here only gave a dock of dead buttons.
+const REQUIRED_DOCK = ["settings"];
+const DEFAULT_DOCK_ITEMS = ["dock", "split", "extensions", "customize", "settings"];
 let draggedSpaceId = null;
 let cachedNetStatus = null;
 let pendingStagedExt = null;

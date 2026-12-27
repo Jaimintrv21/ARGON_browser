@@ -33,9 +33,12 @@ else's local build will differ.)
 ## Ad blocking
 
 - **Ad and tracker blocking now runs on [Brave's adblock-rust](https://github.com/brave/adblock-rust)**,
-  compiled into the browser as a native addon. Real Adblock Plus filter semantics — anchors,
-  exceptions, per-resource-type rules — instead of hostname comparison. There is no extension
-  to install and none to disable.
+  compiled into the browser as a native addon, reading EasyList and EasyPrivacy. 143,002 rules,
+  loaded in about 205 ms at startup. There is no extension to install and none to disable.
+- **It blocks far more than the old blocker did.** Of 503 ad hosts sampled from the lists'
+  own rules, the shipped lists block 503; the hostname corpus Argon used before blocks 2. The
+  lists ship with the app and are read from disk — Argon does not download filter lists at
+  runtime, so a machine that is offline on first run is still protected.
 - **It cannot block less than before.** The built-in hostname lists still run first and keep the
   last word on everything they already caught; the engine is consulted only for requests they let
   through. Adopting it could only add coverage.
@@ -59,6 +62,29 @@ else's local build will differ.)
 - Installing an extension yourself — Web Store URL, ID, or a local `.crx` — is unchanged, and
   extension pages get the real `chrome.*` APIs rather than a partial shim. Popup failures offer
   a retry. (#41)
+
+## Fixes from the 0.9.7 bug report
+
+- **Extensions can be installed again.** Every install failed with "Dangerous zip: symlink
+  entry blocked". The archive check read a file's permission bits where it meant to read its
+  type, so any file with ordinary 0644 permissions was mistaken for a symbolic link — and a
+  real symbolic link, which it existed to stop, went through. Both directions are now covered
+  by tests that were confirmed to fail against the old code.
+- **Choosing a profile icon no longer closes the dialog.** Opening the icon picker from Create
+  Profile dismissed the dialog behind it, so the icon landed nowhere and no profile was made.
+  The picker now returns to the dialog it came from, with what you had typed still there.
+- **Icons are visible on Liquid Glass.** The legibility fix in this release was a text shadow,
+  and icons are drawn as shapes rather than text, so it never reached them. They were also
+  using a muted grey that vanished over a bright wallpaper.
+- **The protection "Custom" button does something now.** It was pressable and revealed nothing,
+  because it is not a choice — it is where you end up after changing any switch below it. It
+  reads "Your settings" and appears only when it applies.
+- **Settings speak plainly.** "Strips Cookie / Set-Cookie headers on cross-site subresource
+  requests" is now "Stops other companies setting cookies to follow you from site to site",
+  and so on through the privacy page. An "Engine Compatibility Notes (Electron 35)" section
+  listing Chrome API names has been removed from Extensions; so has the offer to install
+  uBlock Origin Lite, which would have run a second blocker alongside the built-in one. The
+  Electron version it quoted was wrong as well — Argon runs 45.
 
 ## Interface fixes
 
@@ -170,7 +196,7 @@ Stated plainly, because a release note that only lists wins is not worth reading
 
 ## Verified for this release
 
-- `npm test` — 75 of 75 test files pass
+- `npm test` — 80 of 80 test files pass
 - `npm run lint:tokens` — 0 violations
 - `npm run test:integration` — 14 checks against the real app on Windows 11
 - `npm run smoke:packaged` — the built `.exe` is launched and its window checked for real content
